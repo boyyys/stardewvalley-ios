@@ -21,7 +21,7 @@ int sv_archive_supports_universal_formats(void) {
 
 static void sv_set_err(char *buf, size_t cap, NSString *msg) {
     if (!buf || cap == 0) return;
-    const char *s = (msg.length > 0 ? msg : @"解压失败").UTF8String;
+    const char *s = (msg.length > 0 ? msg : @"Unzip failed").UTF8String;
     strlcpy(buf, s ? s : "extract error", cap);
 }
 
@@ -128,7 +128,7 @@ static SVArchiveKind sv_detect_archive_kind(NSURL *url) {
 static BOOL sv_extract_with_libarchive(NSURL *archiveURL, NSURL *destDir, NSString **errOut) {
     NSFileManager *fm = NSFileManager.defaultManager;
     if (![fm createDirectoryAtURL:destDir withIntermediateDirectories:YES attributes:nil error:nil]) {
-        if (errOut) *errOut = @"无法创建临时解压目录";
+        if (errOut) *errOut = @"Couldn't create a temporary folder for unzipping";
         return NO;
     }
     NSString *canonRoot = sv_canonical_path(destDir);
@@ -136,7 +136,7 @@ static BOOL sv_extract_with_libarchive(NSURL *archiveURL, NSURL *destDir, NSStri
 
     struct archive *a = archive_read_new();
     if (!a) {
-        if (errOut) *errOut = @"初始化内置解压引擎失败";
+        if (errOut) *errOut = @"Couldn't start the built-in unzipper";
         return NO;
     }
     archive_read_support_filter_all(a);
@@ -149,9 +149,9 @@ static BOOL sv_extract_with_libarchive(NSURL *archiveURL, NSURL *destDir, NSStri
     int r = archive_read_open_filename(a, archiveURL.path.fileSystemRepresentation, 65536);
     if (r != ARCHIVE_OK) {
         const char *es = archive_error_string(a);
-        NSString *msg = es ? [NSString stringWithUTF8String:es] : @"无法打开压缩包";
+        NSString *msg = es ? [NSString stringWithUTF8String:es] : @"Couldn't open the archive";
         archive_read_free(a);
-        if (errOut) *errOut = [NSString stringWithFormat:@"解压打开失败：%@", msg];
+        if (errOut) *errOut = [NSString stringWithFormat:@"Couldn't open for unzipping: %@", msg];
         return NO;
     }
 
@@ -165,19 +165,19 @@ static BOOL sv_extract_with_libarchive(NSURL *archiveURL, NSURL *destDir, NSStri
         count++;
         if (count > 25000) {
             archive_read_free(a);
-            if (errOut) *errOut = @"压缩包文件数超过安全上限";
+            if (errOut) *errOut = @"The archive has more files than the safety limit";
             return NO;
         }
         if (archive_entry_is_encrypted(entry)) {
             archive_read_free(a);
-            if (errOut) *errOut = @"压缩包设有解压密码，暂不支持加密归档";
+            if (errOut) *errOut = @"The archive has a password. Encrypted archives aren't supported";
             return NO;
         }
         mode_t ftype = archive_entry_filetype(entry);
         if (ftype == AE_IFDIR) { archive_read_data_skip(a); continue; }
         if (ftype == AE_IFLNK) {
             archive_read_free(a);
-            if (errOut) *errOut = @"检测到非法符号链接，已拦截";
+            if (errOut) *errOut = @"Blocked an unsafe symbolic link";
             return NO;
         }
         if (ftype != 0 && ftype != AE_IFREG) { archive_read_data_skip(a); continue; }
@@ -196,7 +196,7 @@ static BOOL sv_extract_with_libarchive(NSURL *archiveURL, NSURL *destDir, NSStri
         NSString *safeRel = sv_normalize_safe_rel(slash);
         if (!safeRel) {
             archive_read_free(a);
-            if (errOut) *errOut = [NSString stringWithFormat:@"检测到非法路径：%@", decoded];
+            if (errOut) *errOut = [NSString stringWithFormat:@"Unsafe path found: %@", decoded];
             return NO;
         }
 
@@ -206,14 +206,14 @@ static BOOL sv_extract_with_libarchive(NSURL *archiveURL, NSURL *destDir, NSStri
         NSString *resolvedParent = sv_canonical_path([NSURL fileURLWithPath:parentPath isDirectory:YES]);
         if (!([resolvedParent isEqualToString:canonRoot] || [resolvedParent hasPrefix:canonPrefix])) {
             archive_read_free(a);
-            if (errOut) *errOut = @"解压路径逃逸保护触发";
+            if (errOut) *errOut = @"Blocked a file trying to unzip outside its folder";
             return NO;
         }
 
         FILE *fp = fopen(targetPath.fileSystemRepresentation, "wb");
         if (!fp) {
             archive_read_free(a);
-            if (errOut) *errOut = [NSString stringWithFormat:@"无法写入文件：%@", safeRel];
+            if (errOut) *errOut = [NSString stringWithFormat:@"Couldn't write file: %@", safeRel];
             return NO;
         }
         const void *buff = NULL;
@@ -226,12 +226,12 @@ static BOOL sv_extract_with_libarchive(NSURL *archiveURL, NSURL *destDir, NSStri
             if (sz == 0) continue;
             if (fileWritten + sz > kMaxSingle || totalWritten + sz > kMaxTotal) {
                 ok = NO;
-                if (errOut) *errOut = @"压缩包解压体积超过安全上限";
+                if (errOut) *errOut = @"The unzipped size is over the safety limit";
                 break;
             }
             if (fwrite(buff, 1, sz, fp) != sz) {
                 ok = NO;
-                if (errOut) *errOut = @"写入磁盘失败（请检查剩余存储空间）";
+                if (errOut) *errOut = @"Couldn't write to storage (check your free space)";
                 break;
             }
             fileWritten += sz;
@@ -242,7 +242,7 @@ static BOOL sv_extract_with_libarchive(NSURL *archiveURL, NSURL *destDir, NSStri
             [fm removeItemAtPath:targetPath error:nil];
             if (ok && errOut) {
                 const char *es = archive_error_string(a);
-                *errOut = es ? [NSString stringWithUTF8String:es] : @"压缩流解码失败";
+                *errOut = es ? [NSString stringWithUTF8String:es] : @"Couldn't decode the archive";
             }
             archive_read_free(a);
             return NO;
@@ -250,13 +250,13 @@ static BOOL sv_extract_with_libarchive(NSURL *archiveURL, NSURL *destDir, NSStri
     }
     if (r != ARCHIVE_EOF) {
         const char *es = archive_error_string(a);
-        if (errOut) *errOut = es ? [NSString stringWithUTF8String:es] : @"压缩包格式损坏";
+        if (errOut) *errOut = es ? [NSString stringWithUTF8String:es] : @"The archive is damaged";
         archive_read_free(a);
         return NO;
     }
     archive_read_free(a);
     if (count == 0) {
-        if (errOut) *errOut = @"压缩包内没有任何文件";
+        if (errOut) *errOut = @"The archive is empty";
         return NO;
     }
     return YES;
@@ -311,7 +311,7 @@ int sv_archive_extract_mod_to_dir(const char *archive_path,
     @autoreleasepool {
         if (out_top_folders && out_top_folders_size > 0) out_top_folders[0] = '\0';
         if (!archive_path || !mods_dir) {
-            sv_set_err(err_buf, err_buf_size, @"解压参数无效");
+            sv_set_err(err_buf, err_buf_size, @"Invalid unzip settings");
             return -1;
         }
 
@@ -355,19 +355,19 @@ int sv_archive_extract_mod_to_dir(const char *archive_path,
 #ifdef SV_USE_LIBARCHIVE
             extracted = sv_extract_with_libarchive(archiveURL, stageDir, &errMsg);
 #else
-            errMsg = @"当前构建暂未启用 RAR/7Z 解压引擎，请改用 ZIP 或在 LCModHub 中导入";
+            errMsg = @"RAR/7Z isn't included in this build. Use a ZIP, or import it in LCModHub";
 #endif
         } else {
 #ifdef SV_USE_LIBARCHIVE
             extracted = sv_extract_with_libarchive(archiveURL, stageDir, &errMsg);
 #else
-            errMsg = @"不支持的压缩包格式（仅支持 .zip / .rar / .7z / .tar.gz）";
+            errMsg = @"Unsupported archive type (only .zip / .rar / .7z / .tar.gz)";
 #endif
         }
 
         if (!extracted) {
             [fm removeItemAtURL:stageDir error:nil];
-            sv_set_err(err_buf, err_buf_size, errMsg ?: @"压缩包解压失败");
+            sv_set_err(err_buf, err_buf_size, errMsg ?: @"Couldn't unzip the archive");
             return -2;
         }
 
@@ -399,7 +399,7 @@ int sv_archive_extract_mod_to_dir(const char *archive_path,
                 if (![fm moveItemAtURL:rootURL toURL:dst error:&mvErr]) {
                     if (![fm copyItemAtURL:rootURL toURL:dst error:&mvErr]) {
                         [fm removeItemAtURL:stageDir error:nil];
-                        sv_set_err(err_buf, err_buf_size, mvErr.localizedDescription ?: @"写入模组目录失败");
+                        sv_set_err(err_buf, err_buf_size, mvErr.localizedDescription ?: @"Couldn't write to the mods folder");
                         return -3;
                     }
                 }
@@ -439,7 +439,7 @@ int sv_archive_extract_mod_to_dir(const char *archive_path,
 
         [fm removeItemAtURL:stageDir error:nil];
         if (deployedFolders.count == 0) {
-            sv_set_err(err_buf, err_buf_size, @"压缩包内未找到可安装的模组文件");
+            sv_set_err(err_buf, err_buf_size, @"No installable mod files found in the archive");
             return -4;
         }
         if (out_top_folders && out_top_folders_size > 0) {

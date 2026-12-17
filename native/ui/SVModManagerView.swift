@@ -81,7 +81,7 @@ final class SVModStore: ObservableObject {
     func reload() {
         let migrated = SVLCModHubBridge.shared.migrateLegacyCapitalModsIfNeeded(gameDocsURL: docsURL, modsURL: modsURL)
         if migrated > 0 {
-            statusBanner = "已自动将 \(migrated) 个旧版 Documents/Mods 模组合并接入 Documents/mods！"
+            statusBanner = "Moved \(migrated) mods from the old Documents/Mods folder into Documents/mods!"
         }
         downloaderConnections = SVLCModHubBridge.shared.readSharedDownloaderConnections(gameDocsURL: docsURL)
         loadControlConfig()
@@ -187,7 +187,7 @@ final class SVModStore: ObservableObject {
 
                     let uniqueId = (dict["UniqueID"] as? String) ?? folder.lastPathComponent
                     let modName = (dict["Name"] as? String) ?? uniqueId
-                    let author = (dict["Author"] as? String) ?? "未知作者"
+                    let author = (dict["Author"] as? String) ?? "Unknown author"
                     let version = (dict["Version"] as? String) ?? "?"
                     let desc = (dict["Description"] as? String) ?? ""
                     let cpFor = (dict["ContentPackFor"] as? [String: Any])?["UniqueID"] as? String
@@ -210,7 +210,7 @@ final class SVModStore: ObservableObject {
                         lcMatchedCount += 1
                         if let validNx = nxId, validNx > 0 { lcNxIds.insert(validNx) }
                     } else if inGameMatch != nil {
-                        srcLabel = "N网工坊"
+                        srcLabel = "Nexus"
                     }
 
                     found.append(SVInstalledMod(
@@ -285,7 +285,7 @@ final class SVModStore: ObservableObject {
         }
         saveControlConfig()
         reload()
-        statusBanner = "已更新「\(mod.name)」开关（同步至 mods_control.json / LCModHub），重启游戏后生效"
+        statusBanner = "Updated '\(mod.name)' (synced to mods_control.json / LCModHub). Restart the game to apply"
     }
 
     func unquarantine(_ mod: SVInstalledMod) {
@@ -293,20 +293,20 @@ final class SVModStore: ObservableObject {
         for k in keys { config.quarantined.removeValue(forKey: k) }
         saveControlConfig()
         reload()
-        statusBanner = "已解除「\(mod.name)」的崩溃隔离，下次启动将重新尝试加载"
+        statusBanner = "Un-quarantined '\(mod.name)'. It will be tried again next launch"
     }
 
     func deleteMod(_ mod: SVInstalledMod) {
         try? FileManager.default.removeItem(at: mod.folderURL)
         SVLCModHubBridge.shared.removeInGameMeta(gameDocsURL: docsURL, folderName: mod.topFolderName)
         reload()
-        statusBanner = "已删除模组「\(mod.name)」"
+        statusBanner = "Deleted mod '\(mod.name)'"
     }
 
     func clearCompatCache() {
         let cache = modsURL.appendingPathComponent(".svcompat_cache")
         try? FileManager.default.removeItem(at: cache)
-        statusBanner = "已清理自动修复缓存，下次启动将重新分析全部模组"
+        statusBanner = "Fix cache cleared. All mods will be checked again next launch"
     }
 
     private static func computeEtc2CacheSizeMB(docsURL: URL) -> Double {
@@ -326,7 +326,7 @@ final class SVModStore: ObservableObject {
     func clearEtc2Cache() {
         sv_gl_clear_etc2_cache()
         etc2CacheMB = 0.0
-        statusBanner = "已清理纹理加速缓存，下次加载大图时将重新生成"
+        statusBanner = "Texture cache cleared. It will rebuild as large images load"
     }
 
     /// Extracts any supported archive (.zip / .rar / .7z / .tar.gz) into Documents/mods
@@ -377,18 +377,18 @@ final class SVModStore: ObservableObject {
                 }
                 let display = modName ?? archiveURL.lastPathComponent
                 let folderSummary = deployedFolders.count == 1
-                    ? "（目录：\(deployedFolders[0])）"
-                    : "（共 \(deployedFolders.count) 个独立模组目录）"
+                    ? " (folder: \(deployedFolders[0]))"
+                    : " (\(deployedFolders.count) separate mod folders)"
                 DispatchQueue.main.async {
                     self.reload()
-                    let msg = "✅ 已解压安装「\(display)」至 Documents/mods\(folderSummary)，重启游戏后生效！"
+                    let msg = "✅ Installed '\(display)' to Documents/mods\(folderSummary). Restart the game to apply!"
                     self.statusBanner = msg
                     completion?(true, msg)
                 }
             } else {
                 let errMsg = String(cString: errBuf)
                 DispatchQueue.main.async {
-                    let msg = "❌ 解压安装失败: \(errMsg)"
+                    let msg = "❌ Install failed: \(errMsg)"
                     self.statusBanner = msg
                     completion?(false, msg)
                 }
@@ -397,7 +397,7 @@ final class SVModStore: ObservableObject {
     }
 
     func importZip(from url: URL) {
-        statusBanner = "正在解压安装 \(url.lastPathComponent)..."
+        statusBanner = "Installing \(url.lastPathComponent)..."
         installArchive(at: url, fallbackName: url.deletingPathExtension().lastPathComponent, removeSourceAfter: false)
     }
 
@@ -492,10 +492,10 @@ struct SVModManagerView: View {
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
-                Picker("功能分区", selection: $selectedTab) {
-                    Text("模组管理 (\(store.mods.count))").tag(0)
-                    Text("N网工坊").tag(1)
-                    Text("触控与诊断").tag(2)
+                Picker("Section", selection: $selectedTab) {
+                    Text("Mods (\(store.mods.count))").tag(0)
+                    Text("Nexus").tag(1)
+                    Text("Touch & diagnostics").tag(2)
                 }
                 .pickerStyle(.segmented)
                 .padding(.horizontal, 14)
@@ -506,7 +506,7 @@ struct SVModManagerView: View {
                         Image(systemName: "info.circle.fill").foregroundColor(.orange)
                         Text(banner).font(.caption)
                         Spacer()
-                        Button("关闭") { store.statusBanner = nil }.font(.caption2)
+                        Button("Close") { store.statusBanner = nil }.font(.caption2)
                     }
                     .padding(.horizontal, 14)
                     .padding(.vertical, 6)
@@ -521,14 +521,14 @@ struct SVModManagerView: View {
                     diagnosticsAndTouchTab
                 }
             }
-            .navigationTitle("星露谷物语 · SVMono 工坊")
+            .navigationTitle("Stardew Valley · SVMono Mods")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .navigationBarLeading) {
                     Button {
                         showZipImporter = true
                     } label: {
-                        Label("导入压缩包", systemImage: "square.and.arrow.down")
+                        Label("Import archive", systemImage: "square.and.arrow.down")
                     }
                 }
                 ToolbarItem(placement: .navigationBarTrailing) {
@@ -536,11 +536,11 @@ struct SVModManagerView: View {
                         Button {
                             SVOverlayHost.shared.openLayoutEditor()
                         } label: {
-                            Label("手柄排版", systemImage: "gamecontroller.fill")
+                            Label("Edit controls", systemImage: "gamecontroller.fill")
                         }
                         .tint(.orange)
 
-                        Button("返回游戏") { SVOverlayHost.shared.closeModManager() }
+                        Button("Back to game") { SVOverlayHost.shared.closeModManager() }
                             .fontWeight(.semibold)
                     }
                 }
@@ -578,7 +578,7 @@ struct SVModManagerView: View {
                         .foregroundColor(store.lcModHubConnected ? .teal : .secondary)
                     VStack(alignment: .leading, spacing: 2) {
                         HStack(spacing: 6) {
-                            Text(store.lcModHubConnected ? "已对接 LCModHub 模块" : "独立工坊模式（未检测到 LCModHub）")
+                            Text(store.lcModHubConnected ? "Connected to LCModHub" : "Standalone mode (LCModHub not found)")
                                 .font(.subheadline.weight(.semibold))
                             if let ver = store.lcModHubVersion, !ver.isEmpty {
                                 Text("v\(ver)")
@@ -590,45 +590,45 @@ struct SVModManagerView: View {
                             }
                         }
                         Text(store.lcModHubConnected
-                             ? "双向互通 Documents/mods · 来自 LCModHub \(store.lcModHubSyncedCount) 个 · 同款 ⚡ \(store.downloaderConnections) 线程引擎 + \(sv_archive_supports_universal_formats() == 1 ? "ZIP/RAR/7Z" : "ZIP")"
-                             : "已内置同款类 Motrix ⚡ \(store.downloaderConnections) 线程分片下载器与 \(sv_archive_supports_universal_formats() == 1 ? "ZIP/RAR/7Z 万能解压" : "ZIP 解压")")
+                             ? "Shares Documents/mods both ways · from LCModHub: \(store.lcModHubSyncedCount) · same ⚡ \(store.downloaderConnections)-part engine + \(sv_archive_supports_universal_formats() == 1 ? "ZIP/RAR/7Z" : "ZIP")"
+                             : "Built-in ⚡ \(store.downloaderConnections)-part downloader and \(sv_archive_supports_universal_formats() == 1 ? "ZIP/RAR/7Z unzipping" : "ZIP unzipping")")
                             .font(.caption2)
                             .foregroundColor(.secondary)
                     }
                     Spacer()
                 }
 
-                Toggle("自动兼容修复引擎 (AutoCompat v6)", isOn: Binding(
+                Toggle("Auto-compatibility fixes (AutoCompat v6)", isOn: Binding(
                     get: { store.config.autoCompatEnabled },
                     set: {
                         store.config.autoCompatEnabled = $0
                         store.saveControlConfig()
-                        store.statusBanner = "AutoCompat 设置已保存，重启游戏后生效"
+                        store.statusBanner = "AutoCompat setting saved. Restart the game to apply"
                     }
                 ))
-                Toggle("着色器与光影自动修复 (GLES 3.0 通用转译/自愈)", isOn: Binding(
+                Toggle("Automatic shader and lighting fixes (GLES 3.0 translation)", isOn: Binding(
                     get: { store.config.autoRepairShaders },
                     set: {
                         store.config.autoRepairShaders = $0
                         sv_gl_set_auto_repair_shaders($0 ? 1 : 0)
                         store.saveControlConfig()
-                        store.statusBanner = "着色器自动修复设置已保存，新加载的着色器立即生效（完全生效建议重启）"
+                        store.statusBanner = "Shader setting saved. New shaders use it now (restart to apply fully)"
                     }
                 ))
                 shaderCompatSummaryRow
                 HStack {
-                    Button("同步刷新") { store.reload() }
+                    Button("Refresh") { store.reload() }
                     Spacer()
-                    Button("清理修复缓存") { store.clearCompatCache() }
+                    Button("Clear fix cache") { store.clearCompatCache() }
                         .foregroundColor(.orange)
                 }
                 .buttonStyle(.borderless)
             } header: {
-                Text("SMAPI 4.5.2 + Mono 9 解释器（免 JIT）· LCModHub 联动")
+                Text("SMAPI 4.5.2 + Mono 9 interpreter (no JIT needed) · LCModHub link")
             }
 
             if !store.pendingLCModHubDownloads.isEmpty {
-                Section("LCModHub 下载缓存（可一键解压导入）") {
+                Section("LCModHub downloads (one-tap install)") {
                     ForEach(store.pendingLCModHubDownloads.prefix(8), id: \.path) { dlURL in
                         HStack {
                             Image(systemName: "doc.zipper").foregroundColor(.teal)
@@ -636,7 +636,7 @@ struct SVModManagerView: View {
                                 .font(.caption)
                                 .lineLimit(1)
                             Spacer()
-                            Button("一键导入") {
+                            Button("Import") {
                                 store.importZip(from: dlURL)
                             }
                             .buttonStyle(.bordered)
@@ -648,14 +648,14 @@ struct SVModManagerView: View {
             }
 
             Section {
-                TextField("搜索已安装模组名称 / UniqueID / 作者", text: $searchQuery)
+                TextField("Search installed mods by name / UniqueID / author", text: $searchQuery)
                     .textFieldStyle(.roundedBorder)
 
                 if filteredMods.isEmpty {
                     VStack(spacing: 8) {
-                        Text("Documents/mods 暂无模组")
+                        Text("No mods in Documents/mods")
                             .font(.subheadline).foregroundColor(.secondary)
-                        Text("点击左上角「导入压缩包」（支持 ZIP/RAR/7Z），切换「N网工坊」多线程直下，或在 LiveContainer 的 LCModHub 模块中下载安装（自动双向同步）。")
+                        Text("Tap 'Import archive' at the top left (ZIP/RAR/7Z), copy mod folders into Documents/mods with the Files app, or use the Nexus tab.")
                             .font(.caption).foregroundColor(.secondary).multilineTextAlignment(.center)
                     }
                     .frame(maxWidth: .infinity)
@@ -666,7 +666,7 @@ struct SVModManagerView: View {
                     }
                 }
             } header: {
-                Text("已安装模组（切换开关后重启游戏生效）")
+                Text("Installed mods (restart the game after changing a switch)")
             }
         }
     }
@@ -682,7 +682,7 @@ struct SVModManagerView: View {
             Image(systemName: stats.2 == 0 ? "wand.and.stars" : "exclamationmark.triangle.fill")
                 .font(.caption)
                 .foregroundColor(stats.2 == 0 ? .green : .orange)
-            Text("GLES 3.0 引擎：已转译 \(stats.0) 个着色器 · 自愈 \(stats.1) 次 · 保护 \(stats.3) 个渲染目标" + (stats.2 > 0 ? " · 异常 \(stats.2)" : ""))
+            Text("GLES 3.0 engine: translated \(stats.0) shaders · repaired \(stats.1) times · protected \(stats.3) render targets" + (stats.2 > 0 ? " · errors \(stats.2)" : ""))
                 .font(.caption2)
                 .foregroundColor(.secondary)
                 .monospacedDigit()
@@ -726,18 +726,18 @@ struct SVModManagerView: View {
                         Text(mod.description).font(.caption).foregroundColor(.secondary)
                     }
                     HStack(spacing: 10) {
-                        Text("目录: mods/\(mod.topFolderName)").font(.caption2).foregroundColor(.secondary)
+                        Text("Folder: mods/\(mod.topFolderName)").font(.caption2).foregroundColor(.secondary)
                         if let nxId = mod.nexusModId, nxId > 0 {
                             Text("Nexus #\(nxId)").font(.caption2).foregroundColor(.teal)
                         }
                     }
                     if let cp = mod.contentPackFor {
-                        Text("内容包前置: \(cp)").font(.caption2).foregroundColor(.blue)
+                        Text("Content pack for: \(cp)").font(.caption2).foregroundColor(.blue)
                     }
                     if let q = mod.quarantined {
                         VStack(alignment: .leading, spacing: 4) {
-                            Text("🛑 崩溃哨兵已隔离: \(q.reason)").font(.caption).foregroundColor(.red)
-                            Button("解除隔离并重试") { store.unquarantine(mod) }
+                            Text("🛑 Turned off after a crash: \(q.reason)").font(.caption).foregroundColor(.red)
+                            Button("Turn back on and retry") { store.unquarantine(mod) }
                                 .buttonStyle(.borderedProminent)
                                 .tint(.orange)
                                 .font(.caption)
@@ -745,7 +745,7 @@ struct SVModManagerView: View {
                     }
                     if let rep = mod.report {
                         if !rep.summary.isEmpty {
-                            Text("状态说明: \(rep.summary)").font(.caption)
+                            Text("Status: \(rep.summary)").font(.caption)
                         }
                         ForEach(rep.actions, id: \.self) { act in
                             Text("🔧 \(act)").font(.caption2).foregroundColor(.green)
@@ -762,7 +762,7 @@ struct SVModManagerView: View {
                         Button(role: .destructive) {
                             store.deleteMod(mod)
                         } label: {
-                            Label("删除模组", systemImage: "trash").font(.caption)
+                            Label("Delete mod", systemImage: "trash").font(.caption)
                         }
                         .buttonStyle(.borderless)
                     }
@@ -776,21 +776,21 @@ struct SVModManagerView: View {
     @ViewBuilder
     private func statusPill(_ mod: SVInstalledMod) -> some View {
         if mod.quarantined != nil {
-            pill("崩溃隔离", .red)
+            pill("Crashed", .red)
         } else if !mod.enabled {
-            pill("已禁用", .gray)
+            pill("Off", .gray)
         } else if let rep = mod.report {
             if rep.rewrites > 0 {
-                pill("已修复 \(rep.rewrites) 项", .green)
+                pill("Fixed \(rep.rewrites) ", .green)
             } else if rep.status == "failed" {
-                pill("加载失败", .red)
+                pill("failed to load", .red)
             } else if rep.status == "ok" {
-                pill("正常", .teal)
+                pill("OK", .teal)
             } else {
-                pill("待加载", .blue)
+                pill("Not loaded yet", .blue)
             }
         } else if mod.isContentPack {
-            pill("内容包", .indigo)
+            pill("Content pack", .indigo)
         }
     }
 
@@ -805,7 +805,7 @@ struct SVModManagerView: View {
 
     private var diagnosticsAndTouchTab: some View {
         List {
-            Section("星露谷简约虚拟手柄与自定义排版") {
+            Section("On-screen controls and layout") {
                 Button {
                     SVOverlayHost.shared.openLayoutEditor()
                 } label: {
@@ -814,10 +814,10 @@ struct SVModManagerView: View {
                             .font(.title3)
                             .foregroundColor(.orange)
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("进入可视化自定义按键排版")
+                            Text("Open the visual button editor")
                                 .font(.body.weight(.semibold))
                                 .foregroundColor(.primary)
-                            Text("自由拖拽位置 · 单独调大小/透明 · 自定义添加或删除任意按键（当前 \(layoutStore.controls.count) 个）")
+                            Text("Drag to move · change size/see-through per button · add or remove any button (now \(layoutStore.controls.count))")
                                 .font(.caption2)
                                 .foregroundColor(.secondary)
                         }
@@ -829,8 +829,8 @@ struct SVModManagerView: View {
                 }
 
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("按键星露谷风格").font(.caption).foregroundColor(.secondary)
-                    Picker("按键星露谷风格", selection: $layoutStore.theme) {
+                    Text("Button style").font(.caption).foregroundColor(.secondary)
+                    Picker("Button style", selection: $layoutStore.theme) {
                         ForEach(SVHudTheme.allCases) { t in
                             Text(t.displayName).tag(t)
                         }
@@ -838,11 +838,11 @@ struct SVModManagerView: View {
                     .pickerStyle(.segmented)
                 }
 
-                DisclosureGroup("一键切换手柄预设（4 套方案）") {
+                DisclosureGroup("Control presets (4 layouts)") {
                     ForEach(SVLayoutPreset.allCases) { preset in
                         Button {
                             layoutStore.applyPreset(preset)
-                            state.showToast("已应用预设：\(preset.displayName)", duration: 2.0)
+                            state.showToast("Preset applied: \(preset.displayName)", duration: 2.0)
                         } label: {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(preset.displayName)
@@ -857,92 +857,92 @@ struct SVModManagerView: View {
                     }
                 }
 
-                Picker("操控模式", selection: $state.controlMode) {
-                    Text("混合（点触 + 虚拟手柄）").tag(0)
-                    Text("纯虚拟手柄").tag(1)
-                    Text("点触寻路优先（隐藏摇杆/十字键）").tag(2)
+                Picker("Control mode", selection: $state.controlMode) {
+                    Text("Mixed (tap + on-screen controls)").tag(0)
+                    Text("On-screen controls only").tag(1)
+                    Text("Tap-to-move first (hides stick/D-pad)").tag(2)
                 }
-                Toggle("矿洞自动攻击附近怪物", isOn: $state.autoAttackEnabled)
-                Toggle("虚拟按键轻震动反馈", isOn: $layoutStore.hapticsEnabled)
-                Toggle("排版时启用网格对齐", isOn: $layoutStore.snapToGrid)
+                Toggle("Auto-attack nearby monsters in the mines", isOn: $state.autoAttackEnabled)
+                Toggle("Light vibration on button press", isOn: $layoutStore.hapticsEnabled)
+                Toggle("Snap to grid while editing", isOn: $layoutStore.snapToGrid)
                 VStack(alignment: .leading) {
-                    Text("全局按键透明度: \(Int(state.hudOpacity * 100))%").font(.caption)
+                    Text("See-through level for all buttons: \(Int(state.hudOpacity * 100))%").font(.caption)
                     Slider(value: $state.hudOpacity, in: 0.25...1.0)
                 }
                 VStack(alignment: .leading) {
-                    Text("全局按键缩放: \(Int(state.hudScale * 100))%").font(.caption)
+                    Text("Size of all buttons: \(Int(state.hudScale * 100))%").font(.caption)
                     Slider(value: $state.hudScale, in: 0.7...1.35)
                 }
-                Button("恢复默认星露谷简约手柄布局") { state.resetDefaults() }
+                Button("Reset to the default controls") { state.resetDefaults() }
             }
 
-            Section("实时性能、内存释放与渲染优化") {
+            Section("Performance, memory and display") {
                 SVDiagnosticsTelemetryRows()
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("帧率上限与省电模式（实时生效）").font(.caption).foregroundColor(.secondary)
-                    Picker("帧率上限与省电模式（实时生效）", selection: $state.targetFpsMode) {
-                        Text("30帧省电").tag(3)
-                        Text("40帧均衡").tag(2)
-                        Text("60帧标准").tag(0)
-                        Text("120帧高刷").tag(1)
+                    Text("Frame rate limit and battery saving (applies right away)").font(.caption).foregroundColor(.secondary)
+                    Picker("Frame rate limit and battery saving (applies right away)", selection: $state.targetFpsMode) {
+                        Text("30 saver").tag(3)
+                        Text("40 balanced").tag(2)
+                        Text("60 standard").tag(0)
+                        Text("120 smooth").tag(1)
                     }
                     .pickerStyle(.segmented)
-                    Text("全模式均保持 60Hz 原速逻辑与零空转休眠：30/40 帧可大幅降低 GPU 与屏幕功耗，机身明显更凉；120 帧启用 ProMotion 镜头插值。")
+                    Text("The game runs at normal speed in every mode. 30/40 uses much less power and keeps the phone cooler; 120 uses ProMotion to smooth the camera.")
                         .font(.caption2)
                         .foregroundColor(.secondary)
-                    Toggle("智能温控降帧保护（推荐）", isOn: $state.autoThermalGuard)
-                    Text("开启后，当检测到手机中度/严重发热时会自动将绘制帧率平滑降至 40/30 FPS（游戏速度不变），待降温后自动恢复。")
+                    Toggle("Lower frame rate when hot (recommended)", isOn: $state.autoThermalGuard)
+                    Text("If the phone gets warm, the frame rate drops to 40/30 FPS (game speed stays the same) and goes back up once it cools.")
                         .font(.caption2)
                         .foregroundColor(.secondary)
                 }
-                Picker("画面视野与界面预设（实时生效）", selection: $state.viewScalePreset) {
-                    Text("自动适配（推荐，不裁切角色）").tag(0)
-                    Text("近景大界面（角色/按钮最大）").tag(1)
-                    Text("标准掌机比例（均衡清晰）").tag(2)
-                    Text("宽广视野 / 适中界面").tag(3)
-                    Text("极广全景 / PC 小界面").tag(4)
-                    Text("自定义滑块微调").tag(5)
+                Picker("View and menu size (applies right away)", selection: $state.viewScalePreset) {
+                    Text("Automatic (recommended)").tag(0)
+                    Text("Close-up, big menus (largest buttons)").tag(1)
+                    Text("Handheld style (balanced)").tag(2)
+                    Text("Wide view / medium menus").tag(3)
+                    Text("Widest view / small PC menus").tag(4)
+                    Text("Custom sliders").tag(5)
                 }
                 if state.viewScalePreset == 5 {
                     VStack(alignment: .leading) {
-                        Text("游戏画面缩放: \(Int(state.customZoomLevel * 100))%").font(.caption)
+                        Text("Game zoom: \(Int(state.customZoomLevel * 100))%").font(.caption)
                         Slider(value: $state.customZoomLevel, in: 0.75...2.0, step: 0.05)
                     }
                     VStack(alignment: .leading) {
-                        Text("UI 界面大小: \(Int(state.customUiScale * 100))%").font(.caption)
+                        Text("Menu size: \(Int(state.customUiScale * 100))%").font(.caption)
                         Slider(value: $state.customUiScale, in: 0.75...1.5, step: 0.05)
                     }
                 }
-                Text("已支持永久保存（睡眠过夜与重进游戏均自动保持；双指捏合与游戏内缩放也会同步保存）。")
+                Text("Saved permanently (stays after sleeping and restarting; pinch zoom and in-game zoom are saved too).")
                     .font(.caption2)
                     .foregroundColor(.secondary)
-                Picker("渲染分辨率（实时生效 · 自动保存）", selection: $state.renderResolutionMode) {
-                    Text("省电超凉 ~600p (\(Self.resolutionPreviewText(mode: 3)))").tag(3)
-                    Text("流畅省电 ~720p (\(Self.resolutionPreviewText(mode: 1)))").tag(1)
-                    Text("均衡高清 2x (\(Self.resolutionPreviewText(mode: 0)))（推荐）").tag(0)
-                    Text("锐利全高清 ~1080p (\(Self.resolutionPreviewText(mode: 4)))").tag(4)
-                    Text("原生满血像素 (\(Self.resolutionPreviewText(mode: 2)))").tag(2)
+                Picker("Resolution (applies right away · saved)", selection: $state.renderResolutionMode) {
+                    Text("Coolest ~600p (\(Self.resolutionPreviewText(mode: 3)))").tag(3)
+                    Text("Smooth ~720p (\(Self.resolutionPreviewText(mode: 1)))").tag(1)
+                    Text("Balanced 2x (\(Self.resolutionPreviewText(mode: 0))) (recommended)").tag(0)
+                    Text("Sharp ~1080p (\(Self.resolutionPreviewText(mode: 4)))").tag(4)
+                    Text("Full native (\(Self.resolutionPreviewText(mode: 2)))").tag(2)
                 }
                 SVDiagnosticsResolutionRow()
-                Text("切换后立即生效并永久保存；调低至 720p / 600p 可大幅减轻 GPU 渲染负载与机身发热。")
+                Text("Applies right away and is saved. Dropping to 720p / 600p takes a lot of load off the phone and keeps it cooler.")
                     .font(.caption2)
                     .foregroundColor(.secondary)
-                Picker("贴图与立绘画质（重启生效）", selection: $state.textureQualityMode) {
-                    Text("高清原画（推荐：UI/文字/小人无损 + 立绘 1x 高清）").tag(0)
-                    Text("极清无损（≤8MB 全无损，大内存 12G+ 专用）").tag(1)
-                    Text("省内存模式（500+ 超大整合包防闪退）").tag(2)
+                Picker("Art quality (applies after restart)", selection: $state.textureQualityMode) {
+                    Text("High (recommended: sharp menus/text/characters + full-size portraits)").tag(0)
+                    Text("Lossless (for phones with 12 GB+ memory)").tag(1)
+                    Text("Memory saver (for huge 500+ mod packs)").tag(2)
                 }
                 SVDiagnosticsMemoryRows()
                 Button {
                     state.requestMemoryPurge()
                 } label: {
-                    Label("立即一键深度释放内存", systemImage: "sparkles")
+                    Label("Free up memory now", systemImage: "sparkles")
                         .font(.body.weight(.semibold))
                 }
                 .tint(.green)
 
                 HStack {
-                    Text("ETC2 纹理预载缓存")
+                    Text("ETC2 texture cache")
                     Spacer()
                     Text(String(format: "%.1f MB", store.etc2CacheMB))
                         .foregroundColor(.secondary)
@@ -951,18 +951,18 @@ struct SVModManagerView: View {
                 Button(role: .destructive) {
                     store.clearEtc2Cache()
                 } label: {
-                    Label("清理纹理预载缓存", systemImage: "internaldrive")
+                    Label("Clear texture cache", systemImage: "internaldrive")
                 }
             }
 
-            Section("启动与排错开关（重启生效）") {
-                SVFlagToggleRow(title: "禁用 JIT 强制解释器模式 (DISABLE_JIT)", flagURL: store.dotnetURL.appendingPathComponent("DISABLE_JIT"))
-                SVFlagToggleRow(title: "纯净无 SMAPI 模式 (DISABLE_SMAPI)", flagURL: store.dotnetURL.appendingPathComponent("DISABLE_SMAPI"))
-                SVFlagToggleRow(title: "输出详细 Mono 日志 (verbose)", flagURL: store.dotnetURL.appendingPathComponent("verbose"))
+            Section("Startup and troubleshooting (applies after restart)") {
+                SVFlagToggleRow(title: "Turn off JIT, always use the interpreter (DISABLE_JIT)", flagURL: store.dotnetURL.appendingPathComponent("DISABLE_JIT"))
+                SVFlagToggleRow(title: "Plain game without SMAPI (DISABLE_SMAPI)", flagURL: store.dotnetURL.appendingPathComponent("DISABLE_SMAPI"))
+                SVFlagToggleRow(title: "Detailed Mono log (verbose)", flagURL: store.dotnetURL.appendingPathComponent("verbose"))
             }
 
-            Section("存档与运行日志") {
-                NavigationLink("查看运行日志 (SMAPI / console / bridge)") {
+            Section("Saves and logs") {
+                NavigationLink("View logs (SMAPI / console / bridge)") {
                     SVLogViewerView(store: store)
                 }
             }
@@ -977,7 +977,7 @@ struct SVModManagerView: View {
         if w > 0 && h > 0 {
             return "\(w)×\(h)"
         }
-        return "自动"
+        return "auto"
     }
 }
 
@@ -986,7 +986,7 @@ private struct SVDiagnosticsTelemetryRows: View {
 
     var body: some View {
         HStack {
-            Text("运行引擎")
+            Text("Engine")
             Spacer()
             Text(telemetry.jitStatusText)
                 .font(.caption.weight(.semibold))
@@ -995,16 +995,16 @@ private struct SVDiagnosticsTelemetryRows: View {
         }
         if telemetry.liveFps > 0 {
             HStack {
-                Text("实时帧率")
+                Text("Live frame rate")
                 Spacer()
-                Text("\(telemetry.liveFps) FPS（约 \(telemetry.liveFrameMs) ms/帧 · 目标 \(telemetry.effectiveTargetFps) · 屏幕 \(telemetry.maxDisplayFps)Hz）")
+                Text("\(telemetry.liveFps) FPS (about \(telemetry.liveFrameMs) ms/frame · target \(telemetry.effectiveTargetFps) · screen \(telemetry.maxDisplayFps) Hz)")
                     .font(.caption)
                     .foregroundColor(telemetry.liveFps >= 38 ? .green : (telemetry.liveFps >= 25 ? .orange : .red))
                     .monospacedDigit()
             }
         }
         HStack {
-            Text("设备温控")
+            Text("Temperature")
             Spacer()
             Text(Self.thermalLabel(for: telemetry.thermalState))
                 .font(.caption.weight(.semibold))
@@ -1014,10 +1014,10 @@ private struct SVDiagnosticsTelemetryRows: View {
 
     private static func thermalLabel(for state: Int) -> String {
         switch state {
-        case 0: return "正常酷凉"
-        case 1: return "轻度温热"
-        case 2: return "较热（建议限帧降温）"
-        default: return "过热（已触发降频保护）"
+        case 0: return "Cool"
+        case 1: return "Slightly warm"
+        case 2: return "Hot (try a lower frame rate)"
+        default: return "Too hot (slowing down to protect the phone)"
         }
     }
 
@@ -1037,7 +1037,7 @@ private struct SVDiagnosticsResolutionRow: View {
     var body: some View {
         if !telemetry.liveResolutionText.isEmpty {
             HStack {
-                Text("当前实际渲染分辨率")
+                Text("Current resolution")
                 Spacer()
                 Text(telemetry.liveResolutionText)
                     .font(.caption.weight(.semibold))
@@ -1055,7 +1055,7 @@ private struct SVDiagnosticsMemoryRows: View {
         if !telemetry.liveMemoryFullText.isEmpty {
             VStack(alignment: .leading, spacing: 6) {
                 HStack {
-                    Text("物理内存占用")
+                    Text("Memory in use")
                     Spacer()
                     Text(telemetry.liveMemoryFullText)
                         .font(.caption)
@@ -1068,7 +1068,7 @@ private struct SVDiagnosticsMemoryRows: View {
         }
         if !telemetry.liveVramText.isEmpty {
             HStack {
-                Text("GPU 纹理显存")
+                Text("Graphics memory")
                 Spacer()
                 Text(telemetry.liveVramText)
                     .font(.caption)
@@ -1107,13 +1107,13 @@ private struct SVLogViewerView: View {
             ("SMAPI", store.docsURL.appendingPathComponent("StardewValley/ErrorLogs/SMAPI-latest.txt")),
             ("console", store.dotnetURL.appendingPathComponent("console.log")),
             ("bridge", store.dotnetURL.appendingPathComponent("bridge.log")),
-            ("兼容报告", store.reportURL),
+            ("Compatibility", store.reportURL),
         ]
     }
 
     var body: some View {
         VStack(spacing: 8) {
-            Picker("日志", selection: $selectedLog) {
+            Picker("Logs", selection: $selectedLog) {
                 ForEach(0..<logFiles.count, id: \.self) { idx in
                     Text(logFiles[idx].0).tag(idx)
                 }
@@ -1122,17 +1122,17 @@ private struct SVLogViewerView: View {
             .padding(.horizontal)
 
             ScrollView {
-                Text(logText.isEmpty ? "（当前日志文件为空）" : logText)
+                Text(logText.isEmpty ? "(This log file is empty)" : logText)
                     .font(.system(size: 11, design: .monospaced))
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(10)
                     .textSelection(.enabled)
             }
         }
-        .navigationTitle("诊断日志")
+        .navigationTitle("Logs")
         .toolbar {
             ToolbarItem(placement: .navigationBarTrailing) {
-                Button("复制") { UIPasteboard.general.string = logText }
+                Button("Copy") { UIPasteboard.general.string = logText }
             }
         }
         .onAppear { loadSelected() }
@@ -1157,25 +1157,25 @@ struct SVNexusBrowserTab: View {
     @State private var currentURL = URL(string: "https://www.nexusmods.com/games/stardewvalley/mods")!
     @State private var downloadStatus: String?
     @State private var activeDownloadRequest: SVDownloadRequest?
-    @State private var activeDownloadTitle: String = "内置多线程下载"
+    @State private var activeDownloadTitle: String = "Built-in downloader"
     @State private var fallbackTriggerNonce: Int = 0
     @State private var fallbackURL: URL?
 
     var body: some View {
         VStack(spacing: 6) {
             HStack(spacing: 8) {
-                TextField("搜索 N网星露谷 Mod（英文名或 Mod ID）", text: $searchText)
+                TextField("Search Nexus Stardew mods (name or mod ID)", text: $searchText)
                     .textFieldStyle(.roundedBorder)
                     .submitLabel(.search)
                     .onSubmit { triggerSearch() }
-                Button("搜索") { triggerSearch() }
+                Button("Search") { triggerSearch() }
                     .buttonStyle(.borderedProminent)
                     .tint(.teal)
             }
             .padding(.horizontal, 12)
             .padding(.top, 4)
 
-            Text("⚡ 已启用 LCModHub 同款类 Motrix \(store.downloaderConnections) 线程加速：点击 Slow Download 自动抓直链转入多线程下载器（断点续传 + 自动解压 ZIP/RAR/7Z）")
+            Text("⚡ LCModHub-style downloading on, \(store.downloaderConnections) parts: tapping Slow Download hands the link to the built-in downloader (resumes + unzips ZIP/RAR/7Z)")
                 .font(.caption2)
                 .foregroundColor(.primary)
                 .padding(.horizontal, 12)
@@ -1203,7 +1203,7 @@ struct SVNexusBrowserTab: View {
                     activeDownloadRequest = req
                 },
                 onDownloadedFallbackFile: { fileURL in
-                    downloadStatus = "正在解压安装 \(fileURL.lastPathComponent)..."
+                    downloadStatus = "Installing \(fileURL.lastPathComponent)..."
                     store.installArchive(at: fileURL, removeSourceAfter: true) { _, msg in
                         downloadStatus = msg
                     }
@@ -1369,7 +1369,7 @@ struct SVNexusWebViewPublic: UIViewRepresentable {
                     req.referer = (referer?.isEmpty == false) ? referer : self.parent.url.absoluteString
                     req.userAgent = self.cachedUserAgent
                     req.maxConnections = UInt(max(1, min(8, self.parent.maxConnections)))
-                    let title = (suggestedName?.isEmpty == false ? suggestedName! : (url.lastPathComponent.isEmpty ? "模组下载" : url.lastPathComponent))
+                    let title = (suggestedName?.isEmpty == false ? suggestedName! : (url.lastPathComponent.isEmpty ? "Mod download" : url.lastPathComponent))
                     self.parent.onInterceptDirectDownload(req, title)
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
                         self.handoffInProgress = false
@@ -1449,13 +1449,13 @@ struct SVNexusWebViewPublic: UIViewRepresentable {
         func webView(_ webView: WKWebView, navigationAction: WKNavigationAction, didBecome download: WKDownload) {
             forceWebKitDownloadOnce = false
             download.delegate = self
-            DispatchQueue.main.async { self.parent.onProgress("浏览器备用通道下载中…") }
+            DispatchQueue.main.async { self.parent.onProgress("Downloading through the browser…") }
         }
 
         func webView(_ webView: WKWebView, navigationResponse: WKNavigationResponse, didBecome download: WKDownload) {
             forceWebKitDownloadOnce = false
             download.delegate = self
-            DispatchQueue.main.async { self.parent.onProgress("浏览器备用通道下载中…") }
+            DispatchQueue.main.async { self.parent.onProgress("Downloading through the browser…") }
         }
 
         func download(_ download: WKDownload, decideDestinationUsing response: URLResponse,
@@ -1474,7 +1474,7 @@ struct SVNexusWebViewPublic: UIViewRepresentable {
 
         func download(_ download: WKDownload, didFailWithError error: Error, resumeData: Data?) {
             DispatchQueue.main.async {
-                self.parent.onProgress("下载失败: \(error.localizedDescription)")
+                self.parent.onProgress("Download failed: \(error.localizedDescription)")
             }
         }
     }

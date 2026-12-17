@@ -154,6 +154,15 @@ jobs:
           DEPS_DIR: deps-ios
           HARMONY_OUT: out-harmony
           MANAGED_OUT: out-managed
+      # Built on macOS so the SDK signs them for Apple Silicon; used by scripts/package_ipa.py.
+      - name: Build the game patcher for Mac
+        run: |
+          mkdir -p out/mac-patcher
+          for arch in arm64 x64; do
+            dotnet publish managed/SVMono.SmapiPatcher/SVMono.SmapiPatcher.csproj -c Release -r "osx-$arch" \
+              --self-contained true /p:PublishSingleFile=true -o "work/patcher-osx-$arch"
+            cp "work/patcher-osx-$arch/SVMono.SmapiPatcher" "out/mac-patcher/SVMono.SmapiPatcher-osx-$arch"
+          done
       - uses: actions/upload-artifact@v4
         with:
           name: StardewValley-iOS-Shell
@@ -161,3 +170,4 @@ jobs:
             out/StardewValley-iOS-Shell-unsigned.ipa
             out/SVMono-dotnet-base.zip
             out-managed/patcher-win-x64/SVMono.SmapiPatcher.exe
+            out/mac-patcher/*

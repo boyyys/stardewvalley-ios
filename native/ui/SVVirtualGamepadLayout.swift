@@ -13,9 +13,9 @@ enum SVHudTheme: Int, CaseIterable, Codable, Identifiable {
 
     var displayName: String {
         switch self {
-        case .woodMinimal: return "星露谷木框"
-        case .parchmentLight: return "羊皮纸清透"
-        case .frostedMinimal: return "极简雾透"
+        case .woodMinimal: return "Stardew wood"
+        case .parchmentLight: return "Clear parchment"
+        case .frostedMinimal: return "Minimal frosted"
         }
     }
 
@@ -142,12 +142,12 @@ enum SVButtonAccent: String, CaseIterable, Codable, Identifiable {
 
     var displayName: String {
         switch self {
-        case .wood: return "原木"
-        case .green: return "草绿"
-        case .gold: return "麦金"
-        case .coral: return "珊瑚红"
-        case .sky: return "晴空蓝"
-        case .lavender: return "淡紫"
+        case .wood: return "Wood"
+        case .green: return "Grass green"
+        case .gold: return "Wheat gold"
+        case .coral: return "Coral red"
+        case .sky: return "Sky blue"
+        case .lavender: return "Lavender"
         }
     }
 
@@ -176,11 +176,11 @@ enum SVControlKind: String, CaseIterable, Codable, Identifiable {
 
     var displayName: String {
         switch self {
-        case .joystick: return "左摇杆"
-        case .dpad: return "十字键"
-        case .faceButton: return "手柄圆键"
-        case .shoulderButton: return "肩键条"
-        case .miniButton: return "简约小键"
+        case .joystick: return "Left stick"
+        case .dpad: return "D-pad"
+        case .faceButton: return "Round gamepad button"
+        case .shoulderButton: return "Shoulder bar"
+        case .miniButton: return "Small key"
         }
     }
 
@@ -210,18 +210,18 @@ enum SVControlAction: Codable, Equatable, Hashable {
 
     var shortDescription: String {
         switch self {
-        case .joystick: return "WASD 摇杆"
-        case .dpad: return "WASD 十字键"
+        case .joystick: return "WASD stick"
+        case .dpad: return "WASD D-pad"
         case .key(let sc, _): return SVKeyCatalog.keyName(forScancode: sc)
         case .keyCombo(let msc, _, let sc, _):
             return "\(SVKeyCatalog.modifierShortName(forScancode: msc))+\(SVKeyCatalog.keyName(forScancode: sc))"
-        case .hotbarPrev: return "滚轮上一格 (LB)"
-        case .hotbarNext: return "滚轮下一格 (RB)"
-        case .mouseLeft: return "鼠标左键"
-        case .mouseRight: return "鼠标右键"
-        case .zoomIn: return "画面放大"
-        case .zoomOut: return "画面缩小"
-        case .keyboardPrompt: return "弹出输入法"
+        case .hotbarPrev: return "Scroll to previous slot (LB)"
+        case .hotbarNext: return "Scroll to next slot (RB)"
+        case .mouseLeft: return "Left click"
+        case .mouseRight: return "Right click"
+        case .zoomIn: return "Zoom in"
+        case .zoomOut: return "Zoom out"
+        case .keyboardPrompt: return "Open keyboard"
         }
     }
 
@@ -253,7 +253,7 @@ enum SVControlAction: Codable, Equatable, Hashable {
             if pressed { sv_input_add_zoom_delta(-0.15) }
         case .keyboardPrompt:
             if pressed {
-                SVOverlayHost.shared.promptTextInput(title: "发送键盘文本", initialText: "")
+                SVOverlayHost.shared.promptTextInput(title: "Send typed text", initialText: "")
             }
         }
     }
@@ -315,19 +315,19 @@ enum SVLayoutPreset: Int, CaseIterable, Identifiable {
 
     var displayName: String {
         switch self {
-        case .minimalGamepad: return "简约手柄（推荐）"
-        case .fullGamepadWithMods: return "完整手柄 + 模组键"
-        case .retroDpad: return "十字键复古掌机"
-        case .minimalTapAssist: return "极简点触辅助"
+        case .minimalGamepad: return "Simple gamepad (recommended)"
+        case .fullGamepadWithMods: return "Full gamepad + mod keys"
+        case .retroDpad: return "Retro D-pad handheld"
+        case .minimalTapAssist: return "Minimal tap helper"
         }
     }
 
     var subtitle: String {
         switch self {
-        case .minimalGamepad: return "左摇杆 + ABXY 菱形键 + LB/RB 切栏 + 4 枚简约功能键"
-        case .fullGamepadWithMods: return "左摇杆 + ABXY + LB/RB/LT + 地图/日志/F1/F2/P/K/缩放/键盘"
-        case .retroDpad: return "木纹十字键 + ABXY + LB/RB + 地图/日志/F1"
-        case .minimalTapAssist: return "仅保留工具/交互/取消/查物 4 键，画面最清爽"
+        case .minimalGamepad: return "Left stick + ABXY + LB/RB item switching + 4 small shortcut buttons"
+        case .fullGamepadWithMods: return "Left stick + ABXY + LB/RB/LT + map/journal/F1/F2/P/K/zoom/keyboard"
+        case .retroDpad: return "Wooden D-pad + ABXY + LB/RB + map/journal/F1"
+        case .minimalTapAssist: return "Only tool/interact/cancel/lookup, for the cleanest screen"
         }
     }
 
@@ -335,55 +335,55 @@ enum SVLayoutPreset: Int, CaseIterable, Identifiable {
         switch self {
         case .minimalGamepad:
             return [
-                SVVirtualControlItem(id: "stick", kind: .joystick, label: "摇杆", accent: .wood, action: .joystick, normX: 0.125, normY: 0.74),
-                SVVirtualControlItem(id: "lb", kind: .shoulderButton, label: "LB", sublabel: "上格", accent: .wood, action: .hotbarPrev, normX: 0.085, normY: 0.14),
-                SVVirtualControlItem(id: "rb", kind: .shoulderButton, label: "RB", sublabel: "下格", accent: .wood, action: .hotbarNext, normX: 0.825, normY: 0.14),
-                SVVirtualControlItem(id: "btn_y", kind: .faceButton, label: "Y", sublabel: "背包", accent: .sky, action: .key(scancode: 8, keycode: 101), normX: 0.855, normY: 0.56),
-                SVVirtualControlItem(id: "btn_x", kind: .faceButton, label: "X", sublabel: "工具", accent: .gold, action: .key(scancode: 6, keycode: 99), normX: 0.785, normY: 0.70),
-                SVVirtualControlItem(id: "btn_b", kind: .faceButton, label: "B", sublabel: "菜单", accent: .coral, action: .key(scancode: 41, keycode: 27), normX: 0.925, normY: 0.70),
-                SVVirtualControlItem(id: "btn_a", kind: .faceButton, label: "A", sublabel: "交互", accent: .green, action: .key(scancode: 27, keycode: 120), normX: 0.855, normY: 0.84),
-                SVVirtualControlItem(id: "mini_map", kind: .miniButton, label: "地图", accent: .sky, action: .key(scancode: 16, keycode: 109), normX: 0.20, normY: 0.14),
-                SVVirtualControlItem(id: "mini_journal", kind: .miniButton, label: "日志", accent: .gold, action: .key(scancode: 9, keycode: 102), normX: 0.275, normY: 0.14),
+                SVVirtualControlItem(id: "stick", kind: .joystick, label: "Stick", accent: .wood, action: .joystick, normX: 0.125, normY: 0.74),
+                SVVirtualControlItem(id: "lb", kind: .shoulderButton, label: "LB", sublabel: "Prev", accent: .wood, action: .hotbarPrev, normX: 0.085, normY: 0.14),
+                SVVirtualControlItem(id: "rb", kind: .shoulderButton, label: "RB", sublabel: "Next", accent: .wood, action: .hotbarNext, normX: 0.825, normY: 0.14),
+                SVVirtualControlItem(id: "btn_y", kind: .faceButton, label: "Y", sublabel: "Bag", accent: .sky, action: .key(scancode: 8, keycode: 101), normX: 0.855, normY: 0.56),
+                SVVirtualControlItem(id: "btn_x", kind: .faceButton, label: "X", sublabel: "Tool", accent: .gold, action: .key(scancode: 6, keycode: 99), normX: 0.785, normY: 0.70),
+                SVVirtualControlItem(id: "btn_b", kind: .faceButton, label: "B", sublabel: "Menu", accent: .coral, action: .key(scancode: 41, keycode: 27), normX: 0.925, normY: 0.70),
+                SVVirtualControlItem(id: "btn_a", kind: .faceButton, label: "A", sublabel: "Use", accent: .green, action: .key(scancode: 27, keycode: 120), normX: 0.855, normY: 0.84),
+                SVVirtualControlItem(id: "mini_map", kind: .miniButton, label: "Map", accent: .sky, action: .key(scancode: 16, keycode: 109), normX: 0.20, normY: 0.14),
+                SVVirtualControlItem(id: "mini_journal", kind: .miniButton, label: "Logs", accent: .gold, action: .key(scancode: 9, keycode: 102), normX: 0.275, normY: 0.14),
                 SVVirtualControlItem(id: "mini_f1", kind: .miniButton, label: "F1", accent: .wood, action: .key(scancode: 58, keycode: 1073741882), normX: 0.655, normY: 0.14),
-                SVVirtualControlItem(id: "mini_kb", kind: .miniButton, label: "键盘", symbolName: "keyboard", accent: .wood, action: .keyboardPrompt, normX: 0.73, normY: 0.14),
+                SVVirtualControlItem(id: "mini_kb", kind: .miniButton, label: "Keys", symbolName: "keyboard", accent: .wood, action: .keyboardPrompt, normX: 0.73, normY: 0.14),
             ]
         case .fullGamepadWithMods:
             return [
-                SVVirtualControlItem(id: "stick", kind: .joystick, label: "摇杆", accent: .wood, action: .joystick, normX: 0.125, normY: 0.74),
-                SVVirtualControlItem(id: "lb", kind: .shoulderButton, label: "LB", sublabel: "上格", accent: .wood, action: .hotbarPrev, normX: 0.085, normY: 0.13),
-                SVVirtualControlItem(id: "lt", kind: .shoulderButton, label: "LT", sublabel: "切行", accent: .lavender, action: .key(scancode: 43, keycode: 9), normX: 0.185, normY: 0.13),
-                SVVirtualControlItem(id: "rb", kind: .shoulderButton, label: "RB", sublabel: "下格", accent: .wood, action: .hotbarNext, normX: 0.83, normY: 0.13),
-                SVVirtualControlItem(id: "btn_y", kind: .faceButton, label: "Y", sublabel: "背包", accent: .sky, action: .key(scancode: 8, keycode: 101), normX: 0.855, normY: 0.56),
-                SVVirtualControlItem(id: "btn_x", kind: .faceButton, label: "X", sublabel: "工具", accent: .gold, action: .key(scancode: 6, keycode: 99), normX: 0.785, normY: 0.70),
-                SVVirtualControlItem(id: "btn_b", kind: .faceButton, label: "B", sublabel: "菜单", accent: .coral, action: .key(scancode: 41, keycode: 27), normX: 0.925, normY: 0.70),
-                SVVirtualControlItem(id: "btn_a", kind: .faceButton, label: "A", sublabel: "交互", accent: .green, action: .key(scancode: 27, keycode: 120), normX: 0.855, normY: 0.84),
-                SVVirtualControlItem(id: "mini_map", kind: .miniButton, label: "地图", accent: .sky, action: .key(scancode: 16, keycode: 109), normX: 0.285, normY: 0.13),
-                SVVirtualControlItem(id: "mini_journal", kind: .miniButton, label: "日志", accent: .gold, action: .key(scancode: 9, keycode: 102), normX: 0.355, normY: 0.13),
+                SVVirtualControlItem(id: "stick", kind: .joystick, label: "Stick", accent: .wood, action: .joystick, normX: 0.125, normY: 0.74),
+                SVVirtualControlItem(id: "lb", kind: .shoulderButton, label: "LB", sublabel: "Prev", accent: .wood, action: .hotbarPrev, normX: 0.085, normY: 0.13),
+                SVVirtualControlItem(id: "lt", kind: .shoulderButton, label: "LT", sublabel: "Row", accent: .lavender, action: .key(scancode: 43, keycode: 9), normX: 0.185, normY: 0.13),
+                SVVirtualControlItem(id: "rb", kind: .shoulderButton, label: "RB", sublabel: "Next", accent: .wood, action: .hotbarNext, normX: 0.83, normY: 0.13),
+                SVVirtualControlItem(id: "btn_y", kind: .faceButton, label: "Y", sublabel: "Bag", accent: .sky, action: .key(scancode: 8, keycode: 101), normX: 0.855, normY: 0.56),
+                SVVirtualControlItem(id: "btn_x", kind: .faceButton, label: "X", sublabel: "Tool", accent: .gold, action: .key(scancode: 6, keycode: 99), normX: 0.785, normY: 0.70),
+                SVVirtualControlItem(id: "btn_b", kind: .faceButton, label: "B", sublabel: "Menu", accent: .coral, action: .key(scancode: 41, keycode: 27), normX: 0.925, normY: 0.70),
+                SVVirtualControlItem(id: "btn_a", kind: .faceButton, label: "A", sublabel: "Use", accent: .green, action: .key(scancode: 27, keycode: 120), normX: 0.855, normY: 0.84),
+                SVVirtualControlItem(id: "mini_map", kind: .miniButton, label: "Map", accent: .sky, action: .key(scancode: 16, keycode: 109), normX: 0.285, normY: 0.13),
+                SVVirtualControlItem(id: "mini_journal", kind: .miniButton, label: "Logs", accent: .gold, action: .key(scancode: 9, keycode: 102), normX: 0.355, normY: 0.13),
                 SVVirtualControlItem(id: "mini_f1", kind: .miniButton, label: "F1", accent: .wood, action: .key(scancode: 58, keycode: 1073741882), normX: 0.08, normY: 0.48),
                 SVVirtualControlItem(id: "mini_f2", kind: .miniButton, label: "F2", accent: .wood, action: .key(scancode: 59, keycode: 1073741883), normX: 0.15, normY: 0.48),
                 SVVirtualControlItem(id: "mini_p", kind: .miniButton, label: "P", accent: .wood, action: .key(scancode: 19, keycode: 112), normX: 0.22, normY: 0.48),
                 SVVirtualControlItem(id: "mini_k", kind: .miniButton, label: "K", accent: .wood, action: .key(scancode: 14, keycode: 107), normX: 0.29, normY: 0.48),
                 SVVirtualControlItem(id: "mini_zout", kind: .miniButton, label: "−", symbolName: "minus", accent: .wood, action: .zoomOut, normX: 0.59, normY: 0.13),
                 SVVirtualControlItem(id: "mini_zin", kind: .miniButton, label: "+", symbolName: "plus", accent: .wood, action: .zoomIn, normX: 0.655, normY: 0.13),
-                SVVirtualControlItem(id: "mini_kb", kind: .miniButton, label: "键盘", symbolName: "keyboard", accent: .wood, action: .keyboardPrompt, normX: 0.725, normY: 0.13),
+                SVVirtualControlItem(id: "mini_kb", kind: .miniButton, label: "Keys", symbolName: "keyboard", accent: .wood, action: .keyboardPrompt, normX: 0.725, normY: 0.13),
             ]
         case .retroDpad:
             return [
-                SVVirtualControlItem(id: "dpad", kind: .dpad, label: "十字键", accent: .wood, action: .dpad, normX: 0.13, normY: 0.74),
-                SVVirtualControlItem(id: "lb", kind: .shoulderButton, label: "LB", sublabel: "上格", accent: .wood, action: .hotbarPrev, normX: 0.085, normY: 0.14),
-                SVVirtualControlItem(id: "rb", kind: .shoulderButton, label: "RB", sublabel: "下格", accent: .wood, action: .hotbarNext, normX: 0.825, normY: 0.14),
-                SVVirtualControlItem(id: "btn_y", kind: .faceButton, label: "Y", sublabel: "背包", accent: .sky, action: .key(scancode: 8, keycode: 101), normX: 0.855, normY: 0.56),
-                SVVirtualControlItem(id: "btn_x", kind: .faceButton, label: "X", sublabel: "工具", accent: .gold, action: .key(scancode: 6, keycode: 99), normX: 0.785, normY: 0.70),
-                SVVirtualControlItem(id: "btn_b", kind: .faceButton, label: "B", sublabel: "菜单", accent: .coral, action: .key(scancode: 41, keycode: 27), normX: 0.925, normY: 0.70),
-                SVVirtualControlItem(id: "btn_a", kind: .faceButton, label: "A", sublabel: "交互", accent: .green, action: .key(scancode: 27, keycode: 120), normX: 0.855, normY: 0.84),
-                SVVirtualControlItem(id: "mini_map", kind: .miniButton, label: "地图", accent: .sky, action: .key(scancode: 16, keycode: 109), normX: 0.20, normY: 0.14),
-                SVVirtualControlItem(id: "mini_journal", kind: .miniButton, label: "日志", accent: .gold, action: .key(scancode: 9, keycode: 102), normX: 0.275, normY: 0.14),
+                SVVirtualControlItem(id: "dpad", kind: .dpad, label: "D-pad", accent: .wood, action: .dpad, normX: 0.13, normY: 0.74),
+                SVVirtualControlItem(id: "lb", kind: .shoulderButton, label: "LB", sublabel: "Prev", accent: .wood, action: .hotbarPrev, normX: 0.085, normY: 0.14),
+                SVVirtualControlItem(id: "rb", kind: .shoulderButton, label: "RB", sublabel: "Next", accent: .wood, action: .hotbarNext, normX: 0.825, normY: 0.14),
+                SVVirtualControlItem(id: "btn_y", kind: .faceButton, label: "Y", sublabel: "Bag", accent: .sky, action: .key(scancode: 8, keycode: 101), normX: 0.855, normY: 0.56),
+                SVVirtualControlItem(id: "btn_x", kind: .faceButton, label: "X", sublabel: "Tool", accent: .gold, action: .key(scancode: 6, keycode: 99), normX: 0.785, normY: 0.70),
+                SVVirtualControlItem(id: "btn_b", kind: .faceButton, label: "B", sublabel: "Menu", accent: .coral, action: .key(scancode: 41, keycode: 27), normX: 0.925, normY: 0.70),
+                SVVirtualControlItem(id: "btn_a", kind: .faceButton, label: "A", sublabel: "Use", accent: .green, action: .key(scancode: 27, keycode: 120), normX: 0.855, normY: 0.84),
+                SVVirtualControlItem(id: "mini_map", kind: .miniButton, label: "Map", accent: .sky, action: .key(scancode: 16, keycode: 109), normX: 0.20, normY: 0.14),
+                SVVirtualControlItem(id: "mini_journal", kind: .miniButton, label: "Logs", accent: .gold, action: .key(scancode: 9, keycode: 102), normX: 0.275, normY: 0.14),
                 SVVirtualControlItem(id: "mini_f1", kind: .miniButton, label: "F1", accent: .wood, action: .key(scancode: 58, keycode: 1073741882), normX: 0.725, normY: 0.14),
             ]
         case .minimalTapAssist:
             return [
-                SVVirtualControlItem(id: "btn_x", kind: .faceButton, label: "X", sublabel: "工具", accent: .gold, action: .key(scancode: 6, keycode: 99), normX: 0.83, normY: 0.78),
-                SVVirtualControlItem(id: "btn_a", kind: .faceButton, label: "A", sublabel: "交互", accent: .green, action: .key(scancode: 27, keycode: 120), normX: 0.915, normY: 0.70),
+                SVVirtualControlItem(id: "btn_x", kind: .faceButton, label: "X", sublabel: "Tool", accent: .gold, action: .key(scancode: 6, keycode: 99), normX: 0.83, normY: 0.78),
+                SVVirtualControlItem(id: "btn_a", kind: .faceButton, label: "A", sublabel: "Use", accent: .green, action: .key(scancode: 27, keycode: 120), normX: 0.915, normY: 0.70),
                 SVVirtualControlItem(id: "btn_b", kind: .miniButton, label: "Esc", accent: .coral, action: .key(scancode: 41, keycode: 27), normX: 0.915, normY: 0.86),
                 SVVirtualControlItem(id: "mini_f1", kind: .miniButton, label: "F1", accent: .wood, action: .key(scancode: 58, keycode: 1073741882), normX: 0.085, normY: 0.86),
             ]
@@ -446,7 +446,7 @@ enum SVKeyCatalog {
     }()
 
     static let modifiers: [SVSDLKeyDef] = [
-        SVSDLKeyDef(name: "无组合", scancode: 0, keycode: 0),
+        SVSDLKeyDef(name: "None", scancode: 0, keycode: 0),
         SVSDLKeyDef(name: "Shift", scancode: 225, keycode: 1073742049),
         SVSDLKeyDef(name: "Ctrl", scancode: 224, keycode: 1073742048),
         SVSDLKeyDef(name: "Alt", scancode: 226, keycode: 1073742050),
@@ -461,94 +461,94 @@ enum SVKeyCatalog {
     }
 
     static let gamepadTemplates: [SVControlTemplate] = [
-        SVControlTemplate(id: "tpl_stick", title: "左摇杆（360° 移动）", detail: "星露谷木框摇杆，映射 WASD 移动") {
-            SVVirtualControlItem(kind: .joystick, label: "摇杆", accent: .wood, action: .joystick, normX: 0.14, normY: 0.72)
+        SVControlTemplate(id: "tpl_stick", title: "Left stick (360° movement)", detail: "Wood-framed stick, moves like WASD") {
+            SVVirtualControlItem(kind: .joystick, label: "Stick", accent: .wood, action: .joystick, normX: 0.14, normY: 0.72)
         },
-        SVControlTemplate(id: "tpl_dpad", title: "木纹十字键（D-Pad）", detail: "支持 8 向滑移按住，复古掌机手感") {
-            SVVirtualControlItem(kind: .dpad, label: "十字键", accent: .wood, action: .dpad, normX: 0.14, normY: 0.72)
+        SVControlTemplate(id: "tpl_dpad", title: "Wooden D-pad", detail: "8 directions, slide and hold like a retro handheld") {
+            SVVirtualControlItem(kind: .dpad, label: "D-pad", accent: .wood, action: .dpad, normX: 0.14, normY: 0.72)
         },
-        SVControlTemplate(id: "tpl_a", title: "A 键 · 交互 / 确认", detail: "拾取、对话、收菜、放置物品（X 键）") {
-            SVVirtualControlItem(kind: .faceButton, label: "A", sublabel: "交互", accent: .green, action: .key(scancode: 27, keycode: 120), normX: 0.5, normY: 0.5)
+        SVControlTemplate(id: "tpl_a", title: "A button · interact / confirm", detail: "Pick up, talk, harvest, place items (X key)") {
+            SVVirtualControlItem(kind: .faceButton, label: "A", sublabel: "Use", accent: .green, action: .key(scancode: 27, keycode: 120), normX: 0.5, normY: 0.5)
         },
-        SVControlTemplate(id: "tpl_x", title: "X 键 · 使用工具 / 攻击", detail: "挥舞工具、武器、浇水、蓄力（C 键）") {
-            SVVirtualControlItem(kind: .faceButton, label: "X", sublabel: "工具", accent: .gold, action: .key(scancode: 6, keycode: 99), normX: 0.5, normY: 0.5)
+        SVControlTemplate(id: "tpl_x", title: "X button · use tool / attack", detail: "Swing tools and weapons, water, charge up (C key)") {
+            SVVirtualControlItem(kind: .faceButton, label: "X", sublabel: "Tool", accent: .gold, action: .key(scancode: 6, keycode: 99), normX: 0.5, normY: 0.5)
         },
-        SVControlTemplate(id: "tpl_b", title: "B 键 · 取消 / 菜单", detail: "关闭窗口、打开暂停菜单（Esc 键）") {
-            SVVirtualControlItem(kind: .faceButton, label: "B", sublabel: "菜单", accent: .coral, action: .key(scancode: 41, keycode: 27), normX: 0.5, normY: 0.5)
+        SVControlTemplate(id: "tpl_b", title: "B button · cancel / menu", detail: "Close windows, open the pause menu (Esc key)") {
+            SVVirtualControlItem(kind: .faceButton, label: "B", sublabel: "Menu", accent: .coral, action: .key(scancode: 41, keycode: 27), normX: 0.5, normY: 0.5)
         },
-        SVControlTemplate(id: "tpl_y", title: "Y 键 · 背包 / 制作", detail: "快速开关背包与制作栏（E 键）") {
-            SVVirtualControlItem(kind: .faceButton, label: "Y", sublabel: "背包", accent: .sky, action: .key(scancode: 8, keycode: 101), normX: 0.5, normY: 0.5)
+        SVControlTemplate(id: "tpl_y", title: "Y button · inventory / crafting", detail: "Open and close inventory and crafting (E key)") {
+            SVVirtualControlItem(kind: .faceButton, label: "Y", sublabel: "Bag", accent: .sky, action: .key(scancode: 8, keycode: 101), normX: 0.5, normY: 0.5)
         },
-        SVControlTemplate(id: "tpl_lb", title: "LB 肩键 · 上一格物品", detail: "向左切换快捷工具栏格（滚轮上）") {
-            SVVirtualControlItem(kind: .shoulderButton, label: "LB", sublabel: "上格", accent: .wood, action: .hotbarPrev, normX: 0.5, normY: 0.35)
+        SVControlTemplate(id: "tpl_lb", title: "LB · previous item", detail: "Move left on the toolbar (scroll up)") {
+            SVVirtualControlItem(kind: .shoulderButton, label: "LB", sublabel: "Prev", accent: .wood, action: .hotbarPrev, normX: 0.5, normY: 0.35)
         },
-        SVControlTemplate(id: "tpl_rb", title: "RB 肩键 · 下一格物品", detail: "向右切换快捷工具栏格（滚轮下）") {
-            SVVirtualControlItem(kind: .shoulderButton, label: "RB", sublabel: "下格", accent: .wood, action: .hotbarNext, normX: 0.5, normY: 0.35)
+        SVControlTemplate(id: "tpl_rb", title: "RB · next item", detail: "Move right on the toolbar (scroll down)") {
+            SVVirtualControlItem(kind: .shoulderButton, label: "RB", sublabel: "Next", accent: .wood, action: .hotbarNext, normX: 0.5, normY: 0.35)
         },
-        SVControlTemplate(id: "tpl_lt", title: "LT 肩键 · 切换物品栏行", detail: "背包三排工具栏快速轮切（Tab 键）") {
-            SVVirtualControlItem(kind: .shoulderButton, label: "LT", sublabel: "切行", accent: .lavender, action: .key(scancode: 43, keycode: 9), normX: 0.5, normY: 0.35)
+        SVControlTemplate(id: "tpl_lt", title: "LT · switch item row", detail: "Cycle through the three inventory rows (Tab key)") {
+            SVVirtualControlItem(kind: .shoulderButton, label: "LT", sublabel: "Row", accent: .lavender, action: .key(scancode: 43, keycode: 9), normX: 0.5, normY: 0.35)
         },
-        SVControlTemplate(id: "tpl_rt", title: "RT 肩键 · 步行 / 冲刺切换", detail: "按住切换跑步与慢走（Shift 键）") {
-            SVVirtualControlItem(kind: .shoulderButton, label: "RT", sublabel: "慢走", accent: .wood, action: .key(scancode: 225, keycode: 1073742049), normX: 0.5, normY: 0.35)
+        SVControlTemplate(id: "tpl_rt", title: "RT · walk / run", detail: "Hold to switch between running and walking (Shift key)") {
+            SVVirtualControlItem(kind: .shoulderButton, label: "RT", sublabel: "Walk", accent: .wood, action: .key(scancode: 225, keycode: 1073742049), normX: 0.5, normY: 0.35)
         },
     ]
 
     static let stardewTemplates: [SVControlTemplate] = [
-        SVControlTemplate(id: "tpl_map", title: "地图 (M)", detail: "快速打开星露谷世界地图") {
-            SVVirtualControlItem(kind: .miniButton, label: "地图", accent: .sky, action: .key(scancode: 16, keycode: 109), normX: 0.5, normY: 0.45)
+        SVControlTemplate(id: "tpl_map", title: "Map (M)", detail: "Open the world map") {
+            SVVirtualControlItem(kind: .miniButton, label: "Map", accent: .sky, action: .key(scancode: 16, keycode: 109), normX: 0.5, normY: 0.45)
         },
-        SVControlTemplate(id: "tpl_journal", title: "任务日志 (F)", detail: "快速查看当前任务与布告栏") {
-            SVVirtualControlItem(kind: .miniButton, label: "日志", accent: .gold, action: .key(scancode: 9, keycode: 102), normX: 0.5, normY: 0.45)
+        SVControlTemplate(id: "tpl_journal", title: "Journal (F)", detail: "See current quests") {
+            SVVirtualControlItem(kind: .miniButton, label: "Logs", accent: .gold, action: .key(scancode: 9, keycode: 102), normX: 0.5, normY: 0.45)
         },
-        SVControlTemplate(id: "tpl_bag", title: "背包 (E)", detail: "打开背包/技能/社交界面") {
-            SVVirtualControlItem(kind: .miniButton, label: "背包", accent: .lavender, action: .key(scancode: 8, keycode: 101), normX: 0.5, normY: 0.45)
+        SVControlTemplate(id: "tpl_bag", title: "Inventory (E)", detail: "Open inventory/skills/social") {
+            SVVirtualControlItem(kind: .miniButton, label: "Bag", accent: .lavender, action: .key(scancode: 8, keycode: 101), normX: 0.5, normY: 0.45)
         },
-        SVControlTemplate(id: "tpl_tab", title: "切栏 (Tab)", detail: "切换物品栏行") {
+        SVControlTemplate(id: "tpl_tab", title: "Switch row (Tab)", detail: "Switch item row") {
             SVVirtualControlItem(kind: .miniButton, label: "Tab", accent: .wood, action: .key(scancode: 43, keycode: 9), normX: 0.5, normY: 0.45)
         },
-        SVControlTemplate(id: "tpl_zoom_in", title: "画面放大 (+)", detail: "实时拉近游戏视野") {
+        SVControlTemplate(id: "tpl_zoom_in", title: "Zoom in (+)", detail: "Zoom the view in") {
             SVVirtualControlItem(kind: .miniButton, label: "+", symbolName: "plus", accent: .wood, action: .zoomIn, normX: 0.5, normY: 0.45)
         },
-        SVControlTemplate(id: "tpl_zoom_out", title: "画面缩小 (−)", detail: "实时拉远游戏视野") {
+        SVControlTemplate(id: "tpl_zoom_out", title: "Zoom out (−)", detail: "Zoom the view out") {
             SVVirtualControlItem(kind: .miniButton, label: "−", symbolName: "minus", accent: .wood, action: .zoomOut, normX: 0.5, normY: 0.45)
         },
-        SVControlTemplate(id: "tpl_kb", title: "弹出键盘", detail: "唤起 iOS 软键盘输入中英文文本") {
-            SVVirtualControlItem(kind: .miniButton, label: "键盘", symbolName: "keyboard", accent: .wood, action: .keyboardPrompt, normX: 0.5, normY: 0.45)
+        SVControlTemplate(id: "tpl_kb", title: "Open keyboard", detail: "Bring up the iPhone keyboard to type") {
+            SVVirtualControlItem(kind: .miniButton, label: "Keys", symbolName: "keyboard", accent: .wood, action: .keyboardPrompt, normX: 0.5, normY: 0.45)
         },
-        SVControlTemplate(id: "tpl_lclick", title: "鼠标左键", detail: "在当前光标位置按下左键") {
-            SVVirtualControlItem(kind: .miniButton, label: "左键", accent: .gold, action: .mouseLeft, normX: 0.5, normY: 0.45)
+        SVControlTemplate(id: "tpl_lclick", title: "Left click", detail: "Left click at the cursor") {
+            SVVirtualControlItem(kind: .miniButton, label: "Left", accent: .gold, action: .mouseLeft, normX: 0.5, normY: 0.45)
         },
-        SVControlTemplate(id: "tpl_rclick", title: "鼠标右键", detail: "在当前光标位置按下右键（收割/放置）") {
-            SVVirtualControlItem(kind: .miniButton, label: "右键", accent: .green, action: .mouseRight, normX: 0.5, normY: 0.45)
+        SVControlTemplate(id: "tpl_rclick", title: "Right click", detail: "Right click at the cursor (harvest/place)") {
+            SVVirtualControlItem(kind: .miniButton, label: "Right", accent: .green, action: .mouseRight, normX: 0.5, normY: 0.45)
         },
-        SVControlTemplate(id: "tpl_emote", title: "表情轮盘 (Y)", detail: "打开农夫表情菜单") {
-            SVVirtualControlItem(kind: .miniButton, label: "表情", accent: .coral, action: .key(scancode: 28, keycode: 121), normX: 0.5, normY: 0.45)
+        SVControlTemplate(id: "tpl_emote", title: "Emote wheel (Y)", detail: "Open the farmer emote menu") {
+            SVVirtualControlItem(kind: .miniButton, label: "Emote", accent: .coral, action: .key(scancode: 28, keycode: 121), normX: 0.5, normY: 0.45)
         },
     ]
 
     static let modHotkeyTemplates: [SVControlTemplate] = [
-        SVControlTemplate(id: "tpl_f1", title: "F1 · Lookup Anything 查物", detail: "查看光标下物品/NPC/作物详情") {
+        SVControlTemplate(id: "tpl_f1", title: "F1 · Lookup Anything", detail: "See details on the item/villager/crop under the cursor") {
             SVVirtualControlItem(kind: .miniButton, label: "F1", accent: .wood, action: .key(scancode: 58, keycode: 1073741882), normX: 0.5, normY: 0.45)
         },
-        SVControlTemplate(id: "tpl_f2", title: "F2 · 常用模组菜单", detail: "GMCM / 调试模组常用键") {
+        SVControlTemplate(id: "tpl_f2", title: "F2 · common mod menu", detail: "Often used by GMCM / debug mods") {
             SVVirtualControlItem(kind: .miniButton, label: "F2", accent: .wood, action: .key(scancode: 59, keycode: 1073741883), normX: 0.5, normY: 0.45)
         },
-        SVControlTemplate(id: "tpl_p", title: "P · CJB Cheats Menu", detail: "CJB 作弊菜单默认热键") {
+        SVControlTemplate(id: "tpl_p", title: "P · CJB Cheats Menu", detail: "Default key for the CJB Cheats Menu") {
             SVVirtualControlItem(kind: .miniButton, label: "P", accent: .gold, action: .key(scancode: 19, keycode: 112), normX: 0.5, normY: 0.45)
         },
-        SVControlTemplate(id: "tpl_i", title: "I · CJB Item Spawner", detail: "CJB 刷物菜单默认热键") {
+        SVControlTemplate(id: "tpl_i", title: "I · CJB Item Spawner", detail: "Default key for the CJB Item Spawner") {
             SVVirtualControlItem(kind: .miniButton, label: "I", accent: .gold, action: .key(scancode: 12, keycode: 105), normX: 0.5, normY: 0.45)
         },
-        SVControlTemplate(id: "tpl_k", title: "K · 模组快捷键 K", detail: "便携箱子 / 自动化等常用键") {
+        SVControlTemplate(id: "tpl_k", title: "K · mod shortcut K", detail: "Often used by portable chests / automation") {
             SVVirtualControlItem(kind: .miniButton, label: "K", accent: .wood, action: .key(scancode: 14, keycode: 107), normX: 0.5, normY: 0.45)
         },
-        SVControlTemplate(id: "tpl_u", title: "U · 模组快捷键 U", detail: "Automate 叠加显示等常用键") {
+        SVControlTemplate(id: "tpl_u", title: "U · mod shortcut U", detail: "Often used by the Automate overlay") {
             SVVirtualControlItem(kind: .miniButton, label: "U", accent: .wood, action: .key(scancode: 24, keycode: 117), normX: 0.5, normY: 0.45)
         },
-        SVControlTemplate(id: "tpl_b_mod", title: "B · 模组快捷键 B", detail: "Chests Anywhere 等常用键") {
+        SVControlTemplate(id: "tpl_b_mod", title: "B · mod shortcut B", detail: "Often used by Chests Anywhere") {
             SVVirtualControlItem(kind: .miniButton, label: "B", accent: .wood, action: .key(scancode: 5, keycode: 98), normX: 0.5, normY: 0.45)
         },
-        SVControlTemplate(id: "tpl_r", title: "R · 模组快捷键 R", detail: "常用交互 / 骑马召回键") {
+        SVControlTemplate(id: "tpl_r", title: "R · mod shortcut R", detail: "Often used for interacting / calling your horse") {
             SVVirtualControlItem(kind: .miniButton, label: "R", accent: .wood, action: .key(scancode: 21, keycode: 114), normX: 0.5, normY: 0.45)
         },
     ]

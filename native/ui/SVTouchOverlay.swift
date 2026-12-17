@@ -68,13 +68,13 @@ struct SVRootOverlayView: View {
                                     SVTouchLayoutStore.shared.fireLightHaptic()
                                     state.isMenuRightTapMode.toggle()
                                     if state.isMenuRightTapMode {
-                                        state.showToast("单拿已开启：点物品每次拿1个，点空位/按钮正常操作", duration: 2.2)
+                                        state.showToast("Take-one is on: tapping an item takes 1 at a time; empty slots and buttons work normally", duration: 2.2)
                                     }
                                 } label: {
                                     HStack(spacing: 4) {
                                         Image(systemName: state.isMenuRightTapMode ? "1.circle.fill" : "hand.tap")
                                             .font(.system(size: 11, weight: .bold))
-                                        Text(state.isMenuRightTapMode ? "单拿:开" : "单拿:关")
+                                        Text(state.isMenuRightTapMode ? "Take 1: on" : "Take 1: off")
                                             .font(.system(size: 11, weight: .bold))
                                     }
                                     .foregroundColor(
@@ -112,7 +112,7 @@ struct SVRootOverlayView: View {
                                 HStack(spacing: 3) {
                                     Image(systemName: state.isHudHidden ? "chevron.left" : "eye.slash")
                                         .font(.system(size: 11, weight: .bold))
-                                    Text(state.isHudHidden ? "展开" : "隐藏")
+                                    Text(state.isHudHidden ? "Show" : "Hide")
                                         .font(.system(size: 11, weight: .semibold))
                                 }
                                 .foregroundColor(Color(red: 1.0, green: 0.94, blue: 0.80))
@@ -225,7 +225,7 @@ private struct SVTelemetryPillView: View {
                 ? Color(red: 1.0, green: 0.80, blue: 0.36)
                 : Color(red: 0.65, green: 0.94, blue: 0.68))
         let pillText: String = {
-            let ram = telemetry.liveMemoryShortText.isEmpty ? "释放" : telemetry.liveMemoryShortText
+            let ram = telemetry.liveMemoryShortText.isEmpty ? "Free" : telemetry.liveMemoryShortText
             if telemetry.liveFps > 0 {
                 return "\(telemetry.liveFps)f·\(ram)"
             }
@@ -901,7 +901,7 @@ private struct SVLayoutEditorOverlayView: View {
                             .padding(.horizontal, 14)
                             .padding(.bottom, 10)
                     } else if selectedControl == nil {
-                        Text("按住拖拽任意按键排版 · 点选按键调大小/改键/删除 · 点左上角「+ 添加」自由新增")
+                        Text("Drag any button to move it · tap one to resize/rebind/delete · '+ Add' at the top left makes a new one")
                             .font(.system(size: 11.5, weight: .semibold))
                             .foregroundColor(Color(red: 1.0, green: 0.95, blue: 0.84))
                             .padding(.horizontal, 14)
@@ -931,7 +931,7 @@ private struct SVLayoutEditorOverlayView: View {
                     }
                 )
             } label: {
-                Label("添加", systemImage: "plus.circle.fill")
+                Label("Add", systemImage: "plus.circle.fill")
                     .font(.system(size: 12, weight: .bold))
                     .foregroundColor(Color(red: 0.18, green: 0.10, blue: 0.03))
                     .padding(.horizontal, 10)
@@ -969,7 +969,7 @@ private struct SVLayoutEditorOverlayView: View {
             } label: {
                 HStack(spacing: 4) {
                     Image(systemName: "square.grid.2x2")
-                    Text("预设")
+                    Text("Presets")
                     Image(systemName: activeDropdown == .preset ? "chevron.up" : "chevron.down")
                         .font(.system(size: 9, weight: .bold))
                 }
@@ -988,7 +988,7 @@ private struct SVLayoutEditorOverlayView: View {
                 activeDropdown = .none
                 layoutStore.snapToGrid.toggle()
             } label: {
-                Label("网格", systemImage: "grid")
+                Label("Grid", systemImage: "grid")
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundColor(layoutStore.snapToGrid ? Color(red: 0.20, green: 0.12, blue: 0.04) : Color(red: 1.0, green: 0.94, blue: 0.80))
                     .padding(.horizontal, 9)
@@ -1007,9 +1007,9 @@ private struct SVLayoutEditorOverlayView: View {
                 layoutStore.persist()
                 state.isEditingLayout = false
                 sv_sdl_reset_touches()
-                state.showToast("✅ 已保存自定义手柄排版", duration: 2.0)
+                state.showToast("✅ Control layout saved", duration: 2.0)
             } label: {
-                Label("完成", systemImage: "checkmark.circle.fill")
+                Label("Done", systemImage: "checkmark.circle.fill")
                     .font(.system(size: 12.5, weight: .bold))
                     .foregroundColor(.white)
                     .padding(.horizontal, 12)
@@ -1037,7 +1037,7 @@ private struct SVLayoutEditorOverlayView: View {
                 Button {
                     layoutStore.theme = t
                     activeDropdown = .none
-                    state.showToast("已切换风格：\(t.displayName)", duration: 1.5)
+                    state.showToast("Style changed: \(t.displayName)", duration: 1.5)
                 } label: {
                     HStack(spacing: 6) {
                         Circle()
@@ -1079,7 +1079,7 @@ private struct SVLayoutEditorOverlayView: View {
                     layoutStore.applyPreset(p)
                     selectedId = nil
                     activeDropdown = .none
-                    state.showToast("已切换预设：\(p.displayName)", duration: 1.8)
+                    state.showToast("Preset changed: \(p.displayName)", duration: 1.8)
                 } label: {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(p.displayName)
@@ -1169,7 +1169,7 @@ private struct SVLayoutEditorOverlayView: View {
                         )
                     }
                 } label: {
-                    Label("改键/外观", systemImage: "slider.horizontal.3")
+                    Label("Edit button", systemImage: "slider.horizontal.3")
                         .font(.system(size: 11.5, weight: .bold))
                         .foregroundColor(Color(red: 1.0, green: 0.95, blue: 0.84))
                         .padding(.horizontal, 10)
@@ -1181,7 +1181,7 @@ private struct SVLayoutEditorOverlayView: View {
                     layoutStore.deleteControl(id: item.id)
                     selectedId = nil
                 } label: {
-                    Label("删除", systemImage: "trash.fill")
+                    Label("Delete", systemImage: "trash.fill")
                         .font(.system(size: 11.5, weight: .bold))
                         .foregroundColor(.white)
                         .padding(.horizontal, 10)
@@ -1192,7 +1192,7 @@ private struct SVLayoutEditorOverlayView: View {
 
             HStack(spacing: 12) {
                 HStack(spacing: 4) {
-                    Text("大小")
+                    Text("Size")
                         .font(.system(size: 11, weight: .semibold))
                         .foregroundColor(Color(red: 1.0, green: 0.94, blue: 0.80))
                     Button { adjustControl(item.id, sizeDelta: -0.10) } label: {
@@ -1213,7 +1213,7 @@ private struct SVLayoutEditorOverlayView: View {
                 }
 
                 HStack(spacing: 4) {
-                    Text("透明")
+                    Text("Opacity")
                         .font(.system(size: 11, weight: .semibold))
                         .foregroundColor(Color(red: 1.0, green: 0.94, blue: 0.80))
                     Button { adjustControl(item.id, opacityDelta: -0.10) } label: {
@@ -1410,10 +1410,10 @@ struct SVAddControlSheet: View {
     var body: some View {
         NavigationStack {
             VStack(spacing: 8) {
-                Picker("模式", selection: $tab) {
-                    Text("快捷添加").tag(0)
-                    Text("完全自定义按键").tag(1)
-                    Text("已添加 (\(layoutStore.controls.count))").tag(2)
+                Picker("Mode", selection: $tab) {
+                    Text("Quick add").tag(0)
+                    Text("Custom button").tag(1)
+                    Text("Added (\(layoutStore.controls.count))").tag(2)
                 }
                 .pickerStyle(.segmented)
                 .padding(.horizontal, 14)
@@ -1427,11 +1427,11 @@ struct SVAddControlSheet: View {
                     activeControlsList
                 }
             }
-            .navigationTitle("添加 / 管理手柄按键")
+            .navigationTitle("Add / manage buttons")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .navigationBarTrailing) {
-                    Button("完成") { dismiss() }
+                    Button("Done") { dismiss() }
                 }
             }
         }
@@ -1439,17 +1439,17 @@ struct SVAddControlSheet: View {
 
     private var quickCatalogList: some View {
         List {
-            Section("手柄核心按键（Gamepad）") {
+            Section("Main gamepad buttons") {
                 ForEach(SVKeyCatalog.gamepadTemplates) { tpl in
                     templateRow(tpl)
                 }
             }
-            Section("星露谷快捷功能") {
+            Section("Stardew shortcuts") {
                 ForEach(SVKeyCatalog.stardewTemplates) { tpl in
                     templateRow(tpl)
                 }
             }
-            Section("常用 PC 模组快捷键") {
+            Section("Common PC mod shortcuts") {
                 ForEach(SVKeyCatalog.modHotkeyTemplates) { tpl in
                     templateRow(tpl)
                 }
@@ -1499,7 +1499,7 @@ struct SVAddControlSheet: View {
         )
 
         return Form {
-            Section("实时星露谷样式预览") {
+            Section("Live preview") {
                 HStack {
                     Spacer()
                     SVStardewButtonView(
@@ -1515,24 +1515,24 @@ struct SVAddControlSheet: View {
                 .listRowBackground(Color(red: 0.24, green: 0.42, blue: 0.22).opacity(0.35))
             }
 
-            Section("按键外观") {
-                TextField("主文字（如 F3 / 刷物 / 瞬移）", text: $customLabel)
-                TextField("小副标题（可选，如 查物 / 菜单）", text: $customSublabel)
-                Picker("外观形状", selection: $customKind) {
-                    Text("简约小键").tag(SVControlKind.miniButton)
-                    Text("手柄圆键").tag(SVControlKind.faceButton)
-                    Text("肩键条").tag(SVControlKind.shoulderButton)
+            Section("Button look") {
+                TextField("Main text (like F3 / Items / Warp)", text: $customLabel)
+                TextField("Small text (optional, like Lookup / Menu)", text: $customSublabel)
+                Picker("Shape", selection: $customKind) {
+                    Text("Small key").tag(SVControlKind.miniButton)
+                    Text("Round gamepad button").tag(SVControlKind.faceButton)
+                    Text("Shoulder bar").tag(SVControlKind.shoulderButton)
                 }
                 .pickerStyle(.segmented)
-                Picker("星露谷配色点缀", selection: $customAccent) {
+                Picker("Accent color", selection: $customAccent) {
                     ForEach(SVButtonAccent.allCases) { a in
                         Text(a.displayName).tag(a)
                     }
                 }
             }
 
-            Section("绑定键盘按键（支持 SMAPI 任意模组热键）") {
-                Picker("主按键", selection: $selectedKeyIndex) {
+            Section("Bind a keyboard key (works with any SMAPI mod hotkey)") {
+                Picker("Main key", selection: $selectedKeyIndex) {
                     ForEach(0..<keys.count, id: \.self) { idx in
                         Text(keys[idx].name).tag(idx)
                     }
@@ -1543,7 +1543,7 @@ struct SVAddControlSheet: View {
                         customLabel = newKeyName
                     }
                 }
-                Picker("修饰组合键", selection: $selectedModIndex) {
+                Picker("Modifier key", selection: $selectedModIndex) {
                     ForEach(0..<mods.count, id: \.self) { idx in
                         Text(mods[idx].name).tag(idx)
                     }
@@ -1558,7 +1558,7 @@ struct SVAddControlSheet: View {
                 } label: {
                     HStack {
                         Spacer()
-                        Label("添加到画面", systemImage: "plus.circle.fill")
+                        Label("Add to screen", systemImage: "plus.circle.fill")
                             .font(.headline)
                         Spacer()
                     }
@@ -1571,7 +1571,7 @@ struct SVAddControlSheet: View {
     private var activeControlsList: some View {
         List {
             if layoutStore.controls.isEmpty {
-                Text("当前画面暂无按键，请切换到「快捷添加」或选择一套预设。")
+                Text("No buttons on screen. Use 'Quick add' or pick a preset.")
                     .font(.caption)
                     .foregroundColor(.secondary)
             } else {
@@ -1675,40 +1675,40 @@ struct SVEditControlSheet: View {
         NavigationStack {
             Form {
                 if !draft.isMovementControl {
-                    Section("外观与文字") {
-                        TextField("主文字", text: $draft.label)
-                        TextField("小副标题（可选）", text: $draft.sublabel)
-                        Picker("按键形状", selection: $draft.kind) {
-                            Text("手柄圆键").tag(SVControlKind.faceButton)
-                            Text("肩键条").tag(SVControlKind.shoulderButton)
-                            Text("简约小键").tag(SVControlKind.miniButton)
+                    Section("Look and text") {
+                        TextField("Main text", text: $draft.label)
+                        TextField("Small text (optional)", text: $draft.sublabel)
+                        Picker("Button shape", selection: $draft.kind) {
+                            Text("Round gamepad button").tag(SVControlKind.faceButton)
+                            Text("Shoulder bar").tag(SVControlKind.shoulderButton)
+                            Text("Small key").tag(SVControlKind.miniButton)
                         }
                         .pickerStyle(.segmented)
-                        Picker("配色点缀", selection: $draft.accent) {
+                        Picker("Accent color", selection: $draft.accent) {
                             ForEach(SVButtonAccent.allCases) { a in
                                 Text(a.displayName).tag(a)
                             }
                         }
                     }
 
-                    Section("按键功能绑定") {
-                        Picker("功能类型", selection: $actionMode) {
-                            Text("键盘按键 / 组合键").tag(0)
-                            Text("上一格物品 (LB)").tag(1)
-                            Text("下一格物品 (RB)").tag(2)
-                            Text("鼠标左键").tag(3)
-                            Text("鼠标右键").tag(4)
-                            Text("画面放大 (+)").tag(5)
-                            Text("画面缩小 (−)").tag(6)
-                            Text("弹出软键盘").tag(7)
+                    Section("Button action") {
+                        Picker("Action type", selection: $actionMode) {
+                            Text("Keyboard key / combo").tag(0)
+                            Text("Previous item (LB)").tag(1)
+                            Text("Next item (RB)").tag(2)
+                            Text("Left click").tag(3)
+                            Text("Right click").tag(4)
+                            Text("Zoom in (+)").tag(5)
+                            Text("Zoom out (−)").tag(6)
+                            Text("Open keyboard").tag(7)
                         }
                         if actionMode == 0 {
-                            Picker("主按键", selection: $selectedKeyIndex) {
+                            Picker("Main key", selection: $selectedKeyIndex) {
                                 ForEach(0..<keys.count, id: \.self) { idx in
                                     Text(keys[idx].name).tag(idx)
                                 }
                             }
-                            Picker("修饰组合键", selection: $selectedModIndex) {
+                            Picker("Modifier key", selection: $selectedModIndex) {
                                 ForEach(0..<mods.count, id: \.self) { idx in
                                     Text(mods[idx].name).tag(idx)
                                 }
@@ -1716,22 +1716,22 @@ struct SVEditControlSheet: View {
                         }
                     }
                 } else {
-                    Section("方向控制类型") {
-                        Picker("方向形态", selection: $draft.kind) {
-                            Text("360° 摇杆").tag(SVControlKind.joystick)
-                            Text("木纹十字键 (D-Pad)").tag(SVControlKind.dpad)
+                    Section("Movement type") {
+                        Picker("Movement control", selection: $draft.kind) {
+                            Text("360° stick").tag(SVControlKind.joystick)
+                            Text("Wooden D-pad").tag(SVControlKind.dpad)
                         }
                         .pickerStyle(.segmented)
                     }
                 }
 
-                Section("尺寸与透明度") {
+                Section("Size and opacity") {
                     VStack(alignment: .leading) {
-                        Text("单独缩放：\(Int(draft.sizeScale * 100))%").font(.caption)
+                        Text("Size: \(Int(draft.sizeScale * 100))%").font(.caption)
                         Slider(value: $draft.sizeScale, in: 0.65...1.60, step: 0.05)
                     }
                     VStack(alignment: .leading) {
-                        Text("单独透明度：\(Int(draft.opacityScale * 100))%").font(.caption)
+                        Text("Opacity: \(Int(draft.opacityScale * 100))%").font(.caption)
                         Slider(value: $draft.opacityScale, in: 0.35...1.0, step: 0.05)
                     }
                 }
@@ -1744,23 +1744,23 @@ struct SVEditControlSheet: View {
                     } label: {
                         HStack {
                             Spacer()
-                            Label("删除此按键", systemImage: "trash.fill")
+                            Label("Delete this button", systemImage: "trash.fill")
                             Spacer()
                         }
                     }
                 }
             }
-            .navigationTitle("编辑按键")
+            .navigationTitle("Edit button")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .navigationBarLeading) {
-                    Button("取消") { dismiss() }
+                    Button("Cancel") { dismiss() }
                 }
                 ToolbarItem(placement: .navigationBarTrailing) {
-                    Button("保存") {
+                    Button("Save") {
                         var finalItem = draft
                         if finalItem.isMovementControl {
-                            finalItem.label = finalItem.kind == .dpad ? "十字键" : "摇杆"
+                            finalItem.label = finalItem.kind == .dpad ? "D-pad" : "Stick"
                             finalItem.action = finalItem.kind == .dpad ? .dpad : .joystick
                         } else {
                             finalItem.action = resolvedAction()

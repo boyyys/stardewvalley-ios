@@ -82,14 +82,14 @@ enum SVWorkshopDescriptionParser {
         s = regexReplace(s, pattern: #"<a\s+[^>]*href=["']([^"']+)["'][^>]*>(.*?)</a>"#, template: "$2", options: [.caseInsensitive, .dotMatchesLineSeparators])
 
         s = regexReplace(s, pattern: #"\[img[^\]]*\].*?\[/img\]"#, template: "", options: [.caseInsensitive, .dotMatchesLineSeparators])
-        s = regexReplace(s, pattern: #"\[youtube[^\]]*\].*?\[/youtube\]"#, template: "[视频链接]", options: [.caseInsensitive, .dotMatchesLineSeparators])
+        s = regexReplace(s, pattern: #"\[youtube[^\]]*\].*?\[/youtube\]"#, template: "[video link]", options: [.caseInsensitive, .dotMatchesLineSeparators])
         s = regexReplace(s, pattern: #"\[url=([^\]]+)\](.*?)\[/url\]"#, template: "$2", options: [.caseInsensitive, .dotMatchesLineSeparators])
         s = regexReplace(s, pattern: #"\[url\](.*?)\[/url\]"#, template: "$1", options: [.caseInsensitive, .dotMatchesLineSeparators])
 
         s = regexReplace(s, pattern: #"\[\*\]"#, template: "\n• ")
         s = regexReplace(s, pattern: #"\[line\]"#, template: "\n──────────\n", options: [.caseInsensitive])
         s = regexReplace(s, pattern: #"\[heading\](.*?)\[/heading\]"#, template: "\n【$1】\n", options: [.caseInsensitive, .dotMatchesLineSeparators])
-        s = regexReplace(s, pattern: #"\[spoiler\]"#, template: "\n[折叠内容]\n", options: [.caseInsensitive])
+        s = regexReplace(s, pattern: #"\[spoiler\]"#, template: "\n[collapsed content]\n", options: [.caseInsensitive])
         s = regexReplace(s, pattern: #"\[/spoiler\]"#, template: "\n", options: [.caseInsensitive])
 
         let bbPattern = #"\[/?(b|i|u|s|center|left|right|color|size|font|list|quote|code|indent|table|tr|td|th|heading|img|url)[^\]]*\]"#
@@ -133,7 +133,7 @@ enum SVWorkshopDescriptionParser {
             out.append(SVWorkshopRequirement(
                 modId: modId,
                 modName: finalName,
-                notes: "简介正文提及的关联 / 前置 Mod",
+                notes: "Related / required mods named in the description",
                 externalRequirement: false,
                 url: "https://www.nexusmods.com/stardewvalley/mods/\(modId)",
                 fromDescription: true
@@ -229,9 +229,9 @@ struct SVWorkshopModFile: Identifiable {
 }
 
 enum SVWorkshopSort: String, CaseIterable {
-    case endorsements = "热门点赞"
-    case downloads = "最多下载"
-    case updatedAt = "最新更新"
+    case endorsements = "Most liked"
+    case downloads = "Most downloaded"
+    case updatedAt = "Recently updated"
 
     var graphqlField: String {
         switch self {
@@ -275,19 +275,19 @@ final class SVWorkshopClient: ObservableObject {
         URLSession.shared.dataTask(with: req) { data, resp, err in
             DispatchQueue.main.async {
                 if let err {
-                    completion(nil, "无法连接 N网工坊：\(err.localizedDescription)")
+                    completion(nil, "Couldn't connect to Nexus: \(err.localizedDescription)")
                     return
                 }
                 guard let data,
                       let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
                     let code = (resp as? HTTPURLResponse)?.statusCode ?? 0
-                    completion(nil, "N网返回格式异常 (HTTP \(code))")
+                    completion(nil, "Unexpected reply from Nexus (HTTP \(code))")
                     return
                 }
                 if let dataDict = root["data"] as? [String: Any] {
                     completion(dataDict, nil)
                 } else {
-                    let msg = ((root["errors"] as? [[String: Any]])?.first?["message"] as? String) ?? "查询失败"
+                    let msg = ((root["errors"] as? [[String: Any]])?.first?["message"] as? String) ?? "Search failed"
                     completion(nil, msg)
                 }
             }
@@ -314,7 +314,7 @@ final class SVWorkshopClient: ObservableObject {
                     self?.totalCount = 1
                 } else {
                     self?.mods = []
-                    self?.errorMessage = err ?? "未找到 ID 为 \(directId) 的星露谷模组"
+                    self?.errorMessage = err ?? "No Stardew mod found with ID \(directId) "
                 }
             }
             return
@@ -409,9 +409,9 @@ final class SVWorkshopClient: ObservableObject {
 
     func fetchPremiumDirectURL(modId: Int, fileId: Int, completion: @escaping (URL?, String?) -> Void) {
         let key = apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !key.isEmpty else { completion(nil, "未设置 API Key"); return }
+        guard !key.isEmpty else { completion(nil, "No API key set"); return }
         guard let url = URL(string: "https://api.nexusmods.com/v1/games/\(Self.gameDomain)/mods/\(modId)/files/\(fileId)/download_link.json") else {
-            completion(nil, "无效链接"); return
+            completion(nil, "Invalid link"); return
         }
         var req = URLRequest(url: url)
         req.setValue(key, forHTTPHeaderField: "apikey")
@@ -423,7 +423,7 @@ final class SVWorkshopClient: ObservableObject {
                       let arr = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]],
                       let uri = arr.first?["URI"] as? String,
                       let dl = URL(string: uri) else {
-                    completion(nil, "需要 N网会员 API Key，将自动切换免费内置下载页（仍享多线程加速）")
+                    completion(nil, "Needs a Nexus Premium API key. Switching to the free download page")
                     return
                 }
                 completion(dl, nil)
@@ -497,7 +497,7 @@ final class SVWorkshopClient: ObservableObject {
             summary: (obj["summary"] as? String) ?? "",
             fullDescription: formattedDesc,
             descriptionHints: hints,
-            author: (obj["author"] as? String) ?? "未知作者",
+            author: (obj["author"] as? String) ?? "Unknown author",
             category: ((obj["modCategory"] as? [String: Any])?["name"] as? String) ?? "",
             pictureUrl: (obj["pictureUrl"] as? String).flatMap { $0.isEmpty ? nil : $0 },
             endorsements: (obj["endorsements"] as? Int) ?? 0,
@@ -521,7 +521,7 @@ struct SVWorkshopTabView: View {
     @State private var showDirectURLAlert = false
     @State private var directURLInput = ""
     @State private var directDownloadRequest: SVDownloadRequest?
-    @State private var directDownloadTitle = "直链多线程下载"
+    @State private var directDownloadTitle = "Download from a link"
     @State private var showWebFallback = false
 
     private let gridColumns = [GridItem(.adaptive(minimum: 260), spacing: 12)]
@@ -532,7 +532,7 @@ struct SVWorkshopTabView: View {
             HStack(spacing: 8) {
                 HStack(spacing: 6) {
                     Image(systemName: "magnifyingglass").foregroundColor(.secondary)
-                    TextField("搜星露谷 Mod / 输入数字 ID 或粘贴 N网链接直达", text: $searchText)
+                    TextField("Search mods / enter an ID or paste a Nexus link", text: $searchText)
                         .submitLabel(.search)
                         .onSubmit { reloadMods() }
                     if !searchText.isEmpty {
@@ -545,18 +545,18 @@ struct SVWorkshopTabView: View {
                 .padding(.vertical, 7)
                 .background(RoundedRectangle(cornerRadius: 10).fill(Color(.secondarySystemBackground)))
 
-                Button("搜索") { reloadMods() }
+                Button("Search") { reloadMods() }
                     .buttonStyle(.borderedProminent)
                     .tint(.green)
 
                 // Thread count picker (synced bidirectionally with LCModHub/settings.json!)
                 Menu {
-                    Text("类 Motrix 多线程加速（与 LCModHub 同步）")
+                    Text("Download parts (synced with LCModHub)")
                     ForEach([1, 4, 6, 8], id: \.self) { n in
                         Button {
                             store.updateDownloaderConnections(n)
                         } label: {
-                            Label("\(n) 线程\(n == 6 ? "（推荐）" : "")", systemImage: store.downloaderConnections == n ? "checkmark" : "bolt.fill")
+                            Label("\(n) parts\(n == 6 ? " (recommended)" : "")", systemImage: store.downloaderConnections == n ? "checkmark" : "bolt.fill")
                         }
                     }
                 } label: {
@@ -575,7 +575,7 @@ struct SVWorkshopTabView: View {
                 }
                 .buttonStyle(.bordered)
                 .tint(.indigo)
-                .help("粘贴直链启动多线程加速下载")
+                .help("Paste a link to download")
 
                 Button {
                     apiKeyInput = client.apiKey
@@ -585,13 +585,13 @@ struct SVWorkshopTabView: View {
                 }
                 .buttonStyle(.bordered)
                 .tint(client.apiKey.isEmpty ? .primary : .teal)
-                .help("配置 N网会员 API Key（与 LCModHub 自动共享）")
+                .help("Nexus Premium API key (shared with LCModHub)")
             }
             .padding(.horizontal, 14)
             .padding(.top, 4)
 
             HStack {
-                Picker("排序", selection: $sortMode) {
+                Picker("Sort", selection: $sortMode) {
                     ForEach(SVWorkshopSort.allCases, id: \.self) { s in
                         Text(s.rawValue).tag(s)
                     }
@@ -599,7 +599,7 @@ struct SVWorkshopTabView: View {
                 .pickerStyle(.segmented)
                 .onChange(of: sortMode) { _ in reloadMods() }
 
-                Button("网页模式") { showWebFallback = true }
+                Button("Web view") { showWebFallback = true }
                     .font(.caption)
                     .buttonStyle(.bordered)
             }
@@ -609,15 +609,15 @@ struct SVWorkshopTabView: View {
                 VStack(spacing: 8) {
                     Text(err).font(.caption).foregroundColor(.red).multilineTextAlignment(.center)
                     HStack {
-                        Button("重试") { reloadMods() }.buttonStyle(.borderedProminent)
-                        Button("切换 N网内置浏览器") { showWebFallback = true }.buttonStyle(.bordered)
+                        Button("Retry") { reloadMods() }.buttonStyle(.borderedProminent)
+                        Button("Switch to the built-in Nexus browser") { showWebFallback = true }.buttonStyle(.bordered)
                     }
                 }
                 .padding()
                 Spacer()
             } else if client.isLoading && client.mods.isEmpty {
                 Spacer()
-                ProgressView("正在加载星露谷 N网创意工坊（免登录/免 API Key）...")
+                ProgressView("Loading Stardew mods from Nexus (no login needed)...")
                 Spacer()
             } else {
                 ScrollView {
@@ -633,7 +633,7 @@ struct SVWorkshopTabView: View {
                     .padding(.bottom, 12)
 
                     if client.mods.count < client.totalCount && !client.isLoading {
-                        Button("加载更多（已显示 \(client.mods.count) / \(client.totalCount)）") {
+                        Button("Load more (showing \(client.mods.count) / \(client.totalCount))") {
                             client.fetchMods(keyword: searchText, sort: sortMode, offset: client.mods.count, append: true)
                         }
                         .buttonStyle(.bordered)
@@ -653,11 +653,11 @@ struct SVWorkshopTabView: View {
         .sheet(isPresented: $showWebFallback) {
             NavigationStack {
                 SVNexusBrowserTab(store: store)
-                    .navigationTitle("N网网页直连（自动抓直链多线程加速）")
+                    .navigationTitle("Nexus website (grabs download links automatically)")
                     .navigationBarTitleDisplayMode(.inline)
                     .toolbar {
                         ToolbarItem(placement: .navigationBarTrailing) {
-                            Button("关闭") { showWebFallback = false }
+                            Button("Close") { showWebFallback = false }
                         }
                     }
             }
@@ -680,18 +680,18 @@ struct SVWorkshopTabView: View {
                 )
             }
         }
-        .alert("NexusMods API Key（与 LCModHub 共享）", isPresented: $showApiKeySheet) {
-            TextField("免费账号留空即可，会员填 API Key", text: $apiKeyInput)
-            Button("保存") { client.apiKey = apiKeyInput.trimmingCharacters(in: .whitespacesAndNewlines) }
-            Button("取消", role: .cancel) {}
+        .alert("Nexus Mods API key (shared with LCModHub)", isPresented: $showApiKeySheet) {
+            TextField("Leave empty for a free account", text: $apiKeyInput)
+            Button("Save") { client.apiKey = apiKeyInput.trimmingCharacters(in: .whitespacesAndNewlines) }
+            Button("Cancel", role: .cancel) {}
         } message: {
             Text(client.apiKeyInheritedFromLCModHub
-                 ? "当前已自动继承 LiveContainer LCModHub 模块中的 API Key。免费账号留空也能自动抓取 Slow Download 直链并启用多线程下载。"
-                 : "不填 API Key 也能完整浏览、搜索并自动将免费 Slow Download 转入 \(store.downloaderConnections) 线程加速下载器；会员填 API Key 可直接免跳转下载（并与 LCModHub 自动共享）。")
+                 ? "Using the API key from LiveContainer's LCModHub. Free accounts can leave this empty."
+                 : "You can browse and search without an API key. Free Slow Downloads go to the \(store.downloaderConnections)-part downloader; Premium members can enter a key to download directly (shared with LCModHub).")
         }
-        .alert("⚡ 类 Motrix 直链多线程下载", isPresented: $showDirectURLAlert) {
+        .alert("⚡ Download from a link", isPresented: $showDirectURLAlert) {
             TextField("https://... (.zip / .rar / .7z)", text: $directURLInput)
-            Button("开始 \(store.downloaderConnections) 线程下载") {
+            Button("Start (\(store.downloaderConnections) parts)") {
                 var raw = directURLInput.trimmingCharacters(in: .whitespacesAndNewlines)
                 if !raw.isEmpty && !raw.contains("://") { raw = "https://" + raw }
                 guard let u = URL(string: raw) else { return }
@@ -699,12 +699,12 @@ struct SVWorkshopTabView: View {
                 req.url = u
                 req.suggestedFileName = u.lastPathComponent.isEmpty ? "direct_mod.zip" : u.lastPathComponent
                 req.maxConnections = UInt(store.downloaderConnections)
-                directDownloadTitle = req.suggestedFileName ?? "直链多线程下载"
+                directDownloadTitle = req.suggestedFileName ?? "Download from a link"
                 directDownloadRequest = req
             }
-            Button("取消", role: .cancel) {}
+            Button("Cancel", role: .cancel) {}
         } message: {
-            Text("粘贴任意 N网 CDN / GitHub / 香蕉网 / 网盘直链，使用与 LCModHub 同款的 \(store.downloaderConnections) 线程分片引擎下载并自动解压安装到 Documents/mods。")
+            Text("Paste a direct link. It downloads in \(store.downloaderConnections) parts, then unzips into Documents/mods.")
         }
     }
 
@@ -742,7 +742,7 @@ private struct SVWorkshopModCard: View {
                 VStack {
                     HStack {
                         if isInstalled {
-                            Text(fromLCModHub ? "✅ LCModHub" : "✅ 已安装")
+                            Text(fromLCModHub ? "✅ LCModHub" : "✅ Installed")
                                 .font(.system(size: 10, weight: .bold))
                                 .foregroundColor(.white)
                                 .padding(.horizontal, 6)
@@ -779,7 +779,7 @@ private struct SVWorkshopModCard: View {
                         .foregroundColor(.blue)
                     Spacer()
                     if !mod.requirements.isEmpty {
-                        Text("前置 \(mod.requirements.count)")
+                        Text("Required \(mod.requirements.count)")
                             .font(.system(size: 10, weight: .semibold))
                             .foregroundColor(.purple)
                     }
@@ -841,7 +841,7 @@ private struct SVWorkshopDescriptionReaderSheet: View {
         NavigationStack {
             VStack(spacing: 0) {
                 if copied {
-                    Text("✅ 已复制全文到剪贴板（长按任意英文段落可直接调用系统「翻译」）")
+                    Text("✅ Description copied")
                         .font(.caption)
                         .foregroundColor(.white)
                         .padding(.horizontal, 12)
@@ -855,10 +855,10 @@ private struct SVWorkshopDescriptionReaderSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .navigationBarLeading) {
-                    Button("关闭") { dismiss() }
+                    Button("Close") { dismiss() }
                 }
                 ToolbarItem(placement: .navigationBarTrailing) {
-                    Button("复制全文") {
+                    Button("Copy all") {
                         UIPasteboard.general.string = bodyText
                         copied = true
                     }
@@ -928,7 +928,7 @@ private struct SVWorkshopDetailSheet: View {
                         HStack(alignment: .center, spacing: 8) {
                             Text(mod.name).font(.title3.bold())
                             if isAlreadyInstalled {
-                                Text(isFromLCModHub ? "✅ 已通过 LCModHub 安装" : "✅ 本地已安装")
+                                Text(isFromLCModHub ? "✅ Installed through LCModHub" : "✅ Installed")
                                     .font(.caption2.weight(.bold))
                                     .foregroundColor(.white)
                                     .padding(.horizontal, 7)
@@ -937,8 +937,8 @@ private struct SVWorkshopDetailSheet: View {
                             }
                         }
                         HStack(spacing: 12) {
-                            Text("作者: \(mod.author)")
-                            Text("更新: \(mod.updatedAt)")
+                            Text("Author: \(mod.author)")
+                            Text("Updated: \(mod.updatedAt)")
                             Text("ID: \(mod.modId)")
                         }
                         .font(.caption).foregroundColor(.secondary)
@@ -956,7 +956,7 @@ private struct SVWorkshopDetailSheet: View {
 
                 // Prerequisite Dependencies Guide (Official Nexus Requirements + Description-Parsed Links & Hints)
                 if !mod.requirements.isEmpty || !mod.descriptionHints.isEmpty {
-                    Section("前置依赖检测与简介提及（联动 LCModHub 与本机已装模组）") {
+                    Section("Required mods (checked against what you have installed)") {
                         ForEach(mod.requirements) { req in
                             let isSmapi = req.modName.localizedCaseInsensitiveContains("SMAPI")
                             let matchState = requirementMatchState(req)
@@ -969,13 +969,13 @@ private struct SVWorkshopDetailSheet: View {
                                 VStack(alignment: .leading, spacing: 2) {
                                     HStack(spacing: 5) {
                                         if req.fromDescription {
-                                            Text("简介提及")
+                                            Text("mentioned")
                                                 .font(.system(size: 9.5, weight: .bold))
                                                 .foregroundColor(.white)
                                                 .padding(.horizontal, 5).padding(.vertical, 1)
                                                 .background(Capsule().fill(Color.teal))
                                         } else if req.externalRequirement {
-                                            Text("站外前置")
+                                            Text("off-site")
                                                 .font(.system(size: 9.5, weight: .bold))
                                                 .foregroundColor(.white)
                                                 .padding(.horizontal, 5).padding(.vertical, 1)
@@ -984,12 +984,12 @@ private struct SVWorkshopDetailSheet: View {
                                         Text(req.modName).font(.subheadline.weight(.medium))
                                     }
                                     Text(isSmapi
-                                         ? "已内置 SMAPI 4.5.2（无需重复安装）"
-                                         : (matchState ?? (req.fromDescription ? "简介正文中提到的关联 / 前置模组" : (req.externalRequirement ? "站外依赖，可点右侧打开链接" : "建议先安装此前置依赖"))))
+                                         ? "SMAPI 4.5.2 is built in (no need to install it)"
+                                         : (matchState ?? (req.fromDescription ? "Related / required mod named in the description" : (req.externalRequirement ? "Hosted elsewhere, tap the button to open the link" : "Install this required mod first"))))
                                         .font(.caption2)
                                         .foregroundColor(installed ? .green : .secondary)
                                     if !req.notes.isEmpty && !req.fromDescription {
-                                        Text("作者说明：\(req.notes)")
+                                        Text("Author's note: \(req.notes)")
                                             .font(.caption2)
                                             .foregroundColor(.orange)
                                             .lineLimit(3)
@@ -1000,7 +1000,7 @@ private struct SVWorkshopDetailSheet: View {
                                     if jumpingRequirementId == req.modId {
                                         ProgressView().scaleEffect(0.8)
                                     } else {
-                                        Button(req.fromDescription ? "查看" : "去安装") {
+                                        Button(req.fromDescription ? "View" : "Install") {
                                             jumpToRequirement(req.modId)
                                         }
                                         .buttonStyle(.borderedProminent)
@@ -1008,7 +1008,7 @@ private struct SVWorkshopDetailSheet: View {
                                         .font(.caption)
                                     }
                                 } else if !installed && !req.url.isEmpty, let extURL = URL(string: req.url) {
-                                    Button("打开") {
+                                    Button("Open") {
                                         webDownloadFileMeta = nil
                                         webDownloadURL = extURL
                                     }
@@ -1021,7 +1021,7 @@ private struct SVWorkshopDetailSheet: View {
 
                         if !mod.descriptionHints.isEmpty {
                             VStack(alignment: .leading, spacing: 5) {
-                                Label("📝 简介正文中的前置 / 安装提示", systemImage: "doc.text.magnifyingglass")
+                                Label("📝 Requirement / install notes from the description", systemImage: "doc.text.magnifyingglass")
                                     .font(.caption.bold())
                                     .foregroundColor(.orange)
                                 ForEach(mod.descriptionHints, id: \.self) { hint in
@@ -1030,7 +1030,7 @@ private struct SVWorkshopDetailSheet: View {
                                         .foregroundColor(.primary)
                                         .fixedSize(horizontal: false, vertical: true)
                                 }
-                                Button("阅读完整简介确认详情 →") {
+                                Button("Read the full description →") {
                                     showFullDescriptionReader = true
                                 }
                                 .font(.caption2.bold())
@@ -1043,16 +1043,16 @@ private struct SVWorkshopDetailSheet: View {
                 }
 
                 // Full Mod Description Section (BBCode/HTML Cleaned + Expand + Fullscreen Translate Reader)
-                Section("Mod 完整简介（可展开 / 全屏长按系统翻译）") {
+                Section("Full mod description") {
                     if loadingDetails && mod.fullDescription.isEmpty {
                         HStack(spacing: 10) {
                             ProgressView()
-                            Text("正在拉取完整简介与前置说明...")
+                            Text("Loading the description and requirements...")
                                 .font(.caption)
                                 .foregroundColor(.secondary)
                         }
                     } else if displayDescription.isEmpty {
-                        Text("作者未填写详细简介，可点右上角「网页」查看原页面。")
+                        Text("The author didn't write a full description. Tap 'Web' at the top right for the original page.")
                             .font(.caption)
                             .foregroundColor(.secondary)
                     } else {
@@ -1066,7 +1066,7 @@ private struct SVWorkshopDetailSheet: View {
                         Button {
                             showFullDescriptionReader = true
                         } label: {
-                            Label("全屏阅读完整简介（长按可系统翻译 / 复制）", systemImage: "book.pages.fill")
+                            Label("Read the full description", systemImage: "book.pages.fill")
                                 .font(.subheadline.weight(.semibold))
                                 .foregroundColor(.teal)
                         }
@@ -1075,7 +1075,7 @@ private struct SVWorkshopDetailSheet: View {
                             Button {
                                 descriptionExpanded.toggle()
                             } label: {
-                                Label(descriptionExpanded ? "收起简介" : "在此展开全部简介",
+                                Label(descriptionExpanded ? "Show less" : "Show all",
                                       systemImage: descriptionExpanded ? "chevron.up.circle" : "chevron.down.circle")
                                     .font(.subheadline)
                                     .foregroundColor(.blue)
@@ -1086,7 +1086,7 @@ private struct SVWorkshopDetailSheet: View {
                             UIPasteboard.general.string = displayDescription
                             copiedDescription = true
                         } label: {
-                            Label(copiedDescription ? "已复制简介全文" : "复制简介全文",
+                            Label(copiedDescription ? "Description copied" : "Copy description",
                                   systemImage: copiedDescription ? "checkmark.circle.fill" : "doc.on.doc")
                                 .font(.subheadline)
                                 .foregroundColor(copiedDescription ? .green : .secondary)
@@ -1095,13 +1095,13 @@ private struct SVWorkshopDetailSheet: View {
                 }
 
                 // Downloadable Files
-                Section("可下载文件（⚡ \(store.downloaderConnections) 线程分片加速 + 自动解压至 Documents/mods）") {
+                Section("Files (⚡ \(store.downloaderConnections) parts + unzips to Documents/mods)") {
                     if loadingFiles {
-                        ProgressView("正在拉取文件列表...")
+                        ProgressView("Loading files...")
                     } else if let err = fileError {
                         Text(err).font(.caption).foregroundColor(.red)
                     } else if files.isEmpty {
-                        Text("暂无可下载文件").font(.caption).foregroundColor(.secondary)
+                        Text("No files to download").font(.caption).foregroundColor(.secondary)
                     } else {
                         ForEach(files) { file in
                             HStack(alignment: .center, spacing: 10) {
@@ -1109,7 +1109,7 @@ private struct SVWorkshopDetailSheet: View {
                                     HStack(spacing: 6) {
                                         Text(file.name).font(.subheadline.bold())
                                         if file.category == "MAIN" {
-                                            Text("主文件").font(.system(size: 10, weight: .bold))
+                                            Text("Main file").font(.system(size: 10, weight: .bold))
                                                 .foregroundColor(.white).padding(.horizontal, 5).padding(.vertical, 1)
                                                 .background(Capsule().fill(Color.green))
                                         }
@@ -1121,7 +1121,7 @@ private struct SVWorkshopDetailSheet: View {
                                     }
                                 }
                                 Spacer()
-                                Button("加速安装") {
+                                Button("Install") {
                                     startDownload(file)
                                 }
                                 .buttonStyle(.borderedProminent)
@@ -1132,7 +1132,7 @@ private struct SVWorkshopDetailSheet: View {
                     }
                 }
             }
-            .navigationTitle("模组详情 #\(mod.modId)")
+            .navigationTitle("Mod #\(mod.modId)")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .navigationBarLeading) {
@@ -1147,11 +1147,11 @@ private struct SVWorkshopDetailSheet: View {
                 }
                 ToolbarItem(placement: .navigationBarTrailing) {
                     HStack(spacing: 10) {
-                        Button("网页") {
+                        Button("Web") {
                             webDownloadFileMeta = nil
                             webDownloadURL = URL(string: "https://www.nexusmods.com/stardewvalley/mods/\(mod.modId)")
                         }
-                        Button("关闭") { dismiss() }
+                        Button("Close") { dismiss() }
                     }
                 }
             }
@@ -1196,11 +1196,11 @@ private struct SVWorkshopDetailSheet: View {
                         installBanner = msg
                         webDownloadURL = nil
                     }
-                    .navigationTitle("点击 Slow Download 自动多线程加速")
+                    .navigationTitle("Tap Slow Download to start")
                     .navigationBarTitleDisplayMode(.inline)
                     .toolbar {
                         ToolbarItem(placement: .navigationBarTrailing) {
-                            Button("关闭") { webDownloadURL = nil }
+                            Button("Close") { webDownloadURL = nil }
                         }
                     }
                 }
@@ -1224,7 +1224,7 @@ private struct SVWorkshopDetailSheet: View {
                 historyStack.append(mod)
                 switchToMod(target)
             } else {
-                installBanner = err ?? "无法加载前置模组 #\(reqModId)，可尝试点「网页」打开查看。"
+                installBanner = err ?? "Couldn't load required mod #\(reqModId). Tap 'Web' to view it."
             }
         }
     }
@@ -1257,10 +1257,10 @@ private struct SVWorkshopDetailSheet: View {
 
     private func requirementMatchState(_ req: SVWorkshopRequirement) -> String? {
         if req.modId > 0 && store.lcModHubInstalledNexusIds.contains(req.modId) {
-            return "已通过 LCModHub 安装此前置 (Nexus #\(req.modId))"
+            return "Required mod installed through LCModHub (Nexus #\(req.modId))"
         }
         if req.modId > 0 && store.installedNexusModIds.contains(req.modId) {
-            return "本机已检测到此前置 (Nexus #\(req.modId))"
+            return "Required mod found on this phone (Nexus #\(req.modId))"
         }
         let low = req.modName.lowercased()
         let compact = low.replacingOccurrences(of: " ", with: "")
@@ -1269,15 +1269,15 @@ private struct SVWorkshopDetailSheet: View {
             let mid = m.id.lowercased()
             return mn.contains(low) || low.contains(mn) || mid.contains(compact)
         }) {
-            let src = hit.sourceLabel.map { "（\($0)）" } ?? ""
-            return "本地已检测到同名模组「\(hit.name)」\(src)"
+            let src = hit.sourceLabel.map { " (\($0))" } ?? ""
+            return "Found a mod with the same name: '\(hit.name)'\(src)"
         }
         return nil
     }
 
     private func startDownload(_ file: SVWorkshopModFile) {
         if !client.apiKey.isEmpty {
-            installBanner = "正在请求会员直链，即将启动 ⚡ \(store.downloaderConnections) 线程下载 \(file.name)..."
+            installBanner = "Getting the Premium link, then starting ⚡ \(store.downloaderConnections)-part download of \(file.name)..."
             client.fetchPremiumDirectURL(modId: mod.modId, fileId: file.fileId) { directURL, note in
                 if let directURL {
                     let req = SVDownloadRequest()
@@ -1303,7 +1303,7 @@ private struct SVWorkshopDetailSheet: View {
     }
 
     private func formatSize(_ bytes: Int64) -> String {
-        if bytes <= 0 { return "未知大小" }
+        if bytes <= 0 { return "Unknown size" }
         let bcf = ByteCountFormatter()
         bcf.countStyle = .file
         return bcf.string(fromByteCount: bytes)
@@ -1332,7 +1332,7 @@ private struct SVDirectWebDownloadSheet: View {
         self.store = store
         self.onFinished = onFinished
         _currentURL = State(initialValue: url)
-        _progressText = State(initialValue: "⚡ 已启用同款 \(store.downloaderConnections) 线程加速：登录 N网并点「Slow Download」，自动抓取直链转入多线程下载器并解压安装！")
+        _progressText = State(initialValue: "⚡ Downloader on, \(store.downloaderConnections) parts: on the Nexus page, tap 'Slow Download' and the file will be downloaded and unzipped!")
     }
 
     var body: some View {
@@ -1357,7 +1357,7 @@ private struct SVDirectWebDownloadSheet: View {
                     interceptedRequest = req
                 },
                 onDownloadedFallbackFile: { fileURL in
-                    progressText = "正在解压安装 \(fileURL.lastPathComponent)..."
+                    progressText = "Installing \(fileURL.lastPathComponent)..."
                     store.installArchive(
                         at: fileURL,
                         fallbackName: mod.name,
@@ -1438,7 +1438,7 @@ struct SVMultiStreamDownloadSheet: View {
                             .background(Capsule().fill(modeBadgeColor))
                         Spacer()
                         if progress.retryCount > 0 {
-                            Text("续传 \(progress.retryCount) 次")
+                            Text("resumed \(progress.retryCount)x")
                                 .font(.caption2)
                                 .foregroundColor(.orange)
                         }
@@ -1461,8 +1461,8 @@ struct SVMultiStreamDownloadSheet: View {
                         .tint(isExtracting ? .green : .teal)
 
                     Text(copiedHint
-                         ? "✅ 已复制真实下载直链（也可粘贴到 Motrix / 迅雷等工具）"
-                         : (isExtracting ? "正在使用内置引擎解压并写入 Documents/mods…" : progress.statusMessage))
+                         ? "✅ Download link copied"
+                         : (isExtracting ? "Unzipping into Documents/mods…" : progress.statusMessage))
                         .font(.caption)
                         .foregroundColor(copiedHint ? .green : .secondary)
                         .lineLimit(3)
@@ -1473,12 +1473,12 @@ struct SVMultiStreamDownloadSheet: View {
                                 .font(.caption)
                                 .foregroundColor(.red)
                             HStack(spacing: 10) {
-                                Button("立即重试") { startDownload() }
+                                Button("Retry now") { startDownload() }
                                     .buttonStyle(.borderedProminent)
                                     .tint(.teal)
                                 if onRequestWebFallback != nil,
                                    err.code == SVDownloadErrorCode.authOrExpired.rawValue {
-                                    Button("改用浏览器直下") {
+                                    Button("Use the browser instead") {
                                         let u = request.url
                                         dismiss()
                                         onRequestWebFallback?(u)
@@ -1497,7 +1497,7 @@ struct SVMultiStreamDownloadSheet: View {
                             guard let t = task else { return }
                             if t.isPaused { t.resume() } else { t.pause() }
                         } label: {
-                            Text(progress.isPaused ? "继续" : "暂停")
+                            Text(progress.isPaused ? "Resume" : "Pause")
                                 .frame(maxWidth: .infinity)
                         }
                         .buttonStyle(.bordered)
@@ -1510,7 +1510,7 @@ struct SVMultiStreamDownloadSheet: View {
                                 copiedHint = true
                             }
                         } label: {
-                            Text("复制直链")
+                            Text("Copy link")
                                 .frame(maxWidth: .infinity)
                         }
                         .buttonStyle(.bordered)
@@ -1520,7 +1520,7 @@ struct SVMultiStreamDownloadSheet: View {
                             task?.cancel()
                             dismiss()
                         } label: {
-                            Text("取消")
+                            Text("Cancel")
                                 .frame(maxWidth: .infinity)
                         }
                         .buttonStyle(.bordered)
@@ -1535,7 +1535,7 @@ struct SVMultiStreamDownloadSheet: View {
                 Spacer()
             }
             .padding(.top, 20)
-            .navigationTitle("⚡ 内置多线程加速下载器")
+            .navigationTitle("⚡ Built-in downloader")
             .navigationBarTitleDisplayMode(.inline)
         }
         .interactiveDismissDisabled(!isExtracting && errorObj == nil)
@@ -1551,12 +1551,12 @@ struct SVMultiStreamDownloadSheet: View {
     }
 
     private var modeBadgeText: String {
-        if isExtracting { return "📦 正在自动解压安装" }
-        if progress.isPaused { return "⏸️ 已暂停（可断点续传）" }
+        if isExtracting { return "📦 Unzipping and installing" }
+        if progress.isPaused { return "⏸️ Paused (can be resumed)" }
         if progress.supportsMultiStream {
-            return "⚡ \(max(1, Int(progress.activeConnections))) 线程并发加速"
+            return "⚡ \(max(1, Int(progress.activeConnections))) parts at once"
         }
-        return "🚀 单线程断点续传直链"
+        return "🚀 Single part, resumable"
     }
 
     private var modeBadgeColor: Color {
@@ -1566,12 +1566,12 @@ struct SVMultiStreamDownloadSheet: View {
     }
 
     private var speedDisplayText: String {
-        if isExtracting { return "解压安装中…" }
-        if progress.isPaused { return "已暂停" }
+        if isExtracting { return "Installing…" }
+        if progress.isPaused { return "Paused" }
         if progress.bytesPerSecond > 10.0 {
             return "\(SVDownloader.formatBytes(UInt64(progress.bytesPerSecond)))/s"
         }
-        return progress.supportsMultiStream ? "加速连接中…" : "连接中…"
+        return progress.supportsMultiStream ? "Speeding up…" : "Connecting…"
     }
 
     private var statsDisplayText: String {
@@ -1581,12 +1581,12 @@ struct SVMultiStreamDownloadSheet: View {
             var eta = ""
             if !progress.isPaused && progress.bytesPerSecond > 1024.0 && progress.totalBytes > progress.bytesDownloaded {
                 let secs = Double(progress.totalBytes - progress.bytesDownloaded) / progress.bytesPerSecond
-                if secs < 60.0 { eta = String(format: " · 剩余 %.0f 秒", ceil(secs)) }
-                else { eta = String(format: " · 剩余 %.1f 分钟", secs / 60.0) }
+                if secs < 60.0 { eta = String(format: " · %.0f sec left", ceil(secs)) }
+                else { eta = String(format: " · %.1f min left", secs / 60.0) }
             }
             return String(format: "%@ / %@ (%.1f%%)%@", doneStr, totStr, progress.fraction * 100.0, eta)
         }
-        return "已下载 \(doneStr)"
+        return "Downloaded \(doneStr)"
     }
 
     private func startDownload() {

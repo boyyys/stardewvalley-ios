@@ -3,9 +3,9 @@
 <plist version="1.0">
 <dict>
     <key>CFBundleDevelopmentRegion</key>
-    <string>zh_CN</string>
+    <string>en</string>
     <key>CFBundleDisplayName</key>
-    <string>星露谷物语</string>
+    <string>Stardew Valley</string>
     <key>CFBundleExecutable</key>
     <string>StardewValley</string>
     <key>CFBundleIdentifier</key>
@@ -73,6 +73,6 @@
         <true/>
     </dict>
     <key>NSLocalNetworkUsageDescription</key>
-    <string>星露谷物语用于局域网多人联机。</string>
+    <string>Used for local network multiplayer.</string>
 </dict>
 </plist>

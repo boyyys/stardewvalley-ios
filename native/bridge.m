@@ -260,7 +260,7 @@ static void install_crash_logger(void) {
 static _Atomic int g_mem_warning_flag = 0;
 static _Atomic int g_mem_purge_requested = 0;
 static _Atomic int g_jit_active = 0;
-static char g_jit_status_text[160] = "解释器模式（未开启 JIT）";
+static char g_jit_status_text[160] = "Interpreter mode (JIT off)";
 
 extern int csops(pid_t pid, unsigned int ops, void *useraddr, size_t usersize);
 #define SV_CS_OPS_STATUS 0u
@@ -449,7 +449,7 @@ static int sv_try_wx_dualmap_arena(void) {
             if (has_x && sv_safe_exec_probe((void *)rx_addr, rw_base, &probe_sig)) {
                 mono_sv_set_jit_arena((void *)rx_addr, rw_base, sz);
                 snprintf(g_jit_status_text, sizeof(g_jit_status_text),
-                         "⚡ 原生 ARM64 JIT（W^X 双映射 · %zu MB）", sz >> 20);
+                         "⚡ Native ARM64 JIT (W^X dual-mapped · %zu MB)", sz >> 20);
                 sv_blog("SVMono JIT: NATIVE ARM64 JIT ACTIVE [W^X DualMap order=%d, %zu MB, rx=%p, rw=%p, prot=0x%x/0x%x]",
                         order, sz >> 20, (void *)rx_addr, rw_base, cur_p, max_p);
                 return 1;
@@ -516,7 +516,7 @@ static int sv_try_txm_dualmap_arena(int *out_trapped_locally) {
             sv_txm_detach_debugger();
             mono_sv_set_jit_arena(rx_base, rw_base, sz);
             snprintf(g_jit_status_text, sizeof(g_jit_status_text),
-                     "⚡ 原生 ARM64 JIT（iOS TXM 双映射 · %zu MB）", sz >> 20);
+                     "⚡ Native ARM64 JIT (iOS TXM dual-mapped · %zu MB)", sz >> 20);
             sv_blog("SVMono JIT: NATIVE ARM64 JIT ACTIVE [iOS 26/27 TXM DualMap, %zu MB, rx=%p, rw=%p, req=%p]",
                     sz >> 20, rx_base, rw_base, req_in);
             return 1;
@@ -561,7 +561,7 @@ static int sv_try_legacy_rwx(void) {
         munmap(mem, pg);
 
         if (ok) {
-            snprintf(g_jit_status_text, sizeof(g_jit_status_text), "⚡ 原生 ARM64 JIT（RWX 直通）");
+            snprintf(g_jit_status_text, sizeof(g_jit_status_text), "⚡ Native ARM64 JIT (direct RWX)");
             sv_blog("SVMono JIT: NATIVE ARM64 JIT ACTIVE [Direct RWX, map_jit=%d, prot=0x%x/0x%x]",
                     attempt, cur_p, max_p);
             return 1;
@@ -592,13 +592,13 @@ static int sv_probe_ios_jit(void) {
     char flag_path[1200];
     snprintf(flag_path, sizeof(flag_path), "%s/DISABLE_JIT", g_dotnet_dir);
     if (access(flag_path, F_OK) == 0) {
-        strlcpy(g_jit_status_text, "解释器模式（已手动勾选禁用 JIT）", sizeof(g_jit_status_text));
+        strlcpy(g_jit_status_text, "Interpreter mode (JIT turned off by you)", sizeof(g_jit_status_text));
         sv_blog("SVMono JIT: DISABLE_JIT flag present -> forcing Interpreter + CoreLib AOT");
         return 0;
     }
 
     if (!cs_debugged) {
-        strlcpy(g_jit_status_text, "解释器模式（未开启 JIT）", sizeof(g_jit_status_text));
+        strlcpy(g_jit_status_text, "Interpreter mode (JIT off)", sizeof(g_jit_status_text));
         sv_blog("SVMono JIT: CS_DEBUGGED not set -> using Interpreter + CoreLib AOT");
         return 0;
     }
@@ -621,11 +621,11 @@ static int sv_probe_ios_jit(void) {
 
     if (osVer.majorVersion >= 26 && txm_trapped) {
         snprintf(g_jit_status_text, sizeof(g_jit_status_text),
-                 "解释器模式（iOS %ld TXM 需挂载 StikDebug universal.js）", (long)osVer.majorVersion);
+                 "Interpreter mode (JIT on iOS %ld needs StikDebug universal.js)", (long)osVer.majorVersion);
         sv_blog("SVMono JIT: iOS %ld TXM device with CS_DEBUGGED=1 but brk #0xf00d was not intercepted by universal.js -> falling back safely to Interpreter + CoreLib AOT",
                 (long)osVer.majorVersion);
     } else {
-        strlcpy(g_jit_status_text, "解释器模式（JIT 探测未通过，已安全回退）", sizeof(g_jit_status_text));
+        strlcpy(g_jit_status_text, "Interpreter mode (JIT check didn't pass, safely fell back)", sizeof(g_jit_status_text));
         sv_blog("SVMono JIT: no executable JIT backend succeeded -> falling back safely to Interpreter + CoreLib AOT");
     }
     return 0;

@@ -73,7 +73,7 @@ final class SVTelemetryState: ObservableObject {
     @Published var liveFps: Int = 0
     @Published var liveFrameMs: Int = 0
     @Published var isJitEnabled: Bool = false
-    @Published var jitStatusText: String = "解释器模式（未开启 JIT）"
+    @Published var jitStatusText: String = "Interpreter mode (JIT off)"
     @Published var maxDisplayFps: Int = 60
     @Published var thermalState: Int = 0
     @Published var effectiveTargetFps: Int = 60
@@ -118,7 +118,7 @@ final class SVOverlayState: ObservableObject {
     @Published var hudOpacity: Double = 0.72 { didSet { saveConfig() } }
     @Published var hudScale: Double = 1.0 { didSet { saveConfig() } }
     @Published var toastMessage: String? = nil
-    @Published var loadingStatus: String = "正在初始化 Mono 与 SMAPI..."
+    @Published var loadingStatus: String = "Starting Mono and SMAPI..."
     @Published var loadingProgress: Double = 0.02
     @Published var loadingElapsedSeconds: Int = 0
     @Published var loadingMemoryText: String = ""
@@ -270,7 +270,7 @@ final class SVOverlayState: ObservableObject {
                 if abs(loadingMemoryRatio - ratio) >= 0.005 { loadingMemoryRatio = ratio }
             }
             let shortText = String(format: "%.1fG", fpGb)
-            let fullText = String(format: "%.2f / %.1f GB（剩余 %d MB）", fpGb, totalGb, max(0, Int(total - fp)))
+            let fullText = String(format: "%.2f / %.1f GB (%d MB left)", fpGb, totalGb, max(0, Int(total - fp)))
             if tel.liveMemoryShortText != shortText { tel.liveMemoryShortText = shortText }
             if tel.liveMemoryFullText != fullText { tel.liveMemoryFullText = fullText }
             if abs(tel.liveMemoryRatio - ratio) >= 0.005 { tel.liveMemoryRatio = ratio }
@@ -278,7 +278,7 @@ final class SVOverlayState: ObservableObject {
         var etc2Mb: Int32 = 0
         var rawMb: Int32 = 0
         sv_bridge_get_vram_snapshot(&etc2Mb, &rawMb)
-        let vram = "ETC2 \(etc2Mb) MB + 无损 \(rawMb) MB"
+        let vram = "ETC2 \(etc2Mb) MB + lossless \(rawMb) MB"
         if tel.liveVramText != vram { tel.liveVramText = vram }
         var fps: Int32 = 0
         var frameMs: Int32 = 0
@@ -324,7 +324,7 @@ final class SVOverlayState: ObservableObject {
 
     func requestMemoryPurge() {
         sv_bridge_request_memory_purge()
-        showToast("🧹 正在深度释放内存...", duration: 2.2)
+        showToast("🧹 Freeing up memory...", duration: 2.2)
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { [weak self] in
             self?.refreshLoadingMemoryLocked()
         }
@@ -470,7 +470,7 @@ final class SVOverlayState: ObservableObject {
         SVTouchLayoutStore.shared.hapticsEnabled = true
         SVTouchLayoutStore.shared.snapToGrid = true
         SVTouchLayoutStore.shared.applyPreset(.minimalGamepad)
-        showToast("已恢复默认星露谷简约手柄与界面比例配置")
+        showToast("Default controls and menu size restored")
     }
 }
 
@@ -718,16 +718,16 @@ final class SVOverlayHost {
         DispatchQueue.main.async {
             guard !self.isPromptingText, let presenter = self.topPresenter() else { return }
             self.isPromptingText = true
-            let alert = UIAlertController(title: title.isEmpty ? "输入文本" : title, message: nil, preferredStyle: .alert)
+            let alert = UIAlertController(title: title.isEmpty ? "Enter text" : title, message: nil, preferredStyle: .alert)
             alert.addTextField { tf in
                 tf.text = initialText
                 tf.clearButtonMode = .whileEditing
                 tf.returnKeyType = .done
             }
-            alert.addAction(UIAlertAction(title: "取消", style: .cancel) { _ in
+            alert.addAction(UIAlertAction(title: "Cancel", style: .cancel) { _ in
                 self.isPromptingText = false
             })
-            alert.addAction(UIAlertAction(title: "确定", style: .default) { _ in
+            alert.addAction(UIAlertAction(title: "OK", style: .default) { _ in
                 self.isPromptingText = false
                 let newText = alert.textFields?.first?.text ?? ""
                 // Clear existing characters if initial text differed, then send new UTF-8 text.
@@ -787,7 +787,7 @@ public func sv_overlay_set_text_input_active(_ active: Int32) {
 
 @_cdecl("sv_overlay_prompt_text_input")
 public func sv_overlay_prompt_text_input(_ titlePtr: UnsafePointer<CChar>?, _ initialPtr: UnsafePointer<CChar>?) {
-    let title = titlePtr.map { String(cString: $0) } ?? "输入文本"
+    let title = titlePtr.map { String(cString: $0) } ?? "Enter text"
     let initial = initialPtr.map { String(cString: $0) } ?? ""
     SVOverlayHost.shared.promptTextInput(title: title, initialText: initial)
 }

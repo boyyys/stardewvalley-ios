@@ -257,7 +257,7 @@ public static class ModCompatRewriter
         catch (Exception ex)
         {
             Console.WriteLine($"[SVMono] AutoCompat error on '{originalDllPath}': {ex.GetType().Name}: {ex.Message}");
-            result.Warnings.Add($"自动兼容处理异常（已回退原文件加载）: {ex.Message}");
+            result.Warnings.Add($"Auto-compatibility error (loaded the original file instead): {ex.Message}");
             // Still materialize bytes to disk under .svcompat_cache so SMAPI's in-memory bytes can load via LoadFrom.
             try
             {
@@ -289,7 +289,7 @@ public static class ModCompatRewriter
                 Version old = ar.Version;
                 ar.Version = target;
                 edits++;
-                AddUnique(result.Actions, $"统一 0Harmony 引用版本 ({old} -> {target}) 以适配 iOS 解释器补丁");
+                AddUnique(result.Actions, $"Matched the 0Harmony version ({old} -> {target}) to the iOS patcher");
             }
         }
         return edits;
@@ -342,7 +342,7 @@ public static class ModCompatRewriter
 
                 if (!canStub)
                 {
-                    AddUnique(result.Warnings, $"检测到外部原生库调用 {rawMod}!{method.Name}（非已知安全桌面库，未自动替身）");
+                    AddUnique(result.Warnings, $"Found a call to an outside native library: {rawMod}!{method.Name} (not a known safe desktop library, so it was left alone)");
                     continue;
                 }
 
@@ -357,7 +357,7 @@ public static class ModCompatRewriter
                 EmitDefaultReturn(il, modModule, method.ReturnType);
                 il.Emit(OpCodes.Ret);
                 edits++;
-                AddUnique(result.Actions, $"桌面原生调用 {rawMod}!{method.Name} 已自动替换为 iOS 安全垫片");
+                AddUnique(result.Actions, $"Desktop call {rawMod}!{method.Name} replaced with a safe iOS stand-in");
             }
         }
         return edits;
@@ -401,12 +401,12 @@ public static class ModCompatRewriter
                         if (decl == "System.IO.File")
                         {
                             replacement = FindMatchingFileIo(fileIoType, mr.Name, mr.Parameters);
-                            actionNote = "Windows 文件路径与大小写不敏感 IO 自动修复";
+                            actionNote = "Fixed Windows file paths and upper/lowercase file names";
                         }
                         else if (decl == "System.IO.Directory")
                         {
                             replacement = FindMatchingDirectoryIo(fileIoType, mr.Name, mr.Parameters);
-                            actionNote = "Windows 目录路径与大小写不敏感 IO 自动修复";
+                            actionNote = "Fixed Windows folder paths and upper/lowercase folder names";
                         }
                         else if (decl == "System.IO.Path")
                         {
@@ -434,7 +434,7 @@ public static class ModCompatRewriter
                                 };
                             }
                             if (replacement != null)
-                                actionNote = "Windows 路径反斜杠自动归一化";
+                                actionNote = "Fixed Windows path backslashes";
                         }
                         else if (decl == "System.Diagnostics.Process")
                         {
@@ -447,88 +447,88 @@ public static class ModCompatRewriter
                                 else if (mr.Parameters.Count == 1 && mr.Parameters[0].ParameterType.FullName == "System.Diagnostics.ProcessStartInfo")
                                     replacement = FindMethodBySig(desktopType, "SafeProcessStart", "System.Diagnostics.ProcessStartInfo");
                                 if (replacement != null)
-                                    actionNote = "Process.Start 桌面进程调用已安全拦截并适配 iOS 链接打开";
+                                    actionNote = "Process.Start blocked safely; links open the iOS way";
                             }
                             else if (mr.Parameters.Count == 0 && (mr.Name == "get_WorkingSet64" || mr.Name == "get_PrivateMemorySize64" || mr.Name == "get_PagedMemorySize64" || mr.Name == "get_VirtualMemorySize64" || mr.Name == "get_PeakWorkingSet64"))
                             {
                                 replacement = FindMethod(desktopType, "SafeGetProcessWorkingSet64", 1);
-                                actionNote = "Process 内存水位查询已桥接至 iOS 真实物理内存统计";
+                                actionNote = "Process memory check now reads real iOS memory use";
                             }
                             else if (mr.Name == "Refresh" && mr.Parameters.Count == 0)
                             {
                                 replacement = FindMethod(desktopType, "NoOpProcessVoid", 1);
-                                actionNote = "Process 内存水位查询已桥接至 iOS 真实物理内存统计";
+                                actionNote = "Process memory check now reads real iOS memory use";
                             }
                             else if (mr.Name == "get_PriorityClass" && mr.Parameters.Count == 0)
                             {
                                 replacement = FindMethod(desktopType, "SafeGetProcessPriorityClass", 1);
-                                actionNote = "Process 优先级/CPU 亲和度已替换为 iOS 安全垫片";
+                                actionNote = "Process priority/CPU affinity replaced with a safe iOS stand-in";
                             }
                             else if (mr.Name == "set_PriorityClass" && mr.Parameters.Count == 1)
                             {
                                 replacement = FindMethod(desktopType, "NoOpSetProcessPriorityClass", 2);
-                                actionNote = "Process 优先级/CPU 亲和度已替换为 iOS 安全垫片";
+                                actionNote = "Process priority/CPU affinity replaced with a safe iOS stand-in";
                             }
                             else if (mr.Name == "get_ProcessorAffinity" && mr.Parameters.Count == 0)
                             {
                                 replacement = FindMethod(desktopType, "SafeGetProcessAffinity", 1);
-                                actionNote = "Process 优先级/CPU 亲和度已替换为 iOS 安全垫片";
+                                actionNote = "Process priority/CPU affinity replaced with a safe iOS stand-in";
                             }
                             else if (mr.Name == "set_ProcessorAffinity" && mr.Parameters.Count == 1)
                             {
                                 replacement = FindMethod(desktopType, "NoOpSetProcessAffinity", 2);
-                                actionNote = "Process 优先级/CPU 亲和度已替换为 iOS 安全垫片";
+                                actionNote = "Process priority/CPU affinity replaced with a safe iOS stand-in";
                             }
                             else if (mr.Name == "get_MainWindowHandle" && mr.Parameters.Count == 0)
                             {
                                 replacement = FindMethod(desktopType, "SafeGetMainWindowHandle", 1);
-                                actionNote = "Process 桌面窗口/进程列表查询已替换为 iOS 安全垫片";
+                                actionNote = "Process window/list lookup replaced with a safe iOS stand-in";
                             }
                             else if (mr.Name == "get_MainWindowTitle" && mr.Parameters.Count == 0)
                             {
                                 replacement = FindMethod(desktopType, "SafeGetMainWindowTitle", 1);
-                                actionNote = "Process 桌面窗口/进程列表查询已替换为 iOS 安全垫片";
+                                actionNote = "Process window/list lookup replaced with a safe iOS stand-in";
                             }
                             else if (mr.Name == "GetProcessesByName" && mr.Parameters.Count == 1 && mr.Parameters[0].ParameterType.FullName == "System.String")
                             {
                                 replacement = FindMethod(desktopType, "SafeGetProcessesByName", 1);
-                                actionNote = "Process 桌面窗口/进程列表查询已替换为 iOS 安全垫片";
+                                actionNote = "Process window/list lookup replaced with a safe iOS stand-in";
                             }
                             else if (mr.Name == "GetProcesses" && mr.Parameters.Count == 0)
                             {
                                 replacement = FindMethod(desktopType, "SafeGetProcesses", 0);
-                                actionNote = "Process 桌面窗口/进程列表查询已替换为 iOS 安全垫片";
+                                actionNote = "Process window/list lookup replaced with a safe iOS stand-in";
                             }
                         }
                         else if (decl == "System.Environment" && mr.Name == "SetEnvironmentVariable" && mr.Parameters.Count == 3)
                         {
                             replacement = FindMethod(desktopType, "SafeSetEnvironmentVariable", 3);
-                            actionNote = "Environment.SetEnvironmentVariable 已适配为 iOS 进程级作用域";
+                            actionNote = "Environment.SetEnvironmentVariable limited to this app";
                         }
                         else if (decl == "Microsoft.Win32.Registry" && mr.Name == "GetValue" && mr.Parameters.Count == 3)
                         {
                             replacement = FindMethod(desktopType, "SafeRegistryGetValue", 3);
-                            actionNote = "Windows 注册表查询已替换为 iOS 安全回退";
+                            actionNote = "Windows registry lookup replaced with a safe iOS fallback";
                         }
                         else if (decl == "Microsoft.Xna.Framework.Input.Mouse" && mr.Name == "SetCursor" && mr.Parameters.Count == 1)
                         {
                             replacement = FindMethod(desktopType, "NoOpSetCursor", 1);
-                            actionNote = "桌面自定义鼠标指针调用已替换为 iOS 静默垫片";
+                            actionNote = "Custom mouse cursor call turned off on iOS";
                         }
                         else if (decl == "Microsoft.Xna.Framework.GameWindow" && mr.Name == "set_Title" && mr.Parameters.Count == 1)
                         {
                             replacement = FindMethod(desktopType, "NoOpSetWindowTitle", 2);
-                            actionNote = "桌面窗口标题/边框调用已替换为 iOS 静默垫片";
+                            actionNote = "Window title/border call turned off on iOS";
                         }
                         else if ((decl == "TextCopy.ClipboardService" || decl == "TextCopy.Clipboard") && mr.Name == "GetText" && mr.Parameters.Count == 0)
                         {
                             replacement = FindMethod(desktopType, "GetClipboardText", 0);
-                            actionNote = "TextCopy 剪贴板读取已桥接至 iOS UIPasteboard";
+                            actionNote = "TextCopy clipboard reading uses the iOS clipboard";
                         }
                         else if ((decl == "TextCopy.ClipboardService" || decl == "TextCopy.Clipboard") && mr.Name == "SetText" && mr.Parameters.Count == 1)
                         {
                             replacement = FindMethod(desktopType, "SetClipboardText", 1);
-                            actionNote = "TextCopy 剪贴板写入已桥接至 iOS UIPasteboard";
+                            actionNote = "TextCopy clipboard writing uses the iOS clipboard";
                         }
                         else if (decl == "System.Console")
                         {
@@ -547,34 +547,34 @@ public static class ModCompatRewriter
                                 _ => null,
                             };
                             if (replacement != null)
-                                actionNote = "System.Console 桌面终端 API 已替换为 iOS 安全垫片";
+                                actionNote = "System.Console calls replaced with a safe iOS stand-in";
                         }
                         else if (decl == "System.Threading.Thread" && mr.Name == "SetApartmentState" && mr.Parameters.Count == 1)
                         {
                             replacement = FindMethod(desktopType, "NoOpSetApartmentState", 2);
-                            actionNote = "Thread.SetApartmentState 已替换为 iOS 安全空桩";
+                            actionNote = "Thread.SetApartmentState replaced with a safe iOS stand-in";
                         }
                         else if (decl == "System.Reflection.Assembly")
                         {
                             if (mr.Name == "LoadFrom" && mr.Parameters.Count == 1 && mr.Parameters[0].ParameterType.FullName == "System.String")
                             {
                                 replacement = FindMethod(bridgeType, "LoadFrom", 1);
-                                actionNote = "动态加载子 DLL 已接入 AutoCompat 自动适配桥";
+                                actionNote = "Extra DLLs the mod loads now go through AutoCompat";
                             }
                             else if (mr.Name == "LoadFile" && mr.Parameters.Count == 1 && mr.Parameters[0].ParameterType.FullName == "System.String")
                             {
                                 replacement = FindMethod(bridgeType, "LoadFile", 1);
-                                actionNote = "动态加载子 DLL 已接入 AutoCompat 自动适配桥";
+                                actionNote = "Extra DLLs the mod loads now go through AutoCompat";
                             }
                             else if (mr.Name == "Load" && mr.Parameters.Count == 1 && mr.Parameters[0].ParameterType.FullName == "System.Byte[]")
                             {
                                 replacement = FindMethodBySig(bridgeType, "LoadBytes", "System.Byte[]");
-                                actionNote = "内存字节动态加载子 DLL 已接入 AutoCompat 自动适配桥";
+                                actionNote = "Extra DLLs loaded from memory now go through AutoCompat";
                             }
                             else if (mr.Name == "Load" && mr.Parameters.Count == 2 && mr.Parameters[0].ParameterType.FullName == "System.Byte[]" && mr.Parameters[1].ParameterType.FullName == "System.Byte[]")
                             {
                                 replacement = FindMethodBySig(bridgeType, "LoadBytes", "System.Byte[]", "System.Byte[]");
-                                actionNote = "内存字节动态加载子 DLL 已接入 AutoCompat 自动适配桥";
+                                actionNote = "Extra DLLs loaded from memory now go through AutoCompat";
                             }
                         }
                         else if (decl == "System.Runtime.Loader.AssemblyLoadContext")
@@ -582,17 +582,17 @@ public static class ModCompatRewriter
                             if (mr.Name == "LoadFromAssemblyPath" && mr.Parameters.Count == 1)
                             {
                                 replacement = FindMethod(bridgeType, "LoadFromAssemblyPath", 2);
-                                actionNote = "AssemblyLoadContext 动态加载已接入 AutoCompat 自动适配桥";
+                                actionNote = "AssemblyLoadContext loading now goes through AutoCompat";
                             }
                             else if (mr.Name == "LoadFromStream" && mr.Parameters.Count == 1)
                             {
                                 replacement = FindMethod(bridgeType, "LoadFromStream", 2);
-                                actionNote = "流式动态加载子 DLL 已接入 AutoCompat 自动适配桥";
+                                actionNote = "Extra DLLs loaded from a stream now go through AutoCompat";
                             }
                             else if (mr.Name == "LoadFromStream" && mr.Parameters.Count == 2)
                             {
                                 replacement = FindMethod(bridgeType, "LoadFromStream", 3);
-                                actionNote = "流式动态加载子 DLL 已接入 AutoCompat 自动适配桥";
+                                actionNote = "Extra DLLs loaded from a stream now go through AutoCompat";
                             }
                         }
                     }
@@ -601,31 +601,31 @@ public static class ModCompatRewriter
                         if (decl == "System.IO.FileInfo" && mr.Parameters.Count == 1 && mr.Parameters[0].ParameterType.FullName == "System.String")
                         {
                             replacement = FindMethod(fileIoType, "NewFileInfo", 1);
-                            actionNote = "Windows FileInfo 路径大小写不敏感适配";
+                            actionNote = "Windows FileInfo paths made upper/lowercase safe";
                         }
                         else if (decl == "System.IO.DirectoryInfo" && mr.Parameters.Count == 1 && mr.Parameters[0].ParameterType.FullName == "System.String")
                         {
                             replacement = FindMethod(fileIoType, "NewDirectoryInfo", 1);
-                            actionNote = "Windows DirectoryInfo 路径大小写不敏感适配";
+                            actionNote = "Windows DirectoryInfo paths made upper/lowercase safe";
                         }
                         else if (decl == "System.IO.StreamReader" && mr.Parameters.Count >= 1 && mr.Parameters.Count <= 2
                             && mr.Parameters[0].ParameterType.FullName == "System.String")
                         {
                             replacement = FindMatchingByExactParams(fileIoType, "NewStreamReader", mr.Parameters);
-                            actionNote = "Windows StreamReader 路径大小写不敏感适配";
+                            actionNote = "Windows StreamReader paths made upper/lowercase safe";
                         }
                         else if (decl == "System.IO.StreamWriter" && mr.Parameters.Count >= 1 && mr.Parameters.Count <= 3
                             && mr.Parameters[0].ParameterType.FullName == "System.String")
                         {
                             replacement = FindMatchingByExactParams(fileIoType, "NewStreamWriter", mr.Parameters);
-                            actionNote = "Windows StreamWriter 路径大小写不敏感适配";
+                            actionNote = "Windows StreamWriter paths made upper/lowercase safe";
                         }
                         else if (decl == "System.IO.FileStream" && mr.Parameters.Count >= 2 && mr.Parameters.Count <= 4
                             && mr.Parameters[0].ParameterType.FullName == "System.String"
                             && mr.Parameters[1].ParameterType.FullName == "System.IO.FileMode")
                         {
                             replacement = FindMethod(fileIoType, "NewFileStream", mr.Parameters.Count);
-                            actionNote = "Windows FileStream 路径大小写不敏感适配";
+                            actionNote = "Windows FileStream paths made upper/lowercase safe";
                         }
                     }
 
@@ -801,7 +801,7 @@ public static class ModCompatRewriter
         }
 
         if (edits > 0)
-            AddUnique(result.Actions, "适配 DynamicShader R32F 深度目标为 GLES 3.0 硬件 Depth24 + RGBA8 24位打包深度");
+            AddUnique(result.Actions, "Changed DynamicShader R32F depth target to GLES 3.0 hardware Depth24 + RGBA8 packed depth");
 
         return edits;
     }
@@ -894,13 +894,13 @@ public static class ModCompatRewriter
                 if (TryAdaptVirtualOverride(type, m, hostChain, modModule, ref forwardCounter))
                 {
                     edits++;
-                    AddUnique(result.Actions, $"自动桥接旧版虚方法重写 {type.Name}.{m.Name}（已生成转发重写适配 1.6.15 签名）");
+                    AddUnique(result.Actions, $"Bridged an older virtual method override: {type.Name}.{m.Name} (forwarding override added for 1.6.15)");
                     continue;
                 }
 
                 m.IsNewSlot = true;
                 edits++;
-                AddUnique(result.Actions, $"修复失效虚方法重写 {type.Name}.{m.Name}（已转为 NewSlot 避免类型加载崩溃）");
+                AddUnique(result.Actions, $"Fixed a broken virtual method override: {type.Name}.{m.Name} (set to NewSlot to avoid a load crash)");
             }
 
             // 2. Synthesize stub implementations for newly added abstract members across the full host base chain.
@@ -923,7 +923,7 @@ public static class ModCompatRewriter
                     il.Emit(OpCodes.Ret);
                     type.Methods.Add(stub);
                     edits++;
-                    AddUnique(result.Actions, $"自动补全缺失抽象成员 {type.Name}.{abs.Name} 以防止 TypeLoadException");
+                    AddUnique(result.Actions, $"Added a missing abstract member: {type.Name}.{abs.Name} to prevent a TypeLoadException");
                 }
             }
         }
@@ -1131,8 +1131,8 @@ public static class ModCompatRewriter
                     }
 
                     edits++;
-                    string kindLabel = isNewObj ? "构造" : "调用";
-                    AddUnique(result.Actions, $"自动适配版本漂移{kindLabel} {hostType.Name}.{mr.Name}（{mr.Parameters.Count}参 -> {candidate.Parameters.Count}参，补齐 {extraDefaults} 个默认参数）");
+                    string kindLabel = isNewObj ? "constructor" : "call";
+                    AddUnique(result.Actions, $"Adapted to a game version change: {kindLabel} {hostType.Name}.{mr.Name} ({mr.Parameters.Count} args -> {candidate.Parameters.Count} args, filled in {extraDefaults} defaults)");
                 }
 
                 if (modified)
@@ -1155,7 +1155,7 @@ public static class ModCompatRewriter
                 continue;
             if (gameModule.GetType(tr.FullName) == null)
             {
-                AddUnique(result.Warnings, $"模组引用了当前游戏版本不存在的类型: {tr.FullName}");
+                AddUnique(result.Warnings, $"This mod uses a type that isn't in this game version: {tr.FullName}");
             }
         }
     }

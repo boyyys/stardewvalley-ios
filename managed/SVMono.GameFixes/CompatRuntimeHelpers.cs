@@ -835,7 +835,7 @@ public static class CompatGraphicsShims
         if (TryInspectMgfxProfile(effectCode, out byte profile) && profile == 1)
         {
             string modId = SmapiRuntimeHooks.ActiveModId ?? "runtime";
-            string msg = "检测到 DirectX 11 (DXBC) 着色器字节码；iOS/macOS 需使用 DesktopGL (OpenGL) 编译的着色器文件";
+            string msg = "DirectX 11 (DXBC) shader found; iOS/macOS needs shaders compiled for DesktopGL (OpenGL)";
             Console.WriteLine($"[SVMono.Shader] WARNING ({modId}): {msg}");
             if (!string.IsNullOrWhiteSpace(SmapiRuntimeHooks.ActiveModId))
             {
@@ -893,13 +893,13 @@ public static class CompatGraphicsShims
                 ModCompatEntry entry = ModControlStore.GetOrCreateReportEntry(modId!);
                 if (oglCount > 0)
                 {
-                    string note = $"检测到 {oglCount} 个自定义着色器（已启用 GLES 3.0 通用转译与渲染目标自愈保护）";
+                    string note = $"Found {oglCount} custom shaders (GLES 3.0 translation and render target protection on)";
                     if (!entry.Actions.Contains(note))
                         entry.Actions.Add(note);
                 }
                 if (dxCount > 0)
                 {
-                    string warn = $"检测到 {dxCount} 个 DirectX 11 专用着色器（iOS/macOS 需 OpenGL 版着色器，部分特效可能自动回退）";
+                    string warn = $"Found {dxCount} DirectX 11-only shaders (iOS/macOS needs OpenGL versions; some effects may be turned off)";
                     if (!entry.Warnings.Contains(warn))
                         entry.Warnings.Add(warn);
                 }

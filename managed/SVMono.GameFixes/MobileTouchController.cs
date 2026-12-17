@@ -691,7 +691,7 @@ public static class MobileTouchController
                     MemoryPressureGuard.ForceReclaim("post-mod-load");
                     int count = SmapiRuntimeHooks.LoadedModCount;
                     if (count == 0)
-                        SmapiRuntimeHooks.ReportLoadingProgress(0.65f, "正在初始化游戏资源...");
+                        SmapiRuntimeHooks.ReportLoadingProgress(0.65f, "Loading game resources...");
                 }
                 else if (startupTickCount >= 6)
                 {
@@ -1169,7 +1169,7 @@ public static class MobileTouchController
                 if (prolongedBlackFrames >= 18)
                 {
                     prolongedBlackFrames = 0;
-                    SmapiRuntimeHooks.BeginInGameTransition(0.50f, "正在切换场景与加载模组...");
+                    SmapiRuntimeHooks.BeginInGameTransition(0.50f, "Changing scene and loading mods...");
                 }
             }
             else
@@ -1439,7 +1439,7 @@ public static class MobileTouchController
                         initial = s;
                 }
                 catch { }
-                NativePromptTextInput("输入文本", initial);
+                NativePromptTextInput("Enter text", initial);
             }
         }
     }

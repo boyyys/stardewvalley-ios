@@ -118,20 +118,20 @@ public static class SmapiRuntimeHooks
     public static void OnMetadataScanStart()
     {
         Console.WriteLine("[SVMono] Startup stage: scanning mod manifests (5%)");
-        ReportLoadingProgress(0.05f, "① 正在扫描模组清单...");
+        ReportLoadingProgress(0.05f, "1/5 Scanning mod list...");
     }
 
     public static void OnMetadataReadDone()
     {
         Console.WriteLine("[SVMono] Startup stage: validating mod dependencies (9%)");
-        ReportLoadingProgress(0.09f, "① 正在解析模组依赖与顺序...");
+        ReportLoadingProgress(0.09f, "1/5 Working out mod requirements and order...");
     }
 
     public static void OnLoadModsBegin(int totalMods)
     {
         TotalModCount = Math.Max(0, totalMods);
         Console.WriteLine($"[SVMono] Startup stage: loading {TotalModCount} mods (10%)");
-        ReportLoadingProgress(0.10f, TotalModCount > 0 ? $"① 开始载入 {TotalModCount} 个模组..." : "① 正在扫描模组...");
+        ReportLoadingProgress(0.10f, TotalModCount > 0 ? $"1/5 Loading {TotalModCount} mods..." : "1/5 Scanning mods...");
     }
 
     public static void OnModEntriesBegin(int totalCodeMods)
@@ -139,7 +139,7 @@ public static class SmapiRuntimeHooks
         TotalCodeModCount = Math.Max(0, totalCodeMods);
         LaunchedCodeModCount = 0;
         Console.WriteLine($"[SVMono] Startup stage: running Entry() for {TotalCodeModCount} code mods (35%)");
-        ReportLoadingProgress(0.35f, TotalCodeModCount > 0 ? $"② 初始化 {TotalCodeModCount} 个代码模组与补丁..." : "② 正在初始化模组...");
+        ReportLoadingProgress(0.35f, TotalCodeModCount > 0 ? $"2/5 Starting {TotalCodeModCount} code mods and patches..." : "2/5 Starting mods...");
     }
 
     public static void OnModEntryStart(object? modMetadata)
@@ -162,8 +162,8 @@ public static class SmapiRuntimeHooks
         float progress = 0.35f + 0.23f * ratio;
         int total = TotalCodeModCount > 0 ? TotalCodeModCount : LaunchedCodeModCount;
         string label = string.IsNullOrEmpty(displayName)
-            ? $"② 初始化与补丁 {LaunchedCodeModCount}/{total}"
-            : $"② 初始化与补丁 {LaunchedCodeModCount}/{total} · {Shorten(displayName, 24)}";
+            ? $"2/5 Starting and patching {LaunchedCodeModCount}/{total}"
+            : $"2/5 Starting and patching {LaunchedCodeModCount}/{total} · {Shorten(displayName, 24)}";
         ReportLoadingProgress(progress, label);
     }
 
@@ -171,7 +171,7 @@ public static class SmapiRuntimeHooks
     {
         IsPostLoadMods = true;
         Console.WriteLine("[SVMono] Startup stage: mods loaded & ready (58%)");
-        ReportLoadingProgress(0.58f, "③ 模组载入完毕 · 正在解析内容包...");
+        ReportLoadingProgress(0.58f, "3/5 Mods loaded · reading content packs...");
     }
 
     public static void OnStartupModFileActivity(string normalizedPath)
@@ -209,7 +209,7 @@ public static class SmapiRuntimeHooks
         int expectedPacks = Math.Max(16, TotalModCount - TotalCodeModCount);
         float ratio = Math.Min(1f, (float)count / expectedPacks);
         float progress = 0.56f + 0.24f * ratio;
-        ReportLoadingProgress(progress, $"③ 解析内容包 ({count} 个) · {Shorten(folder, 24)}");
+        ReportLoadingProgress(progress, $"3/5 Reading content packs ({count}) · {Shorten(folder, 24)}");
     }
 
     /// <summary>
@@ -241,7 +241,7 @@ public static class SmapiRuntimeHooks
                 {
                     lastStatusTickMs = now;
                     float progress = 0.80f + 0.06f * Math.Min(1f, StreamedOggCount / 120f);
-                    ReportLoadingProgress(progress, $"④ 流式优化模组音频 (已加速 {StreamedOggCount} 首)");
+                    ReportLoadingProgress(progress, $"4/5 Preparing mod audio ({StreamedOggCount} tracks sped up)");
                 }
             }
         }
@@ -265,7 +265,7 @@ public static class SmapiRuntimeHooks
 
             lastStatusTickMs = now;
             float progress = 0.85f + 0.13f * Math.Min(1f, loadedStartupAssetCount / 400f);
-            ReportLoadingProgress(progress, $"⑤ 加载贴图与立绘 ({loadedStartupAssetCount} 项) · {Shorten(assetName, 24)}");
+            ReportLoadingProgress(progress, $"5/5 Loading art and portraits ({loadedStartupAssetCount}) · {Shorten(assetName, 24)}");
             return;
         }
 
@@ -279,7 +279,7 @@ public static class SmapiRuntimeHooks
 
         lastStatusTickMs = tickNow;
         float bump = Math.Min(0.96f, Math.Max(currentProgress, 0.25f) + 0.004f);
-        string prefix = string.IsNullOrEmpty(transitionBaseLabel) ? "正在加载世界与模组" : transitionBaseLabel;
+        string prefix = string.IsNullOrEmpty(transitionBaseLabel) ? "Loading the world and mods" : transitionBaseLabel;
         ReportLoadingProgress(bump, $"{prefix} · {Shorten(assetName, 22)}");
     }
 
@@ -358,40 +358,40 @@ public static class SmapiRuntimeHooks
         switch (stage)
         {
             case 1: // CreatedBasicInfo
-                BeginInGameTransition(0.15f, "正在创建新农场与世界...");
+                BeginInGameTransition(0.15f, "Creating a new farm and world...");
                 break;
             case 10: // CreatedInitialLocations
-                UpdateInGameTransition(0.35f, "正在生成初始地图与建筑...");
+                UpdateInGameTransition(0.35f, "Building the starting maps and buildings...");
                 break;
             case 2: // CreatedLocations
-                UpdateInGameTransition(0.55f, "正在加载模组地图与角色立绘...");
+                UpdateInGameTransition(0.55f, "Loading mod maps and character art...");
                 MemoryPressureGuard.PerformDeepMemoryPurge("created-locations", userInitiated: false, allowTempContentUnload: false);
                 break;
             case 3: // CreatedSaveFile
-                UpdateInGameTransition(0.76f, "存档已建立 · 正在初始化第一天...");
+                UpdateInGameTransition(0.76f, "Save created · setting up the first day...");
                 break;
             case 4: // SaveParsed
-                BeginInGameTransition(0.20f, "正在解析存档数据...");
+                BeginInGameTransition(0.20f, "Reading save data...");
                 break;
             case 5: // SaveLoadedBasicInfo
-                UpdateInGameTransition(0.38f, "正在载入农场基础信息...");
+                UpdateInGameTransition(0.38f, "Loading farm basics...");
                 break;
             case 11: // SaveAddedLocations
-                UpdateInGameTransition(0.56f, "正在构建模组扩展地图...");
+                UpdateInGameTransition(0.56f, "Building mod maps...");
                 break;
             case 6: // SaveLoadedLocations
-                UpdateInGameTransition(0.72f, "正在载入地图实体与贴图...");
+                UpdateInGameTransition(0.72f, "Loading map objects and art...");
                 MemoryPressureGuard.PerformDeepMemoryPurge("loaded-locations", userInitiated: false, allowTempContentUnload: false);
                 break;
             case 7: // Preloaded
-                UpdateInGameTransition(0.84f, "正在预热模组资产...");
+                UpdateInGameTransition(0.84f, "Warming up mod files...");
                 break;
             case 8: // Loaded
-                UpdateInGameTransition(0.90f, "存档已就绪 · 正在整理内存并运行开局脚本...");
+                UpdateInGameTransition(0.90f, "Save ready · cleaning memory and running startup scripts...");
                 MemoryPressureGuard.PerformDeepMemoryPurge("pre-save-loaded", userInitiated: false, allowTempContentUnload: true);
                 break;
             case 9: // Ready
-                UpdateInGameTransition(0.96f, "正在完成开局事件与界面初始化...");
+                UpdateInGameTransition(0.96f, "Finishing opening events and menus...");
                 MemoryPressureGuard.PerformDeepMemoryPurge("save-ready", userInitiated: false, allowTempContentUnload: true);
                 break;
             case 12: // ReturningToTitle
@@ -404,7 +404,7 @@ public static class SmapiRuntimeHooks
     {
         if (!StartupCompleted)
             return;
-        BeginInGameTransition(0.25f, "正在进入新的一天 · 释放内存并刷新模组...");
+        BeginInGameTransition(0.25f, "Starting a new day · freeing memory and refreshing mods...");
         MemoryPressureGuard.PerformDeepMemoryPurge("new-day", userInitiated: false, allowTempContentUnload: true);
     }
 
@@ -413,9 +413,9 @@ public static class SmapiRuntimeHooks
         if (!StartupCompleted)
             return;
         if (!InGameTransitionActive)
-            BeginInGameTransition(0.45f, "正在保存存档 · 请勿切后台...");
+            BeginInGameTransition(0.45f, "Saving · don't leave the app...");
         else
-            UpdateInGameTransition(Math.Max(currentProgress, 0.65f), "正在保存存档 · 请勿切后台...");
+            UpdateInGameTransition(Math.Max(currentProgress, 0.65f), "Saving · don't leave the app...");
     }
 
     /// <summary>
@@ -772,7 +772,7 @@ public static class SmapiRuntimeHooks
         if (ModControlStore.IsDisabledByUser(id))
         {
             entry.Status = "disabled";
-            entry.Summary = "已在模组管理器中手动关闭";
+            entry.Summary = "Turned off in the mod manager";
             FlushReportThrottled(force: false);
             skipReason = "disabled in SVMono Mod Manager";
             Console.WriteLine($"[SVMono] Skipping disabled mod: {id}");
@@ -807,7 +807,7 @@ public static class SmapiRuntimeHooks
         entry.Name = ActiveModName;
         entry.Path = directoryPath ?? "";
         entry.Status = "loading";
-        ModCrashSentinel.Enter(id, ActiveModName, "加载与初始化");
+        ModCrashSentinel.Enter(id, ActiveModName, "loading and startup");
         if (!string.IsNullOrWhiteSpace(directoryPath))
             CompatGraphicsShims.ScanModShaderAssets(id, directoryPath);
 
@@ -819,7 +819,7 @@ public static class SmapiRuntimeHooks
             float ratio = TotalModCount > 0 ? Math.Min(1f, (float)LoadedModCount / TotalModCount) : 0.5f;
             float progress = 0.10f + 0.25f * ratio;
             int total = TotalModCount > 0 ? TotalModCount : LoadedModCount;
-            ReportLoadingProgress(progress, $"① 载入模组 {LoadedModCount}/{total} · {shortName}");
+            ReportLoadingProgress(progress, $"1/5 Loading mod {LoadedModCount}/{total} · {shortName}");
         }
     }
 
@@ -943,14 +943,14 @@ public static class SmapiRuntimeHooks
             {
                 entry.Status = entry.Rewrites > 0 ? "adapted" : "ok";
                 if (string.IsNullOrWhiteSpace(entry.Summary))
-                    entry.Summary = entry.Rewrites > 0 ? $"已自动修复 {entry.Rewrites} 项兼容问题并成功加载" : "原生兼容，已正常加载";
+                    entry.Summary = entry.Rewrites > 0 ? $"Auto-fixed {entry.Rewrites} compatibility issues and loaded" : "Works as is, loaded normally";
             }
             else
             {
                 if (entry.Status != "disabled" && entry.Status != "quarantined")
                 {
                     entry.Status = "failed";
-                    entry.Summary = string.IsNullOrWhiteSpace(errorPhrase) ? "加载失败" : errorPhrase!;
+                    entry.Summary = string.IsNullOrWhiteSpace(errorPhrase) ? "failed to load" : errorPhrase!;
                     if (!string.IsNullOrWhiteSpace(errorPhrase) && !entry.Errors.Contains(errorPhrase!))
                         entry.Errors.Add(errorPhrase!);
                 }
@@ -997,7 +997,7 @@ public static class SmapiRuntimeHooks
             : originalFilePath!;
         string modId = ActiveModId ?? Path.GetFileNameWithoutExtension(orig);
 
-        ModCrashSentinel.UpdatePhase($"AutoCompat 修复 {Path.GetFileName(orig)}");
+        ModCrashSentinel.UpdatePhase($"AutoCompat fixing {Path.GetFileName(orig)}");
         ReportCurrentModRewriteProgress(Path.GetFileName(orig));
         CompatRewriteResult rewrite = ModCompatRewriter.PrepareAssemblyFromBytes(modId, orig, rawAssembly);
         MergeRewriteIntoReport(modId, rewrite);
@@ -1007,7 +1007,7 @@ public static class SmapiRuntimeHooks
             Console.WriteLine($"[SVMono] AutoCompat repaired '{modId}' ({rewrite.RewriteCount} edits, cache={rewrite.FromCache}): {Path.GetFileName(orig)}");
         }
 
-        ModCrashSentinel.UpdatePhase($"载入程序集 {Path.GetFileName(orig)}");
+        ModCrashSentinel.UpdatePhase($"loading code file {Path.GetFileName(orig)}");
         Assembly loaded = Assembly.LoadFrom(rewrite.LoadedPath);
         CompatAssemblyBridge.RegisterLoadedAssembly(loaded, orig);
         return loaded;
@@ -1021,7 +1021,7 @@ public static class SmapiRuntimeHooks
         string realPath = CompatFileIo.NormalizeReadPath(assemblyFilePath);
         string modId = ActiveModId ?? Path.GetFileNameWithoutExtension(realPath);
 
-        ModCrashSentinel.UpdatePhase($"AutoCompat 修复 {Path.GetFileName(realPath)}");
+        ModCrashSentinel.UpdatePhase($"AutoCompat fixing {Path.GetFileName(realPath)}");
         ReportCurrentModRewriteProgress(Path.GetFileName(realPath));
         CompatRewriteResult rewrite = ModCompatRewriter.PrepareAssembly(modId, realPath);
         MergeRewriteIntoReport(modId, rewrite);
@@ -1031,7 +1031,7 @@ public static class SmapiRuntimeHooks
             Console.WriteLine($"[SVMono] AutoCompat repaired '{modId}' ({rewrite.RewriteCount} edits, cache={rewrite.FromCache}): {Path.GetFileName(realPath)}");
         }
 
-        ModCrashSentinel.UpdatePhase($"载入程序集 {Path.GetFileName(realPath)}");
+        ModCrashSentinel.UpdatePhase($"loading code file {Path.GetFileName(realPath)}");
         Assembly loaded = Assembly.LoadFrom(rewrite.LoadedPath);
         CompatAssemblyBridge.RegisterLoadedAssembly(loaded, realPath);
         return loaded;
@@ -1048,7 +1048,7 @@ public static class SmapiRuntimeHooks
         int total = TotalModCount > 0 ? TotalModCount : Math.Max(1, LoadedModCount);
         float ratio = Math.Min(1f, (float)LoadedModCount / total);
         float progress = 0.10f + 0.25f * ratio;
-        ReportLoadingProgress(progress, $"① 修复模组 {LoadedModCount}/{total} · {Shorten(fileName, 22)}");
+        ReportLoadingProgress(progress, $"1/5 Fixing mod {LoadedModCount}/{total} · {Shorten(fileName, 22)}");
     }
 
     public static void MergeRewriteIntoReport(string modId, CompatRewriteResult rewrite)

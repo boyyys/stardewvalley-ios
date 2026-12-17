@@ -235,8 +235,8 @@ public static class MemoryPressureGuard
                         double fpGb = fpAfter / 1024.0;
                         double totalGb = (fpAfter + availAfter) > 0 ? (fpAfter + availAfter) / 1024.0 : 8.0;
                         string toast = freed > 0
-                            ? $"🧹 后台释放 {freed} MB 内存 · 当前 {fpGb:0.1}/{totalGb:0.1} GB"
-                            : $"🧹 后台内存已整理 · 当前 {fpGb:0.1}/{totalGb:0.1} GB";
+                            ? $"🧹 Background cleanup freed {freed} MB · now using {fpGb:0.1}/{totalGb:0.1} GB"
+                            : $"🧹 Background memory cleanup done · now using {fpGb:0.1}/{totalGb:0.1} GB";
                         try { NativeShowToast(toast); } catch { }
                     }
                 }
@@ -321,8 +321,8 @@ public static class MemoryPressureGuard
                 double fpGb = fpAfter / 1024.0;
                 double totalGb = totalMb > 0 ? totalMb / 1024.0 : 8.0;
                 string toast = freed > 0
-                    ? $"🧹 已释放 {freed} MB 内存 · 当前 {fpGb:0.1}/{totalGb:0.1} GB"
-                    : $"🧹 内存已整理 · 当前 {fpGb:0.1}/{totalGb:0.1} GB（剩余 {availAfter} MB）";
+                    ? $"🧹 Freed {freed} MB · now using {fpGb:0.1}/{totalGb:0.1} GB"
+                    : $"🧹 Memory cleaned up · now using {fpGb:0.1}/{totalGb:0.1} GB ({availAfter} MB left)";
                 try { NativeShowToast(toast); } catch { }
             }
             return freed;

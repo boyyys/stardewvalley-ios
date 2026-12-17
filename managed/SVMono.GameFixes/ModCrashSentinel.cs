@@ -48,8 +48,8 @@ public static class ModCrashSentinel
                 if (record == null || string.IsNullOrWhiteSpace(record.ModId))
                     return null;
 
-                string phaseText = string.IsNullOrWhiteSpace(record.Phase) ? "加载" : record.Phase;
-                string reason = $"上次启动在「{phaseText}」阶段加载该模组时触发闪退，已自动隔离以保护游戏启动。";
+                string phaseText = string.IsNullOrWhiteSpace(record.Phase) ? "loading" : record.Phase;
+                string reason = $"The last launch crashed while this mod was in the '{phaseText}' stage, so it was turned off to let the game start.";
                 ModControlStore.QuarantineMod(record.ModId, phaseText, reason);
 
                 ModCompatEntry entry = ModControlStore.GetOrCreateReportEntry(record.ModId);
