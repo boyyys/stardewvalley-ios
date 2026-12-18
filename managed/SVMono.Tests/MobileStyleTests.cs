@@ -12,7 +12,23 @@ internal static class MobileStyleTests
     {
         TestUiContext(assert);
         TestFacingTile(assert);
+        TestTouchMenuTracker(assert);
         TestCursorPatch(fixesPath, assert);
+    }
+
+    private static void TestTouchMenuTracker(Action<bool, string> assert)
+    {
+        var tracker = new MobileTouchController.TouchMenuTracker();
+        tracker.Tick(0, menuOpen: true);
+        tracker.Tick(1, menuOpen: true);  // finger down outside the journal
+        tracker.Tick(1, menuOpen: false); // the journal closed; finger still down
+        assert(tracker.StartedInMenu, "Tap that closes a menu doesn't count as tap-to-walk");
+        tracker.Tick(1, menuOpen: false); // finger lifted
+        assert(tracker.StartedInMenu, "Closing tap is still ignored on lift");
+        tracker.Tick(2, menuOpen: false); // a new tap on the world
+        assert(!tracker.StartedInMenu, "The next tap walks as usual");
+        tracker.Tick(2, menuOpen: true);  // tapping a person opened a menu
+        assert(!tracker.StartedInMenu, "A tap that opens a menu started in the world");
     }
 
     private static void TestUiContext(Action<bool, string> assert)

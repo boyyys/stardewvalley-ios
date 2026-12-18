@@ -29,9 +29,33 @@ public static partial class MobileTouchController
     public const int UiNotPlaying = 3; // title screen or loading
     public const int UiCutscene = 4;   // event the player can only watch
 
+    /// <summary>
+    /// Remembers whether the current touch began while a menu was open. Menus close on touch-down but
+    /// taps count on lift, so without this the tap that closes a menu also sends the farmer walking.
+    /// </summary>
+    public sealed class TouchMenuTracker
+    {
+        private int lastDownGeneration;
+        private bool menuWasOpen;
+
+        public bool StartedInMenu { get; private set; }
+
+        /// <summary>Call once per game tick, before the game handles input.</summary>
+        public void Tick(int downGeneration, bool menuOpen)
+        {
+            if (downGeneration != lastDownGeneration)
+            {
+                lastDownGeneration = downGeneration;
+                StartedInMenu = menuOpen || menuWasOpen;
+            }
+            menuWasOpen = menuOpen;
+        }
+    }
+
     private const int AimDelayAfterTouch = 4;
     private const int CursorHookGraceTicks = 300;
 
+    private static readonly TouchMenuTracker touchMenuTracker = new();
     private static bool hideGameCursor;
     private static bool cursorHookSeen;
     private static bool setHardwareCursorOption;

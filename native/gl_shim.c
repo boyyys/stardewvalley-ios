@@ -353,16 +353,6 @@ int sv_gl_should_compress_etc2_for_mode(int quality_mode, int startup_complete, 
     if (is_font && rgba8_bytes <= (16ULL * 1024ULL * 1024ULL) && live_raw_mb < 420 && (avail_mb == 0 || avail_mb >= 800))
         return 0;
 
-    if (quality_mode == 1) {
-        // Mode 1: Ultra Lossless — keep <= 8 MB textures (all characters, UI, and medium HD portraits)
-        // in lossless RGBA8 while RAM is comfortable; compress > 8 MB sheets at 1x full HD ETC2.
-        if ((avail_mb == 0 || avail_mb >= 1800) && live_raw_mb < 1200)
-            return (rgba8_bytes > (8ULL * 1024ULL * 1024ULL)) ? 1 : 0;
-        if ((avail_mb == 0 || avail_mb >= 1200) && live_raw_mb < 700)
-            return (rgba8_bytes >= (512ULL * 1024ULL)) ? 1 : 0;
-        return (rgba8_bytes >= (128ULL * 1024ULL)) ? 1 : 0;
-    }
-
     if (quality_mode == 2) {
         // Mode 2: Memory Saver — aggressive ETC2 compression for 500+ mod packs / low-RAM devices.
         if (rgba8_bytes >= (1024ULL * 1024ULL))
@@ -374,26 +364,19 @@ int sv_gl_should_compress_etc2_for_mode(int quality_mode, int startup_complete, 
         return 0;
     }
 
-    // Mode 0 (Default): HD 1x — keep core pre-title UI/menu/character sheets (<= 8 MB, including
-    // LooseSprites/Cursors 704x2256 = 6.05 MB, TitleButtons, Clouds, Farmer) and post-title pixel
-    // sprites/portraits (< 1 MB when RAM is comfortable) in 100% lossless RGBA8, while encoding large
-    // mod portrait/expansion sheets in premultiplied-alpha-safe 1x full-resolution ETC2.
-    if (!startup_complete) {
-        if ((avail_mb == 0 || avail_mb >= 2000) && live_raw_mb < 260)
-            return (rgba8_bytes > (8ULL * 1024ULL * 1024ULL)) ? 1 : 0;
-        if (rgba8_bytes >= (1024ULL * 1024ULL))
-            return 1;
-        if (rgba8_bytes >= (512ULL * 1024ULL) && avail_mb > 0 && avail_mb < 2200)
-            return 1;
-        return 0;
-    }
-    if ((avail_mb == 0 || avail_mb >= 2400) && live_raw_mb < 360)
-        return (rgba8_bytes >= (1024ULL * 1024ULL)) ? 1 : 0;
-    if ((avail_mb == 0 || avail_mb >= 2200) && live_raw_mb < 600)
+    // Modes 0 and 1. ETC2 stores only two base colors per 4x4 block, which visibly smears pixel art,
+    // so decide by the memory that is actually left, not by how much art a mod pack loads. Small
+    // sprites save almost nothing and are the last thing to go.
+    if (avail_mb <= 0)
+        avail_mb = (live_raw_mb < 600) ? 4000 : 1200; // not reported: guess from what's loaded
+    int roomy_mb = (quality_mode == 1) ? 1800 : 2500;
+    if (avail_mb >= roomy_mb)
+        return (rgba8_bytes > (32ULL * 1024ULL * 1024ULL)) ? 1 : 0;
+    if (avail_mb >= 1500)
+        return (rgba8_bytes >= (4ULL * 1024ULL * 1024ULL)) ? 1 : 0;
+    if (avail_mb >= 1000)
         return (rgba8_bytes >= (512ULL * 1024ULL)) ? 1 : 0;
-    if ((avail_mb == 0 || avail_mb >= 1400) && live_raw_mb < 420)
-        return (rgba8_bytes >= (128ULL * 1024ULL)) ? 1 : 0;
-    return (rgba8_bytes >= (16ULL * 1024ULL)) ? 1 : 0;
+    return (rgba8_bytes >= (128ULL * 1024ULL)) ? 1 : 0;
 }
 
 static const int kEtcModTable[8][4] = {
@@ -1015,7 +998,7 @@ static inline uint32_t sv_read_le32(const uint8_t *p) {
 }
 
 #define SV_ETC2_CACHE_MAGIC   0x32455653u /* "SVE2" */
-#define SV_ETC2_CACHE_VERSION 3u /* v3: premultiplied-alpha safe crisp ETC2 + 1x HD default */
+#define SV_ETC2_CACHE_VERSION 4u /* v4: pixel art stays uncompressed; drops the old, larger cache */
 
 int sv_etc2_cache_encode_header(uint8_t out_hdr[32], int orig_w, int orig_h,
                                 int enc_w, int enc_h, int with_alpha, uint8_t scale, uint32_t data_size) {
@@ -2089,7 +2072,7 @@ void sv_gl_set_etc2_cache_dir(const char *dir_path) {
             }
             struct stat st;
             if (stat(full, &st) == 0 && S_ISREG(st.st_mode)) {
-                // Prune legacy pre-v3 ETC2 cache files (including broken v2 alpha-ignoring blocks) so
+                // Prune ETC2 cache files from older versions (including broken v2 alpha-ignoring blocks) so
                 // upgraded builds immediately regenerate premultiplied-alpha-safe 1x HD textures.
                 int should_prune = 0;
                 if (st.st_size < 32) {

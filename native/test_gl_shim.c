@@ -502,6 +502,15 @@ int main(void) {
           sv_gl_should_compress_etc2_for_mode(1, 1, 0, 2000, 5000, 3800, 300, 16384) == 1 &&
           sv_gl_choose_downsample_scale_for_mode(1, 2000, 10800, 3800, 16384) == 1,
           "Mode 1 (Ultra): <=8MB HD portraits stay lossless RGBA8 and giant sheets stay 1x");
+    check(sv_gl_should_compress_etc2_for_mode(0, 1, 0, 128, 128, 3500, 700, 16384) == 0 &&
+          sv_gl_should_compress_etc2_for_mode(0, 1, 0, 384, 1264, 3500, 1500, 16384) == 0 &&
+          sv_gl_should_compress_etc2_for_mode(0, 1, 0, 704, 2256, 2600, 1800, 16384) == 0,
+          "Mode 0: grass, tilesheets and menu art stay exact however much mod art is loaded");
+    check(sv_gl_should_compress_etc2_for_mode(0, 1, 0, 1200, 3000, 1800, 900, 16384) == 1 &&
+          sv_gl_should_compress_etc2_for_mode(0, 1, 0, 384, 1264, 1800, 900, 16384) == 0 &&
+          sv_gl_should_compress_etc2_for_mode(0, 1, 0, 384, 1264, 1100, 900, 16384) == 1 &&
+          sv_gl_should_compress_etc2_for_mode(0, 1, 0, 128, 128, 500, 900, 16384) == 0,
+          "Mode 0: when memory runs low, the biggest sheets are compressed first and small sprites never");
     check(sv_gl_choose_downsample_scale_for_mode(2, 2000, 5000, 3800, 16384) == 4,
           "Mode 2 (Memory Saver): giant sheets still 4x-downsample for 500+ mod packs");
 

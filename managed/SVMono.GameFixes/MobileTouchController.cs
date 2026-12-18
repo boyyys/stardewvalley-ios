@@ -841,6 +841,7 @@ public static partial class MobileTouchController
 
             object? rawActiveMenu = getActiveMenuFast != null ? getActiveMenuFast() : activeMenuProp?.GetValue(null);
             object? tickActiveMenu = ResolveEffectiveMenu(rawActiveMenu);
+            touchMenuTracker.Tick(NativeGetTouchDownGeneration(), rawActiveMenu != null);
             int menuActiveFlag = IsItemStackMenu(tickActiveMenu, curMode) ? 1 : 0;
             if (menuActiveFlag != lastReportedMenuActive)
             {
@@ -874,6 +875,8 @@ public static partial class MobileTouchController
                     if (hasTap)
                     {
                         int mode = NativeGetControlMode(); // 0=Hybrid, 1=VirtualPad, 2=TapToMove
+                        if (touchMenuTracker.StartedInMenu)
+                            mode = 1; // this tap closed a menu, so don't also walk to it
                         if (mode != 1 && fingers == 1)
                             TryHandleTapToMove(tx, ty, mode);
                         while (NativePopTap(out tx, out ty, out fingers) != 0)
