@@ -44,6 +44,12 @@ This makes `StardewValley-personal.ipa`. It contains your copy of the game, so d
 
 With a free Apple ID the app stops opening after 7 days. Install it again the same way, over the top. Don't delete the app first, because that deletes your saves.
 
+## Updating to a newer build
+
+1. Download the new **StardewValley-iOS-Shell** from the latest green build and replace the old zip.
+2. Run `package_ipa.py` again, exactly as in step 2.
+3. Install the new `.ipa` with Sideloadly over the old app, using the **same Apple ID**. Don't delete the app first. Your saves and mods stay.
+
 ## 4. Test in this order
 
 1. **Plain game.** Open it, start a new farm, sleep one night, close it and reopen it. Does the save load?

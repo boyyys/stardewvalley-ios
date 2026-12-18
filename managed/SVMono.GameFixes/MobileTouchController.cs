@@ -8,7 +8,7 @@ namespace SVMono.GameFixes;
 /// Uses late-bound reflection so SVMono.GameFixes compiles cleanly without copyrighted Stardew Valley.dll.
 /// Invoked once per frame from our patched SGame / Game1 update hook.
 /// </summary>
-public static class MobileTouchController
+public static partial class MobileTouchController
 {
     [DllImport("__Internal", EntryPoint = "sv_touch_consume_zoom_delta")]
     private static extern float NativeConsumeZoomDelta();
@@ -847,6 +847,8 @@ public static class MobileTouchController
                 lastReportedMenuActive = menuActiveFlag;
                 NativeSetMenuActive(menuActiveFlag);
             }
+
+            TickMobileStyle(rawActiveMenu, curMode);
 
             if (NativeConsumeSmartRightTap(out int smartRx, out int smartRy) != 0)
             {

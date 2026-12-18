@@ -8,6 +8,7 @@ enum SVHudTheme: Int, CaseIterable, Codable, Identifiable {
     case woodMinimal = 0     // 星露谷木框（简约深木 + 暖金描边，默认）
     case parchmentLight = 1  // 羊皮纸清透（经典羊皮纸 + 橡木框）
     case frostedMinimal = 2  // 极简雾透（低干扰通透石纹）
+    case mobile = 3          // See-through buttons and a red joystick, like the phone version
 
     var id: Int { rawValue }
 
@@ -16,6 +17,7 @@ enum SVHudTheme: Int, CaseIterable, Codable, Identifiable {
         case .woodMinimal: return "Stardew wood"
         case .parchmentLight: return "Clear parchment"
         case .frostedMinimal: return "Minimal frosted"
+        case .mobile: return "Mobile"
         }
     }
 
@@ -27,6 +29,8 @@ enum SVHudTheme: Int, CaseIterable, Codable, Identifiable {
             return Color(red: 0.97, green: 0.87, blue: 0.67).opacity(0.84)
         case .frostedMinimal:
             return Color(red: 0.16, green: 0.13, blue: 0.10).opacity(0.46)
+        case .mobile:
+            return Color.black.opacity(0.24)
         }
     }
 
@@ -38,6 +42,8 @@ enum SVHudTheme: Int, CaseIterable, Codable, Identifiable {
             return Color(red: 0.89, green: 0.74, blue: 0.49).opacity(0.88)
         case .frostedMinimal:
             return Color(red: 0.10, green: 0.08, blue: 0.06).opacity(0.56)
+        case .mobile:
+            return Color.black.opacity(0.32)
         }
     }
 
@@ -49,6 +55,8 @@ enum SVHudTheme: Int, CaseIterable, Codable, Identifiable {
             return Color(red: 0.82, green: 0.56, blue: 0.20).opacity(0.92)
         case .frostedMinimal:
             return Color(red: 0.88, green: 0.72, blue: 0.38).opacity(0.78)
+        case .mobile:
+            return Color.white.opacity(0.38)
         }
     }
 
@@ -60,6 +68,8 @@ enum SVHudTheme: Int, CaseIterable, Codable, Identifiable {
             return Color(red: 0.46, green: 0.25, blue: 0.10).opacity(0.95)
         case .frostedMinimal:
             return Color(red: 0.95, green: 0.86, blue: 0.68).opacity(0.42)
+        case .mobile:
+            return Color.white.opacity(0.42)
         }
     }
 
@@ -71,6 +81,8 @@ enum SVHudTheme: Int, CaseIterable, Codable, Identifiable {
             return Color(red: 1.00, green: 0.96, blue: 0.85).opacity(0.78)
         case .frostedMinimal:
             return Color.white.opacity(0.18)
+        case .mobile:
+            return Color.clear
         }
     }
 
@@ -82,6 +94,8 @@ enum SVHudTheme: Int, CaseIterable, Codable, Identifiable {
             return Color(red: 0.24, green: 0.12, blue: 0.04)
         case .frostedMinimal:
             return Color(red: 0.98, green: 0.95, blue: 0.88)
+        case .mobile:
+            return Color.white.opacity(0.92)
         }
     }
 
@@ -93,6 +107,8 @@ enum SVHudTheme: Int, CaseIterable, Codable, Identifiable {
             return Color(red: 0.42, green: 0.24, blue: 0.10).opacity(0.88)
         case .frostedMinimal:
             return Color(red: 0.90, green: 0.85, blue: 0.74).opacity(0.75)
+        case .mobile:
+            return Color.white.opacity(0.72)
         }
     }
 
@@ -104,6 +120,8 @@ enum SVHudTheme: Int, CaseIterable, Codable, Identifiable {
             return Color(red: 0.94, green: 0.84, blue: 0.64).opacity(0.46)
         case .frostedMinimal:
             return Color.black.opacity(0.28)
+        case .mobile:
+            return Color.black.opacity(0.20)
         }
     }
 
@@ -115,6 +133,8 @@ enum SVHudTheme: Int, CaseIterable, Codable, Identifiable {
             return Color(red: 0.62, green: 0.37, blue: 0.16).opacity(0.90)
         case .frostedMinimal:
             return Color(red: 0.96, green: 0.88, blue: 0.70).opacity(0.78)
+        case .mobile:
+            return Color(red: 0.92, green: 0.27, blue: 0.22).opacity(0.88)
         }
     }
 
@@ -126,6 +146,8 @@ enum SVHudTheme: Int, CaseIterable, Codable, Identifiable {
             return Color(red: 0.42, green: 0.23, blue: 0.09).opacity(0.94)
         case .frostedMinimal:
             return Color(red: 0.76, green: 0.66, blue: 0.48).opacity(0.82)
+        case .mobile:
+            return Color(red: 0.70, green: 0.12, blue: 0.10).opacity(0.92)
         }
     }
 }
@@ -207,6 +229,7 @@ enum SVControlAction: Codable, Equatable, Hashable {
     case zoomIn
     case zoomOut
     case keyboardPrompt
+    case menuToggle
 
     var shortDescription: String {
         switch self {
@@ -222,6 +245,7 @@ enum SVControlAction: Codable, Equatable, Hashable {
         case .zoomIn: return "Zoom in"
         case .zoomOut: return "Zoom out"
         case .keyboardPrompt: return "Open keyboard"
+        case .menuToggle: return "Open or close menus"
         }
     }
 
@@ -255,6 +279,24 @@ enum SVControlAction: Codable, Equatable, Hashable {
             if pressed {
                 SVOverlayHost.shared.promptTextInput(title: "Send typed text", initialText: "")
             }
+        case .menuToggle:
+            SVMenuKey.trigger(pressed: pressed)
+        }
+    }
+}
+
+/// One button that opens the inventory (E), or closes whatever menu is open (Esc).
+enum SVMenuKey {
+    private static var held: (scancode: Int32, keycode: Int32)?
+
+    static func trigger(pressed: Bool) {
+        if pressed {
+            let key: (scancode: Int32, keycode: Int32) = SVOverlayState.shared.isAnyMenuOpen ? (41, 27) : (8, 101)
+            held = key
+            sv_input_push_key(key.scancode, key.keycode, 1)
+        } else if let key = held {
+            held = nil
+            sv_input_push_key(key.scancode, key.keycode, 0)
         }
     }
 }
@@ -306,6 +348,7 @@ struct SVVirtualControlItem: Identifiable, Codable, Equatable {
 // ---- Built-in Presets & Addable Control Catalog ----------------------------
 
 enum SVLayoutPreset: Int, CaseIterable, Identifiable {
+    case mobileStyle = 4         // Joystick, two buttons and a small menu button
     case minimalGamepad = 0      // 简约手柄（推荐）
     case fullGamepadWithMods = 1 // 完整手柄 + 模组快捷键
     case retroDpad = 2           // 复古十字键掌机
@@ -315,7 +358,8 @@ enum SVLayoutPreset: Int, CaseIterable, Identifiable {
 
     var displayName: String {
         switch self {
-        case .minimalGamepad: return "Simple gamepad (recommended)"
+        case .mobileStyle: return "Mobile style"
+        case .minimalGamepad: return "Simple gamepad"
         case .fullGamepadWithMods: return "Full gamepad + mod keys"
         case .retroDpad: return "Retro D-pad handheld"
         case .minimalTapAssist: return "Minimal tap helper"
@@ -324,6 +368,7 @@ enum SVLayoutPreset: Int, CaseIterable, Identifiable {
 
     var subtitle: String {
         switch self {
+        case .mobileStyle: return "Joystick, two buttons and a small menu button"
         case .minimalGamepad: return "Left stick + ABXY + LB/RB item switching + 4 small shortcut buttons"
         case .fullGamepadWithMods: return "Left stick + ABXY + LB/RB/LT + map/journal/F1/F2/P/K/zoom/keyboard"
         case .retroDpad: return "Wooden D-pad + ABXY + LB/RB + map/journal/F1"
@@ -333,6 +378,13 @@ enum SVLayoutPreset: Int, CaseIterable, Identifiable {
 
     func makeControls() -> [SVVirtualControlItem] {
         switch self {
+        case .mobileStyle:
+            return [
+                SVVirtualControlItem(id: "stick", kind: .joystick, label: "Stick", accent: .wood, action: .joystick, normX: 0.135, normY: 0.73, sizeScale: 1.25),
+                SVVirtualControlItem(id: "btn_tool", kind: .faceButton, label: "Tool", symbolName: "hammer.fill", accent: .wood, action: .key(scancode: 6, keycode: 99), normX: 0.885, normY: 0.76, sizeScale: 1.50),
+                SVVirtualControlItem(id: "btn_use", kind: .faceButton, label: "Use", symbolName: "hand.tap.fill", accent: .wood, action: .key(scancode: 27, keycode: 120), normX: 0.79, normY: 0.87, sizeScale: 1.20),
+                SVVirtualControlItem(id: "btn_menu", kind: .faceButton, label: "Menu", symbolName: "line.3.horizontal", accent: .wood, action: .menuToggle, normX: 0.07, normY: 0.11, sizeScale: 0.74, opacityScale: 0.8),
+            ]
         case .minimalGamepad:
             return [
                 SVVirtualControlItem(id: "stick", kind: .joystick, label: "Stick", accent: .wood, action: .joystick, normX: 0.125, normY: 0.74),
@@ -613,6 +665,35 @@ final class SVTouchLayoutStore: ObservableObject {
         )
         if let data = try? JSONEncoder().encode(dto) {
             try? data.write(to: fileURL, options: .atomic)
+        }
+    }
+
+    private var classicLayoutURL: URL {
+        fileURL.deletingLastPathComponent().appendingPathComponent("sv_touch_layout_classic.json")
+    }
+
+    /// Switches to the mobile layout, keeping a copy of the current one to go back to.
+    func enterMobileStyle(keepCurrentLayout: Bool) {
+        if keepCurrentLayout {
+            persist()
+            if let data = try? Data(contentsOf: fileURL) {
+                try? data.write(to: classicLayoutURL, options: .atomic)
+            }
+        }
+        theme = .mobile
+        applyPreset(.mobileStyle)
+    }
+
+    func leaveMobileStyle() {
+        if let data = try? Data(contentsOf: classicLayoutURL),
+           let dto = try? JSONDecoder().decode(SVTouchLayoutFileDTO.self, from: data),
+           !dto.controls.isEmpty {
+            theme = dto.theme
+            controls = dto.controls
+            persist()
+        } else {
+            theme = .woodMinimal
+            applyPreset(.minimalGamepad)
         }
     }
 

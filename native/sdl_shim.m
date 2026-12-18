@@ -55,6 +55,8 @@ static volatile int g_has_controller = 0;
 static volatile int g_resigning_active = 0;
 static volatile int g_control_mode = 0; // 0=Hybrid, 1=VirtualPad, 2=TapToMove
 static volatile int g_auto_attack = 1;
+static _Atomic int g_mobile_style = 0;
+static _Atomic int g_ui_context = -1;
 static _Atomic int g_menu_active = 0;
 static _Atomic int g_menu_right_tap_mode = 0;
 static _Atomic int g_menu_pending_click = 0; // 0=none, 1=pending deciding, 2=left-drag, 3=right-hold
@@ -428,6 +430,14 @@ void sv_input_park_mouse_cursor(void) {
 }
 int sv_touch_get_control_mode(void) { return g_control_mode; }
 void sv_touch_set_control_mode(int mode) { g_control_mode = mode; }
+int sv_touch_get_mobile_style(void) { return atomic_load_explicit(&g_mobile_style, memory_order_acquire); }
+void sv_touch_set_mobile_style(int enabled) {
+    atomic_store_explicit(&g_mobile_style, enabled ? 1 : 0, memory_order_release);
+}
+void sv_touch_set_ui_context(int context) {
+    if (atomic_exchange_explicit(&g_ui_context, context, memory_order_acq_rel) != context)
+        sv_overlay_notify_ui_context(context);
+}
 int sv_touch_get_auto_attack(void) { return g_auto_attack; }
 void sv_touch_set_auto_attack(int enabled) { g_auto_attack = enabled ? 1 : 0; }
 void sv_touch_set_menu_active(int active) {

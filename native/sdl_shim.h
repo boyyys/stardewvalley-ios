@@ -34,6 +34,11 @@ void sv_touch_get_mouse_pos(int *out_x, int *out_y);
 void sv_input_park_mouse_cursor(void);
 int sv_touch_get_control_mode(void); // 0=Hybrid, 1=VirtualPad, 2=TapToMove
 void sv_touch_set_control_mode(int mode);
+// Mobile style: no mouse cursor, controls only shown when useful.
+int sv_touch_get_mobile_style(void);
+void sv_touch_set_mobile_style(int enabled);
+// What's on screen: 0=playing, 1=inventory menu, 2=other menu, 3=title/loading, 4=cutscene (-1=not known yet).
+void sv_touch_set_ui_context(int context);
 int sv_touch_get_auto_attack(void);
 void sv_touch_set_auto_attack(int enabled);
 void sv_touch_set_menu_active(int active);

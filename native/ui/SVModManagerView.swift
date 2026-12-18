@@ -806,6 +806,13 @@ struct SVModManagerView: View {
     private var diagnosticsAndTouchTab: some View {
         List {
             Section("On-screen controls and layout") {
+                Toggle("Mobile style", isOn: Binding(
+                    get: { state.mobileStyle },
+                    set: { state.setMobileStyle($0) }
+                ))
+                Text("Hides the mouse cursor and shows only a joystick, two buttons and a small menu button. Open your inventory to get back here.")
+                    .font(.caption2)
+                    .foregroundColor(.secondary)
                 Button {
                     SVOverlayHost.shared.openLayoutEditor()
                 } label: {
@@ -838,7 +845,7 @@ struct SVModManagerView: View {
                     .pickerStyle(.segmented)
                 }
 
-                DisclosureGroup("Control presets (4 layouts)") {
+                DisclosureGroup("Control presets (5 layouts)") {
                     ForEach(SVLayoutPreset.allCases) { preset in
                         Button {
                             layoutStore.applyPreset(preset)

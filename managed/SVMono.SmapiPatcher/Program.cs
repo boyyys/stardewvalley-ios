@@ -813,6 +813,12 @@ static int PatchGame(string pcGameDir, string fixesPath, string outDir)
             Console.WriteLine("  Stardew Valley.dll: GameRunner.Draw -> MobileTouchController.OnBeforeGameDraw/OnAfterGameDraw");
         }
 
+        // Options.hardwareCursor reads -> MobileTouchController.HideGameCursor (no mouse cursor in mobile style)
+        int cursorReads = CursorPatcher.PatchHardwareCursorReads(mod, touchCtrlType);
+        Console.WriteLine(cursorReads > 0
+            ? $"  Stardew Valley.dll: hardwareCursor -> MobileTouchController.HideGameCursor: {cursorReads} sites"
+            : "  WARNING: Stardew Valley.dll hardwareCursor reads not found; mobile style will use the game's own cursor setting");
+
         // DesktopClipboard.GetText/SetText -> native iOS UIPasteboard (eliminates TextCopy AppKit / pbpaste crashes)
         TypeDefinition? desktopClip = mod.GetType("StardewValley.DesktopClipboard");
         TypeDefinition? compatStubs = fixes.MainModule.GetType("SVMono.GameFixes.CompatDesktopStubs");

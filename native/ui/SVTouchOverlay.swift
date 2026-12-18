@@ -27,6 +27,13 @@ struct SVRootOverlayView: View {
 
     private var visibleControls: [SVVirtualControlItem] {
         guard !state.isHudHidden && !state.controllerConnected else { return [] }
+        if state.mobileStyle {
+            switch state.uiContext {
+            case 1, 2: return layoutStore.controls.filter { $0.action == .menuToggle }
+            case 3, 4: return []
+            default: break
+            }
+        }
         if state.controlMode == 2 {
             // Tap-to-move mode hides movement controls while keeping user's utility/action buttons available
             return layoutStore.controls.filter { !$0.isMovementControl }
@@ -60,107 +67,111 @@ struct SVRootOverlayView: View {
                     }
 
                     // Right-edge floating Stardew wood utility bar (Single-item menu toggle / Hide / Gear / FPS·RAM)
-                    HStack {
-                        Spacer()
-                        VStack(spacing: 8) {
-                            if state.isGameMenuActive {
+                    if state.mobileStyle {
+                        SVMobileMenuBar(state: state)
+                    } else {
+                        HStack {
+                            Spacer()
+                            VStack(spacing: 8) {
+                                if state.isGameMenuActive {
+                                    Button {
+                                        SVTouchLayoutStore.shared.fireLightHaptic()
+                                        state.isMenuRightTapMode.toggle()
+                                        if state.isMenuRightTapMode {
+                                            state.showToast("Take-one is on: tapping an item takes 1 at a time; empty slots and buttons work normally", duration: 2.2)
+                                        }
+                                    } label: {
+                                        HStack(spacing: 4) {
+                                            Image(systemName: state.isMenuRightTapMode ? "1.circle.fill" : "hand.tap")
+                                                .font(.system(size: 11, weight: .bold))
+                                            Text(state.isMenuRightTapMode ? "Take 1: on" : "Take 1: off")
+                                                .font(.system(size: 11, weight: .bold))
+                                        }
+                                        .foregroundColor(
+                                            state.isMenuRightTapMode
+                                                ? Color(red: 0.96, green: 1.0, blue: 0.88)
+                                                : Color(red: 1.0, green: 0.94, blue: 0.80)
+                                        )
+                                        .padding(.horizontal, 9)
+                                        .padding(.vertical, 5)
+                                        .background(
+                                            Capsule()
+                                                .fill(
+                                                    state.isMenuRightTapMode
+                                                        ? Color(red: 0.14, green: 0.48, blue: 0.22).opacity(0.94)
+                                                        : Color(red: 0.25, green: 0.16, blue: 0.08).opacity(0.86)
+                                                )
+                                                .overlay(
+                                                    Capsule().stroke(
+                                                        state.isMenuRightTapMode
+                                                            ? Color(red: 0.45, green: 0.95, blue: 0.55)
+                                                            : Color(red: 0.85, green: 0.65, blue: 0.30).opacity(0.75),
+                                                        lineWidth: state.isMenuRightTapMode ? 1.5 : 1.0
+                                                    )
+                                                )
+                                        )
+                                    }
+                                    .transition(.opacity.combined(with: .scale(scale: 0.92)))
+                                }
+
                                 Button {
-                                    SVTouchLayoutStore.shared.fireLightHaptic()
-                                    state.isMenuRightTapMode.toggle()
-                                    if state.isMenuRightTapMode {
-                                        state.showToast("Take-one is on: tapping an item takes 1 at a time; empty slots and buttons work normally", duration: 2.2)
+                                    withAnimation(.easeInOut(duration: 0.18)) {
+                                        state.isHudHidden.toggle()
                                     }
                                 } label: {
-                                    HStack(spacing: 4) {
-                                        Image(systemName: state.isMenuRightTapMode ? "1.circle.fill" : "hand.tap")
+                                    HStack(spacing: 3) {
+                                        Image(systemName: state.isHudHidden ? "chevron.left" : "eye.slash")
                                             .font(.system(size: 11, weight: .bold))
-                                        Text(state.isMenuRightTapMode ? "Take 1: on" : "Take 1: off")
-                                            .font(.system(size: 11, weight: .bold))
+                                        Text(state.isHudHidden ? "Show" : "Hide")
+                                            .font(.system(size: 11, weight: .semibold))
                                     }
-                                    .foregroundColor(
-                                        state.isMenuRightTapMode
-                                            ? Color(red: 0.96, green: 1.0, blue: 0.88)
-                                            : Color(red: 1.0, green: 0.94, blue: 0.80)
-                                    )
+                                    .foregroundColor(Color(red: 1.0, green: 0.94, blue: 0.80))
                                     .padding(.horizontal, 9)
                                     .padding(.vertical, 5)
                                     .background(
                                         Capsule()
-                                            .fill(
-                                                state.isMenuRightTapMode
-                                                    ? Color(red: 0.14, green: 0.48, blue: 0.22).opacity(0.94)
-                                                    : Color(red: 0.25, green: 0.16, blue: 0.08).opacity(0.86)
-                                            )
-                                            .overlay(
-                                                Capsule().stroke(
-                                                    state.isMenuRightTapMode
-                                                        ? Color(red: 0.45, green: 0.95, blue: 0.55)
-                                                        : Color(red: 0.85, green: 0.65, blue: 0.30).opacity(0.75),
-                                                    lineWidth: state.isMenuRightTapMode ? 1.5 : 1.0
-                                                )
-                                            )
+                                            .fill(Color(red: 0.25, green: 0.16, blue: 0.08).opacity(state.isHudHidden ? 0.50 : 0.82))
+                                            .overlay(Capsule().stroke(Color(red: 0.85, green: 0.65, blue: 0.30).opacity(0.75), lineWidth: 1))
                                     )
                                 }
-                                .transition(.opacity.combined(with: .scale(scale: 0.92)))
-                            }
 
-                            Button {
-                                withAnimation(.easeInOut(duration: 0.18)) {
-                                    state.isHudHidden.toggle()
-                                }
-                            } label: {
-                                HStack(spacing: 3) {
-                                    Image(systemName: state.isHudHidden ? "chevron.left" : "eye.slash")
-                                        .font(.system(size: 11, weight: .bold))
-                                    Text(state.isHudHidden ? "Show" : "Hide")
-                                        .font(.system(size: 11, weight: .semibold))
-                                }
-                                .foregroundColor(Color(red: 1.0, green: 0.94, blue: 0.80))
-                                .padding(.horizontal, 9)
-                                .padding(.vertical, 5)
-                                .background(
-                                    Capsule()
-                                        .fill(Color(red: 0.25, green: 0.16, blue: 0.08).opacity(state.isHudHidden ? 0.50 : 0.82))
-                                        .overlay(Capsule().stroke(Color(red: 0.85, green: 0.65, blue: 0.30).opacity(0.75), lineWidth: 1))
-                                )
-                            }
-
-                            Button {
-                                SVOverlayHost.shared.openModManager()
-                            } label: {
-                                ZStack {
-                                    Circle()
-                                        .fill(
-                                            LinearGradient(
-                                                colors: [Color(red: 0.38, green: 0.23, blue: 0.10), Color(red: 0.22, green: 0.13, blue: 0.06)],
-                                                startPoint: .topLeading,
-                                                endPoint: .bottomTrailing
+                                Button {
+                                    SVOverlayHost.shared.openModManager()
+                                } label: {
+                                    ZStack {
+                                        Circle()
+                                            .fill(
+                                                LinearGradient(
+                                                    colors: [Color(red: 0.38, green: 0.23, blue: 0.10), Color(red: 0.22, green: 0.13, blue: 0.06)],
+                                                    startPoint: .topLeading,
+                                                    endPoint: .bottomTrailing
+                                                )
                                             )
-                                        )
-                                        .frame(width: 44, height: 44)
-                                        .overlay(Circle().stroke(Color(red: 0.94, green: 0.74, blue: 0.32), lineWidth: 1.8))
-                                        .shadow(color: .black.opacity(0.45), radius: 4, x: 0, y: 2)
+                                            .frame(width: 44, height: 44)
+                                            .overlay(Circle().stroke(Color(red: 0.94, green: 0.74, blue: 0.32), lineWidth: 1.8))
+                                            .shadow(color: .black.opacity(0.45), radius: 4, x: 0, y: 2)
 
-                                    Image(systemName: "gearshape.fill")
-                                        .font(.system(size: 20, weight: .semibold))
-                                        .foregroundColor(Color(red: 1.0, green: 0.92, blue: 0.68))
+                                        Image(systemName: "gearshape.fill")
+                                            .font(.system(size: 20, weight: .semibold))
+                                            .foregroundColor(Color(red: 1.0, green: 0.92, blue: 0.68))
+                                    }
+                                }
+                                .opacity(state.isHudHidden ? 0.45 : 0.92)
+
+                                SVTelemetryPillView(isHudHidden: state.isHudHidden) {
+                                    state.requestMemoryPurge()
                                 }
                             }
-                            .opacity(state.isHudHidden ? 0.45 : 0.92)
-
-                            SVTelemetryPillView(isHudHidden: state.isHudHidden) {
-                                state.requestMemoryPurge()
-                            }
+                            .offset(y: gearOffsetY)
+                            .svHudHitRegion("gear")
+                            .gesture(
+                                DragGesture(minimumDistance: 6)
+                                    .onChanged { val in
+                                        gearOffsetY = max(-140, min(140, val.translation.height))
+                                    }
+                            )
+                            .padding(.trailing, 10)
                         }
-                        .offset(y: gearOffsetY)
-                        .svHudHitRegion("gear")
-                        .gesture(
-                            DragGesture(minimumDistance: 6)
-                                .onChanged { val in
-                                    gearOffsetY = max(-140, min(140, val.translation.height))
-                                }
-                        )
-                        .padding(.trailing, 10)
                     }
                 }
 
@@ -206,6 +217,135 @@ struct SVRootOverlayView: View {
         .ignoresSafeArea()
         .onPreferenceChange(SVHudHitRectsKey.self) { rects in
             SVOverlayHost.shared.updateHudHitRects(rects)
+        }
+    }
+}
+
+// ---- Mobile Style: extras that only appear while a menu is open -------------
+
+private struct SVMobileMenuBar: View {
+    @ObservedObject var state: SVOverlayState
+    @ObservedObject var shortcuts: SVModShortcuts = .shared
+
+    var body: some View {
+        HStack {
+            Spacer()
+            VStack(alignment: .trailing, spacing: 8) {
+                if state.isGameMenuActive {
+                    SVMenuPill(
+                        title: state.isMenuRightTapMode ? "Take 1: on" : "Take 1",
+                        symbol: state.isMenuRightTapMode ? "1.circle.fill" : "hand.tap",
+                        highlighted: state.isMenuRightTapMode
+                    ) {
+                        state.isMenuRightTapMode.toggle()
+                    }
+                }
+                if state.uiContext == 1 && shortcuts.hasTractor {
+                    SVMenuPill(title: "Tractor", symbol: "car.fill") {
+                        shortcuts.closeMenuThenPress(scancode: 42, keycode: 8) // Backspace
+                    }
+                }
+                if state.uiContext == 1 && shortcuts.hasAutomate {
+                    SVMenuPill(title: "Machines", symbol: "gearshape.2.fill") {
+                        shortcuts.closeMenuThenPress(scancode: 24, keycode: 117) // U
+                    }
+                }
+                if state.uiContext != 0 && state.uiContext != 2 && state.uiContext != 4 {
+                    SVMenuPill(title: "Settings", symbol: "gearshape.fill") {
+                        SVOverlayHost.shared.openModManager()
+                    }
+                }
+            }
+            .svHudHitRegion("gear")
+            .padding(.trailing, 10)
+        }
+    }
+}
+
+private struct SVMenuPill: View {
+    let title: String
+    let symbol: String
+    var highlighted: Bool = false
+    let action: () -> Void
+
+    var body: some View {
+        Button {
+            SVTouchLayoutStore.shared.fireLightHaptic()
+            action()
+        } label: {
+            HStack(spacing: 5) {
+                Image(systemName: symbol)
+                Text(title)
+            }
+            .font(.system(size: 12, weight: .bold))
+            .foregroundColor(.white)
+            .padding(.horizontal, 11)
+            .frame(minHeight: 34)
+            .background(
+                Capsule()
+                    .fill(highlighted ? Color(red: 0.14, green: 0.48, blue: 0.22).opacity(0.94) : Color.black.opacity(0.55))
+                    .overlay(Capsule().stroke(Color.white.opacity(0.35), lineWidth: 1))
+            )
+        }
+    }
+}
+
+/// Buttons for mods that need a keyboard key. The mods ignore keys while a menu is open, so these
+/// close the menu first and press the key once the game is back.
+final class SVModShortcuts: ObservableObject {
+    static let shared = SVModShortcuts()
+
+    @Published private(set) var hasTractor = false
+    @Published private(set) var hasAutomate = false
+    private var pendingKey: (scancode: Int32, keycode: Int32)?
+    private var pendingDeadline = Date.distantPast
+
+    private init() {
+        let modsURL = URL(fileURLWithPath: String(cString: sv_bridge_get_mods_dir()), isDirectory: true)
+        DispatchQueue.global(qos: .utility).async {
+            let tractor = Self.isInstalled("Pathoschild.TractorMod", in: modsURL)
+            let automate = Self.isInstalled("Pathoschild.Automate", in: modsURL)
+            DispatchQueue.main.async {
+                self.hasTractor = tractor
+                self.hasAutomate = automate
+            }
+        }
+    }
+
+    /// Looks for the mod's manifest up to three folders deep (some mods sit inside a group folder).
+    private static func isInstalled(_ uniqueID: String, in folder: URL, depth: Int = 0) -> Bool {
+        let fm = FileManager.default
+        if let text = try? String(contentsOf: folder.appendingPathComponent("manifest.json"), encoding: .utf8) {
+            return text.contains("\"\(uniqueID)\"") && text.contains("EntryDll")
+        }
+        guard depth < 3,
+              let items = try? fm.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.isDirectoryKey], options: [.skipsHiddenFiles])
+        else { return false }
+        return items.contains { item in
+            let isFolder = (try? item.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory ?? false
+            return isFolder && isInstalled(uniqueID, in: item, depth: depth + 1)
+        }
+    }
+
+    func closeMenuThenPress(scancode: Int32, keycode: Int32) {
+        pendingKey = (scancode, keycode)
+        pendingDeadline = Date().addingTimeInterval(2)
+        Self.tapKey(scancode: 41, keycode: 27) // Esc
+    }
+
+    func uiContextChanged(to context: Int) {
+        guard context == 0, let key = pendingKey else { return }
+        pendingKey = nil
+        guard Date() < pendingDeadline else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
+            Self.tapKey(scancode: key.scancode, keycode: key.keycode)
+        }
+    }
+
+    private static func tapKey(scancode: Int32, keycode: Int32) {
+        sv_input_push_key(scancode, keycode, 1)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) {
+            sv_input_push_key(scancode, keycode, 0)
         }
     }
 }
@@ -1636,6 +1776,7 @@ struct SVEditControlSheet: View {
         case .zoomIn: initMode = 5
         case .zoomOut: initMode = 6
         case .keyboardPrompt: initMode = 7
+        case .menuToggle: initMode = 8
         case .joystick, .dpad: initMode = 0
         }
 
@@ -1656,6 +1797,7 @@ struct SVEditControlSheet: View {
         case 5: return .zoomIn
         case 6: return .zoomOut
         case 7: return .keyboardPrompt
+        case 8: return .menuToggle
         default:
             let keys = SVKeyCatalog.allKeyboardKeys
             let mods = SVKeyCatalog.modifiers
@@ -1701,6 +1843,7 @@ struct SVEditControlSheet: View {
                             Text("Zoom in (+)").tag(5)
                             Text("Zoom out (−)").tag(6)
                             Text("Open keyboard").tag(7)
+                            Text("Open or close menus").tag(8)
                         }
                         if actionMode == 0 {
                             Picker("Main key", selection: $selectedKeyIndex) {
@@ -1770,6 +1913,7 @@ struct SVEditControlSheet: View {
                             if actionMode == 5 { finalItem.symbolName = "plus" }
                             else if actionMode == 6 { finalItem.symbolName = "minus" }
                             else if actionMode == 7 { finalItem.symbolName = "keyboard" }
+                            else if actionMode == 8 { finalItem.symbolName = "line.3.horizontal" }
                             else { finalItem.symbolName = nil }
                         }
                         layoutStore.updateControl(finalItem)

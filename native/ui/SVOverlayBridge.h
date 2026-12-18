@@ -33,6 +33,7 @@ void sv_overlay_notify_game_loop_started(void);
 void sv_overlay_show_toast(const char *message_utf8);
 void sv_overlay_sync_view_scale(int preset, float custom_zoom, float custom_ui);
 void sv_overlay_notify_menu_active(int active);
+void sv_overlay_notify_ui_context(int context);
 void sv_overlay_haptic_light(void);
 
 // Helper exports for SwiftUI to query app directories, live memory/VRAM, and request deep memory purge.

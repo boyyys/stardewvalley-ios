@@ -97,6 +97,17 @@ final class SVOverlayState: ObservableObject {
     }
     @Published var controllerConnected: Bool = false
     @Published var isGameMenuActive: Bool = false
+    /// What the game is showing: 0=playing, 1=inventory menu, 2=other menu, 3=title/loading, 4=cutscene, -1=not known yet.
+    /// Matches the Ui... constants in MobileStyle.cs.
+    @Published var uiContext: Int = -1
+    var isAnyMenuOpen: Bool { uiContext == 1 || uiContext == 2 }
+    /// Clean screen: no mouse cursor, and controls and settings only where they're useful.
+    @Published private(set) var mobileStyle: Bool = false {
+        didSet {
+            sv_touch_set_mobile_style(mobileStyle ? 1 : 0)
+            saveConfig()
+        }
+    }
     @Published var isMenuRightTapMode: Bool = false {
         didSet {
             sv_touch_set_menu_right_tap_mode(isMenuRightTapMode ? 1 : 0)
@@ -186,11 +197,16 @@ final class SVOverlayState: ObservableObject {
     private var memoryHudTimer: Timer?
     private var loadingStartDate: Date = Date()
     private var isLoadingConfig: Bool = false
+    private var hasChosenMobileStyle: Bool = false
     private var suppressViewScalePush: Bool = false
     private static let backupDefaultsKey = "SVTouchConfigV1_Backup"
 
     private init() {
         loadConfig()
+        if !hasChosenMobileStyle {
+            setMobileStyle(true)
+        }
+        sv_touch_set_mobile_style(mobileStyle ? 1 : 0)
         sv_touch_set_control_mode(Int32(controlMode))
         sv_touch_set_auto_attack(autoAttackEnabled ? 1 : 0)
         sv_touch_set_target_fps_mode(Int32(targetFpsMode))
@@ -373,6 +389,17 @@ final class SVOverlayState: ObservableObject {
         var customUiScale: Double?
         var targetFpsMode: Int?
         var autoThermalGuard: Bool?
+        var mobileStyle: Bool?
+    }
+
+    func setMobileStyle(_ enabled: Bool) {
+        if enabled {
+            SVTouchLayoutStore.shared.enterMobileStyle(keepCurrentLayout: !mobileStyle)
+        } else if mobileStyle {
+            SVTouchLayoutStore.shared.leaveMobileStyle()
+        }
+        isHudHidden = false
+        mobileStyle = enabled
     }
 
     func applySyncedViewScaleFromGame(preset: Int, zoom: Double, ui: Double) {
@@ -425,6 +452,10 @@ final class SVOverlayState: ObservableObject {
         if let thermalGuard = dto.autoThermalGuard {
             autoThermalGuard = thermalGuard
         }
+        if let mobile = dto.mobileStyle {
+            mobileStyle = mobile
+            hasChosenMobileStyle = true
+        }
         if diskData == nil {
             try? FileManager.default.createDirectory(at: configURL.deletingLastPathComponent(), withIntermediateDirectories: true)
             try? data.write(to: configURL, options: .atomic)
@@ -445,7 +476,8 @@ final class SVOverlayState: ObservableObject {
             customZoomLevel: customZoomLevel,
             customUiScale: customUiScale,
             targetFpsMode: targetFpsMode,
-            autoThermalGuard: autoThermalGuard
+            autoThermalGuard: autoThermalGuard,
+            mobileStyle: mobileStyle
         )
         if let data = try? JSONEncoder().encode(dto) {
             try? FileManager.default.createDirectory(at: configURL.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -465,11 +497,9 @@ final class SVOverlayState: ObservableObject {
         viewScalePreset = 0
         customZoomLevel = 1.15
         customUiScale = 1.00
-        isHudHidden = false
-        SVTouchLayoutStore.shared.theme = .woodMinimal
         SVTouchLayoutStore.shared.hapticsEnabled = true
         SVTouchLayoutStore.shared.snapToGrid = true
-        SVTouchLayoutStore.shared.applyPreset(.minimalGamepad)
+        setMobileStyle(true)
         showToast("Default controls and menu size restored")
     }
 }
@@ -848,6 +878,17 @@ public func sv_overlay_notify_menu_active(_ active: Int32) {
         if !isActive && state.isMenuRightTapMode {
             state.isMenuRightTapMode = false
         }
+    }
+}
+
+@_cdecl("sv_overlay_notify_ui_context")
+public func sv_overlay_notify_ui_context(_ context: Int32) {
+    DispatchQueue.main.async {
+        let state = SVOverlayState.shared
+        if state.uiContext != Int(context) {
+            state.uiContext = Int(context)
+        }
+        SVModShortcuts.shared.uiContextChanged(to: Int(context))
     }
 }
 

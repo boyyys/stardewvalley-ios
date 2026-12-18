@@ -257,6 +257,9 @@ try
     //     Unwraps child menus & GameMenu pages, preserves Right-Click on occupied slots / shop items /
     //     recipes / custom mod grids, and routes empty slots / tabs / close & utility buttons to Left-Click.
     SVMono.Tests.SmartMenuTapTests.Run(Assert);
+
+    // 18. Mobile style: hidden cursor IL rewrite, screen context and facing-tile aim
+    SVMono.Tests.MobileStyleTests.Run(fixesPath, Assert);
 }
 finally
 {

@@ -9,6 +9,7 @@
   <ItemGroup>
     <ProjectReference Include="..\SVMono.GameFixes\SVMono.GameFixes.csproj" />
     <Compile Include="..\SVMono.SmapiPatcher\MonoGameTickPatcher.cs" Link="MonoGameTickPatcher.cs" />
+    <Compile Include="..\SVMono.SmapiPatcher\CursorPatcher.cs" Link="CursorPatcher.cs" />
     <PackageReference Include="Mono.Cecil" Version="0.11.6" />
   </ItemGroup>
   <ItemGroup Condition="Exists('../../work/harmony/0Harmony.dll')">
