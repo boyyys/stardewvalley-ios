@@ -8,7 +8,7 @@ enum SVHudTheme: Int, CaseIterable, Codable, Identifiable {
     case woodMinimal = 0     // 星露谷木框（简约深木 + 暖金描边，默认）
     case parchmentLight = 1  // 羊皮纸清透（经典羊皮纸 + 橡木框）
     case frostedMinimal = 2  // 极简雾透（低干扰通透石纹）
-    case mobile = 3          // See-through buttons and a red joystick, like the phone version
+    case mobile = 3          // Grey pixel-art controls (SVPixelArt.swift)
 
     var id: Int { rawValue }
 
@@ -17,7 +17,7 @@ enum SVHudTheme: Int, CaseIterable, Codable, Identifiable {
         case .woodMinimal: return "Stardew wood"
         case .parchmentLight: return "Clear parchment"
         case .frostedMinimal: return "Minimal frosted"
-        case .mobile: return "Mobile"
+        case .mobile: return "Pixel"
         }
     }
 
@@ -383,7 +383,7 @@ enum SVLayoutPreset: Int, CaseIterable, Identifiable {
                 SVVirtualControlItem(id: "stick", kind: .joystick, label: "Stick", accent: .wood, action: .joystick, normX: 0.135, normY: 0.73, sizeScale: 1.25),
                 SVVirtualControlItem(id: "btn_tool", kind: .faceButton, label: "Tool", symbolName: "hammer.fill", accent: .wood, action: .key(scancode: 6, keycode: 99), normX: 0.885, normY: 0.76, sizeScale: 1.50),
                 SVVirtualControlItem(id: "btn_use", kind: .faceButton, label: "Use", symbolName: "hand.tap.fill", accent: .wood, action: .key(scancode: 27, keycode: 120), normX: 0.79, normY: 0.87, sizeScale: 1.20),
-                SVVirtualControlItem(id: "btn_menu", kind: .faceButton, label: "Menu", symbolName: "line.3.horizontal", accent: .wood, action: .menuToggle, normX: 0.07, normY: 0.11, sizeScale: 0.74, opacityScale: 0.8),
+                SVVirtualControlItem(id: "btn_menu", kind: .faceButton, label: "Menu", symbolName: "line.3.horizontal", accent: .wood, action: .menuToggle, normX: 0.07, normY: 0.11, sizeScale: 0.84),
             ]
         case .minimalGamepad:
             return [
@@ -646,6 +646,11 @@ final class SVTouchLayoutStore: ObservableObject {
             hapticsEnabled = dto.hapticsEnabled
             snapToGrid = dto.snapToGrid
             controls = dto.controls
+            // The first mobile layout had a smaller menu button, too small for the pixel icon.
+            if let i = controls.firstIndex(where: { $0.id == "btn_menu" && $0.sizeScale == 0.74 }) {
+                controls[i].sizeScale = 0.84
+                controls[i].opacityScale = 1.0
+            }
         } else {
             theme = .woodMinimal
             hapticsEnabled = true

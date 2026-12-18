@@ -277,15 +277,12 @@ private struct SVMenuPill: View {
                 Image(systemName: symbol)
                 Text(title)
             }
-            .font(.system(size: 12, weight: .bold))
+            .font(.system(size: 12, weight: .heavy, design: .monospaced))
             .foregroundColor(.white)
-            .padding(.horizontal, 11)
-            .frame(minHeight: 34)
-            .background(
-                Capsule()
-                    .fill(highlighted ? Color(red: 0.14, green: 0.48, blue: 0.22).opacity(0.94) : Color.black.opacity(0.55))
-                    .overlay(Capsule().stroke(Color.white.opacity(0.35), lineWidth: 1))
-            )
+            .shadow(color: Color(red: 0.27, green: 0.27, blue: 0.31), radius: 0, x: 1, y: 1)
+            .padding(.horizontal, 12)
+            .frame(minHeight: 36)
+            .background(SVPixelPanel(highlighted: highlighted))
         }
     }
 }
@@ -551,51 +548,62 @@ private struct SVStardewJoystickView: View {
         let knobDia = diameter * 0.40
 
         ZStack {
-            // Subtle outer wooden track ring
-            Circle()
-                .fill(theme.joystickTrackFill)
-                .frame(width: diameter, height: diameter)
-                .overlay(
-                    Circle()
-                        .stroke(theme.outerBorder, lineWidth: 2.0)
-                )
-                .overlay(
-                    Circle()
-                        .inset(by: 2.0)
-                        .stroke(theme.innerRim, lineWidth: 1.0)
-                )
-
-            // Minimalist 4-way compass ticks
-            ForEach(0..<4, id: \.self) { idx in
-                Capsule()
-                    .fill(theme.innerRim.opacity(0.75))
-                    .frame(width: 2.2, height: max(4, diameter * 0.065))
-                    .offset(y: -(radius - max(7, diameter * 0.085)))
-                    .rotationEffect(.degrees(Double(idx) * 90))
-            }
-
-            // Minimalist wood-gold thumb cap
-            Circle()
-                .fill(
-                    LinearGradient(
-                        colors: [theme.joystickKnobTop, theme.joystickKnobBottom],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
+            if theme == .mobile {
+                let cells = Int((diameter / (SVPixelArt.cell * 2)).rounded()) * 2
+                SVPixelImage(image: SVPixelArt.joystickBase(cells: cells))
+                SVPixelImage(image: SVPixelArt.disc(cells: Int((Double(cells) * 0.21).rounded()) * 2))
+                    .offset(
+                        // Move in whole art pixels; the game still gets the exact direction.
+                        x: (knobOffset.width / SVPixelArt.cell).rounded() * SVPixelArt.cell,
+                        y: (knobOffset.height / SVPixelArt.cell).rounded() * SVPixelArt.cell
                     )
-                )
-                .frame(width: knobDia, height: knobDia)
-                .overlay(
-                    Circle()
-                        .stroke(theme.outerBorder, lineWidth: 1.6)
-                )
-                .overlay(
-                    Circle()
-                        .inset(by: 3)
-                        .stroke(theme.innerRim.opacity(isActive ? 0.95 : 0.65), lineWidth: 1.0)
-                )
-                .shadow(color: .black.opacity(0.32), radius: 3, x: 0, y: 1.5)
-                .scaleEffect(isActive ? 1.06 : 1.0)
-                .offset(knobOffset)
+            } else {
+                // Subtle outer wooden track ring
+                Circle()
+                    .fill(theme.joystickTrackFill)
+                    .frame(width: diameter, height: diameter)
+                    .overlay(
+                        Circle()
+                            .stroke(theme.outerBorder, lineWidth: 2.0)
+                    )
+                    .overlay(
+                        Circle()
+                            .inset(by: 2.0)
+                            .stroke(theme.innerRim, lineWidth: 1.0)
+                    )
+
+                // Minimalist 4-way compass ticks
+                ForEach(0..<4, id: \.self) { idx in
+                    Capsule()
+                        .fill(theme.innerRim.opacity(0.75))
+                        .frame(width: 2.2, height: max(4, diameter * 0.065))
+                        .offset(y: -(radius - max(7, diameter * 0.085)))
+                        .rotationEffect(.degrees(Double(idx) * 90))
+                }
+
+                // Minimalist wood-gold thumb cap
+                Circle()
+                    .fill(
+                        LinearGradient(
+                            colors: [theme.joystickKnobTop, theme.joystickKnobBottom],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        )
+                    )
+                    .frame(width: knobDia, height: knobDia)
+                    .overlay(
+                        Circle()
+                            .stroke(theme.outerBorder, lineWidth: 1.6)
+                    )
+                    .overlay(
+                        Circle()
+                            .inset(by: 3)
+                            .stroke(theme.innerRim.opacity(isActive ? 0.95 : 0.65), lineWidth: 1.0)
+                    )
+                    .shadow(color: .black.opacity(0.32), radius: 3, x: 0, y: 1.5)
+                    .scaleEffect(isActive ? 1.06 : 1.0)
+                    .offset(knobOffset)
+            }
         }
         .frame(width: diameter, height: diameter)
         .allowsHitTesting(false)
@@ -777,7 +785,7 @@ private struct SVStardewButtonView: View {
         let h = base.height * scale
 
         buttonContent(w: w, h: h)
-            .scaleEffect(isPressed ? 0.91 : 1.0)
+            .scaleEffect(isPressed && theme != .mobile ? 0.91 : 1.0)
             .animation(.easeOut(duration: 0.08), value: isPressed)
             .allowsHitTesting(false)
             .overlay {
@@ -811,6 +819,10 @@ private struct SVStardewButtonView: View {
     @ViewBuilder
     private func buttonContent(w: CGFloat, h: CGFloat) -> some View {
         switch item.kind {
+        case .faceButton where theme == .mobile:
+            SVPixelFaceButton(item: item, diameter: w, isPressed: isPressed)
+        case .shoulderButton where theme == .mobile, .miniButton where theme == .mobile:
+            SVPixelBarButton(item: item, width: w, height: h, isPressed: isPressed)
         case .faceButton:
             faceButtonView(w: w, h: h)
         case .shoulderButton:
