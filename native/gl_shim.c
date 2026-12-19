@@ -365,18 +365,30 @@ int sv_gl_should_compress_etc2_for_mode(int quality_mode, int startup_complete, 
     }
 
     // Modes 0 and 1. ETC2 stores only two base colors per 4x4 block, which visibly smears pixel art,
-    // so decide by the memory that is actually left, not by how much art a mod pack loads. Small
-    // sprites save almost nothing and are the last thing to go.
+    // so decide by the memory that is actually left, not by how much art a mod pack loads. The largest
+    // sheets go first; small sprites save almost nothing and are the last to go.
+    const uint64_t MB = 1024ULL * 1024ULL;
     if (avail_mb <= 0)
         avail_mb = (live_raw_mb < 600) ? 4000 : 1200; // not reported: guess from what's loaded
+
+    // Menu art is stretched on screen: the title sky is a 1px column and panels are cut into nine
+    // pieces, so compressing it turns the sky into stripes and leaves panel pieces that don't match.
+    // It's only a few sheets. LooseSprites/Cursors (704x2256) can be reloaded at any time; the rest
+    // load before the title screen.
+    int is_menu_sheet = (width == 704 && height == 2256) || (!startup_complete && rgba8_bytes <= 8ULL * MB);
+    if (is_menu_sheet && avail_mb >= 600)
+        return 0;
+
     int roomy_mb = (quality_mode == 1) ? 1800 : 2500;
     if (avail_mb >= roomy_mb)
-        return (rgba8_bytes > (32ULL * 1024ULL * 1024ULL)) ? 1 : 0;
+        return (rgba8_bytes > 32ULL * MB) ? 1 : 0;
     if (avail_mb >= 1500)
-        return (rgba8_bytes >= (4ULL * 1024ULL * 1024ULL)) ? 1 : 0;
+        return (rgba8_bytes > 8ULL * MB) ? 1 : 0;
     if (avail_mb >= 1000)
-        return (rgba8_bytes >= (512ULL * 1024ULL)) ? 1 : 0;
-    return (rgba8_bytes >= (128ULL * 1024ULL)) ? 1 : 0;
+        return (rgba8_bytes >= 2ULL * MB) ? 1 : 0;
+    if (avail_mb >= 600)
+        return (rgba8_bytes >= MB / 2) ? 1 : 0;
+    return (rgba8_bytes >= MB / 8) ? 1 : 0;
 }
 
 static const int kEtcModTable[8][4] = {

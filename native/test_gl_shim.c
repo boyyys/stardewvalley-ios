@@ -508,9 +508,22 @@ int main(void) {
           "Mode 0: grass, tilesheets and menu art stay exact however much mod art is loaded");
     check(sv_gl_should_compress_etc2_for_mode(0, 1, 0, 1200, 3000, 1800, 900, 16384) == 1 &&
           sv_gl_should_compress_etc2_for_mode(0, 1, 0, 384, 1264, 1800, 900, 16384) == 0 &&
-          sv_gl_should_compress_etc2_for_mode(0, 1, 0, 384, 1264, 1100, 900, 16384) == 1 &&
-          sv_gl_should_compress_etc2_for_mode(0, 1, 0, 128, 128, 500, 900, 16384) == 0,
+          sv_gl_should_compress_etc2_for_mode(0, 1, 0, 1024, 1024, 1100, 900, 16384) == 1 &&
+          sv_gl_should_compress_etc2_for_mode(0, 1, 0, 384, 624, 1100, 900, 16384) == 0 &&
+          sv_gl_should_compress_etc2_for_mode(0, 1, 0, 384, 624, 800, 900, 16384) == 1 &&
+          sv_gl_should_compress_etc2_for_mode(0, 1, 0, 128, 128, 300, 900, 16384) == 0,
           "Mode 0: when memory runs low, the biggest sheets are compressed first and small sprites never");
+    int menu_exact = 1;
+    for (int mode = 0; mode <= 1; mode++)
+        for (int avail = 600; avail <= 6000; avail += 50)
+            for (int raw = 0; raw <= 2000; raw += 250) {
+                menu_exact &= sv_gl_should_compress_etc2_for_mode(mode, 0, 0, 704, 2256, avail, raw, 16384) == 0;
+                menu_exact &= sv_gl_should_compress_etc2_for_mode(mode, 1, 0, 704, 2256, avail, raw, 16384) == 0;
+                menu_exact &= sv_gl_should_compress_etc2_for_mode(mode, 0, 0, 1024, 1024, avail, raw, 16384) == 0;
+            }
+    check(menu_exact, "Modes 0/1: menu and title art stays exact at every memory level above 600 MB free");
+    check(sv_gl_should_compress_etc2_for_mode(0, 1, 0, 704, 2256, 400, 900, 16384) == 1,
+          "Mode 0: menu art is still compressed in a real memory emergency");
     check(sv_gl_choose_downsample_scale_for_mode(2, 2000, 5000, 3800, 16384) == 4,
           "Mode 2 (Memory Saver): giant sheets still 4x-downsample for 500+ mod packs");
 
