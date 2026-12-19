@@ -350,8 +350,12 @@ int sv_gl_should_compress_etc2_for_mode(int quality_mode, int startup_complete, 
 
     // Keep all detected font/text glyph atlases (Chinese_0..3 1024x1024, SpriteFont1.zh-CN, SmallFont, mod fonts)
     // in 100% lossless RGBA8 across ALL quality modes so Chinese & UI text is always razor-sharp!
-    if (is_font && rgba8_bytes <= (16ULL * 1024ULL * 1024ULL) && live_raw_mb < 420 && (avail_mb == 0 || avail_mb >= 800))
-        return 0;
+    // Outside Memory Saver this depends only on free memory: exact art alone easily passes 420 MB.
+    if (is_font && rgba8_bytes <= (16ULL * 1024ULL * 1024ULL)) {
+        if (quality_mode == 2 ? (live_raw_mb < 420 && (avail_mb <= 0 || avail_mb >= 800))
+                              : (avail_mb <= 0 || avail_mb >= 600))
+            return 0;
+    }
 
     if (quality_mode == 2) {
         // Mode 2: Memory Saver — aggressive ETC2 compression for 500+ mod packs / low-RAM devices.
@@ -2449,6 +2453,10 @@ static void sv_glBindTexture(GLenum target, GLuint texture) {
             return;
         g_bound_tex_2d[g_active_tex_unit] = texture;
         g_bound_tex_2d_valid[g_active_tex_unit] = 1;
+    } else if (target == GL_TEXTURE_2D) {
+        // The active unit isn't known (e.g. right after a readback), so any remembered binding may now
+        // be wrong. Forget them all, or a later bind could be skipped and draw with the wrong texture.
+        memset(g_bound_tex_2d_valid, 0, sizeof(g_bound_tex_2d_valid));
     }
     glBindTexture(target, texture);
 }

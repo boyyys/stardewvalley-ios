@@ -522,6 +522,10 @@ int main(void) {
                 menu_exact &= sv_gl_should_compress_etc2_for_mode(mode, 0, 0, 1024, 1024, avail, raw, 16384) == 0;
             }
     check(menu_exact, "Modes 0/1: menu and title art stays exact at every memory level above 600 MB free");
+    check(sv_gl_should_compress_etc2_for_mode(0, 1, 1, 1024, 1024, 1200, 900, 16384) == 0 &&
+          sv_gl_should_compress_etc2_for_mode(1, 1, 1, 512, 512, 700, 900, 16384) == 0 &&
+          sv_gl_should_compress_etc2_for_mode(2, 1, 1, 1024, 1024, 3800, 900, 16384) == 1,
+          "Modes 0/1: text stays exact with lots of mod art loaded; Memory Saver keeps its own limit");
     check(sv_gl_should_compress_etc2_for_mode(0, 1, 0, 704, 2256, 400, 900, 16384) == 1,
           "Mode 0: menu art is still compressed in a real memory emergency");
     check(sv_gl_choose_downsample_scale_for_mode(2, 2000, 5000, 3800, 16384) == 4,
