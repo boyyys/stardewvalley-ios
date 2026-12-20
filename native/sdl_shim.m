@@ -60,7 +60,15 @@ static _Atomic int g_mobile_style = 0;
 static _Atomic int g_ui_context = -1;
 static _Atomic int g_menu_active = 0;
 static _Atomic int g_menu_right_tap_mode = 0;
-static _Atomic int g_menu_pending_click = 0; // 0=none, 1=pending deciding, 2=left-drag, 3=right-hold
+static _Atomic int g_menu_pending_click = 0; // 0=none, 1=pending deciding, 2=left-drag, 3=right-hold, 4=drag handled by the game side
+
+// Phone-style dragging in menus. The game side (MenuDrag.cs) knows what is under the finger, so it
+// decides whether a drag moves an item, scrolls a list, or should act like a held mouse button.
+enum { SV_DRAG_MODE_NONE = 0, SV_DRAG_MODE_ITEMS = 1, SV_DRAG_MODE_LIST = 2 };
+enum { SV_DRAG_IDLE = 0, SV_DRAG_PRESSED = 1, SV_DRAG_STARTED = 2, SV_DRAG_MOVING = 3, SV_DRAG_RELEASED = 4 };
+static _Atomic int g_menu_drag_mode = 0;
+static _Atomic int g_menu_drag_phase = 0;
+static float g_menu_drag_x = 0.0f, g_menu_drag_y = 0.0f;
 static uint32_t g_menu_pending_start_ticks = 0;
 static float g_menu_pending_start_x = 0.0f;
 static float g_menu_pending_start_y = 0.0f;
@@ -466,9 +474,51 @@ void sv_touch_set_menu_active(int active) {
             sv_input_push_mouse_button(SDL_BUTTON_RIGHT, 0, 1, 0, 0);
         }
         atomic_store_explicit(&g_menu_pending_click, 0, memory_order_release);
+        atomic_store_explicit(&g_menu_drag_phase, SV_DRAG_IDLE, memory_order_release);
     }
     if (prev != norm) {
         sv_overlay_notify_menu_active(norm);
+    }
+}
+void sv_touch_set_menu_drag_mode(int mode) {
+    atomic_store_explicit(&g_menu_drag_mode, mode, memory_order_release);
+}
+int sv_touch_get_menu_drag(int *out_start_x, int *out_start_y, int *out_x, int *out_y) {
+    int phase = atomic_load_explicit(&g_menu_drag_phase, memory_order_acquire);
+    int pressed = phase == SV_DRAG_IDLE
+        && atomic_load_explicit(&g_menu_drag_mode, memory_order_acquire) == SV_DRAG_MODE_LIST
+        && atomic_load_explicit(&g_menu_pending_click, memory_order_acquire) == 1;
+    if (out_start_x) *out_start_x = (int)(g_menu_pending_start_x * (float)g_drawable_w);
+    if (out_start_y) *out_start_y = (int)(g_menu_pending_start_y * (float)g_drawable_h);
+    if (out_x) *out_x = (int)((pressed ? g_menu_pending_start_x : g_menu_drag_x) * (float)g_drawable_w);
+    if (out_y) *out_y = (int)((pressed ? g_menu_pending_start_y : g_menu_drag_y) * (float)g_drawable_h);
+    return pressed ? SV_DRAG_PRESSED : phase;
+}
+// answer: 0 = treat it as a held mouse button, 1 = an item is being dragged, 2 = a list is being scrolled.
+void sv_touch_answer_menu_drag(int answer) {
+    int phase = atomic_load_explicit(&g_menu_drag_phase, memory_order_acquire);
+    if (answer == 0) {
+        if (phase == SV_DRAG_IDLE) {
+            int expected = 1;
+            if (atomic_compare_exchange_strong(&g_menu_pending_click, &expected, 2))
+                sv_input_push_mouse_button(SDL_BUTTON_LEFT, 1, 0, g_menu_pending_start_x, g_menu_pending_start_y);
+            return;
+        }
+        atomic_store_explicit(&g_menu_drag_phase, SV_DRAG_IDLE, memory_order_release);
+        sv_input_push_mouse_button(SDL_BUTTON_LEFT, 1, 0, g_menu_pending_start_x, g_menu_pending_start_y);
+        sv_input_push_mouse_move(g_menu_drag_x, g_menu_drag_y);
+        if (phase == SV_DRAG_RELEASED)
+            sv_input_push_mouse_button(SDL_BUTTON_LEFT, 0, 1, 0, 0);
+        else
+            atomic_store_explicit(&g_menu_pending_click, 2, memory_order_release);
+        return;
+    }
+    if (phase == SV_DRAG_STARTED) {
+        atomic_store_explicit(&g_menu_drag_phase, SV_DRAG_MOVING, memory_order_release);
+        if (answer == 1) sv_overlay_haptic_light();
+    } else if (phase == SV_DRAG_RELEASED) {
+        atomic_store_explicit(&g_menu_drag_phase, SV_DRAG_IDLE, memory_order_release);
+        if (answer == 1) sv_overlay_haptic_light();
     }
 }
 int sv_touch_get_menu_active(void) {
@@ -1232,6 +1282,7 @@ static void sv_reset_touch_state(void) {
     g_two_finger_scroll_accum = 0.0f;
     g_two_finger_tap_candidate = 0;
     atomic_store_explicit(&g_menu_pending_click, 0, memory_order_release);
+    atomic_store_explicit(&g_menu_drag_phase, SV_DRAG_IDLE, memory_order_release);
     sv_input_set_joystick(0.0f, 0.0f);
     atomic_store_explicit(&g_wasd_key_mask, 0, memory_order_release);
 
@@ -1361,6 +1412,9 @@ static float normalized_touch_dist_min_axis(float x1, float y1, float x2, float 
 static void check_menu_long_press(void) {
     if (atomic_load_explicit(&g_menu_pending_click, memory_order_acquire) != 1)
         return;
+    int drag_mode = atomic_load_explicit(&g_menu_drag_mode, memory_order_acquire);
+    if (drag_mode == SV_DRAG_MODE_LIST)
+        return; // long-press only means something on items
     if (atomic_load_explicit(&g_menu_active, memory_order_acquire) == 0) {
         atomic_store_explicit(&g_menu_pending_click, 0, memory_order_release);
         return;
@@ -1368,7 +1422,8 @@ static void check_menu_long_press(void) {
     if (count_active_fingers() != 1 || g_pinch_active)
         return;
     uint32_t held_ms = SDL_GetTicks() - g_menu_pending_start_ticks;
-    if (held_ms >= 240u) {
+    // Where items can be dragged, leave time to press and start moving before taking a single item.
+    if (held_ms >= (drag_mode == SV_DRAG_MODE_ITEMS ? 420u : 240u)) {
         atomic_store_explicit(&g_menu_pending_click, 3, memory_order_release);
         sv_input_push_mouse_button(SDL_BUTTON_RIGHT, 1, 0, g_menu_pending_start_x, g_menu_pending_start_y);
         sv_overlay_haptic_light();
@@ -1398,7 +1453,9 @@ static void handle_finger_event(const SDL_Event *ev) {
             g_pinch_active = 0;
             g_two_finger_scroll_accum = 0.0f;
             g_two_finger_tap_candidate = 0;
-            if (atomic_load_explicit(&g_menu_active, memory_order_acquire) != 0) {
+            atomic_store_explicit(&g_menu_drag_phase, SV_DRAG_IDLE, memory_order_release);
+            if (atomic_load_explicit(&g_menu_active, memory_order_acquire) != 0
+                || atomic_load_explicit(&g_menu_drag_mode, memory_order_acquire) == SV_DRAG_MODE_LIST) {
                 // Inside item/inventory/chest/shop menus: defer Left-Click until quick lift (< 260ms)
                 // or drag (>= 0.015), so long-press can trigger clean Right-Click (1-by-1 pickup)
                 // without first grabbing the whole stack!
@@ -1428,6 +1485,7 @@ static void handle_finger_event(const SDL_Event *ev) {
             }
         } else if (active == 2) {
             int prev_pending = atomic_exchange_explicit(&g_menu_pending_click, 0, memory_order_acq_rel);
+            atomic_store_explicit(&g_menu_drag_phase, SV_DRAG_IDLE, memory_order_release); // a second finger cancels a drag
             if (prev_pending == 3) {
                 sv_input_push_mouse_button(SDL_BUTTON_RIGHT, 0, 1, 0, 0);
             }
@@ -1467,12 +1525,24 @@ static void handle_finger_event(const SDL_Event *ev) {
                 float drag_dist = normalized_touch_dist_min_axis(g_menu_pending_start_x, g_menu_pending_start_y, ev->tfinger.x, ev->tfinger.y);
                 int right_tap_mode = (atomic_load_explicit(&g_menu_right_tap_mode, memory_order_acquire) != 0);
                 float drag_threshold = right_tap_mode ? 0.070f : 0.045f;
-                if (drag_dist >= drag_threshold) {
+                if (drag_dist >= drag_threshold
+                    && atomic_load_explicit(&g_menu_drag_mode, memory_order_acquire) != SV_DRAG_MODE_NONE) {
+                    g_fingers[slot].moved_beyond_deadzone = 1;
+                    g_menu_drag_x = ev->tfinger.x;
+                    g_menu_drag_y = ev->tfinger.y;
+                    atomic_store_explicit(&g_menu_pending_click, 4, memory_order_release);
+                    atomic_store_explicit(&g_menu_drag_phase, SV_DRAG_STARTED, memory_order_release);
+                    sv_input_push_mouse_move(ev->tfinger.x, ev->tfinger.y);
+                } else if (drag_dist >= drag_threshold) {
                     atomic_store_explicit(&g_menu_pending_click, 2, memory_order_release);
                     g_fingers[slot].moved_beyond_deadzone = 1;
                     sv_input_push_mouse_button(SDL_BUTTON_LEFT, 1, 0, g_menu_pending_start_x, g_menu_pending_start_y);
                     sv_input_push_mouse_move(ev->tfinger.x, ev->tfinger.y);
                 }
+            } else if (pending == 4) {
+                g_menu_drag_x = ev->tfinger.x;
+                g_menu_drag_y = ev->tfinger.y;
+                sv_input_push_mouse_move(ev->tfinger.x, ev->tfinger.y);
             } else if (pending == 3) {
                 // Keep right-hold pinned to the initial item slot against fingertip wobble;
                 // only move the cursor if the finger deliberately slides >= 4.5% of screen height.
@@ -1561,6 +1631,11 @@ static void handle_finger_event(const SDL_Event *ev) {
                     pthread_mutex_unlock(&g_input_lock);
                 }
                 sv_input_push_mouse_button(btn, 0, 1, 0, 0);
+            } else if (pending == 4) {
+                g_menu_drag_x = cx;
+                g_menu_drag_y = cy;
+                sv_input_push_mouse_move(cx, cy);
+                atomic_store_explicit(&g_menu_drag_phase, SV_DRAG_RELEASED, memory_order_release);
             } else if (pending == 3) {
                 if (moved)
                     sv_input_push_mouse_move(cx, cy);

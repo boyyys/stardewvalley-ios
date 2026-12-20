@@ -260,6 +260,7 @@ try
 
     // 18. Mobile style: hidden cursor IL rewrite, screen context and facing-tile aim
     SVMono.Tests.MobileStyleTests.Run(fixesPath, Assert);
+    SVMono.Tests.MenuDragTests.Run(fixesPath, Assert);
 }
 finally
 {

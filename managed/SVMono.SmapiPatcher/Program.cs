@@ -819,6 +819,12 @@ static int PatchGame(string pcGameDir, string fixesPath, string outDir)
             ? $"  Stardew Valley.dll: hardwareCursor -> MobileTouchController.HideGameCursor: {cursorReads} sites"
             : "  WARNING: Stardew Valley.dll hardwareCursor reads not found; mobile style will use the game's own cursor setting");
 
+        // GameMenu.draw / ItemGrabMenu.draw -> MobileTouchController.OnMenuDrawn (item under the finger while dragging)
+        int menuDraws = MenuDragPatcher.PatchMenuDraw(mod, touchCtrlType);
+        Console.WriteLine(menuDraws == 2
+            ? "  Stardew Valley.dll: GameMenu/ItemGrabMenu.draw -> MobileTouchController.OnMenuDrawn"
+            : $"  WARNING: Stardew Valley.dll: only {menuDraws} of 2 menu draw methods found; dragged items won't be shown everywhere");
+
         // DesktopClipboard.GetText/SetText -> native iOS UIPasteboard (eliminates TextCopy AppKit / pbpaste crashes)
         TypeDefinition? desktopClip = mod.GetType("StardewValley.DesktopClipboard");
         TypeDefinition? compatStubs = fixes.MainModule.GetType("SVMono.GameFixes.CompatDesktopStubs");
