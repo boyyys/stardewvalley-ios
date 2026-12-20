@@ -28,7 +28,11 @@ public static partial class MobileTouchController
 
     private static void TickMenuDrag(object? effectiveMenu, int curMode)
     {
-        object? menu = curMode == 3 ? GetMenuPage(effectiveMenu) : null;
+        object? menu = GetMenuPage(effectiveMenu);
+        if (menu != null && menu.GetType().Name == "TitleMenu")
+            menu = menu.GetType().GetField("subMenu", BindingFlags.Public | BindingFlags.Static)?.GetValue(null);
+        if (curMode != 3 && !MenuDrag.WorksOutsideGame(menu))
+            menu = null;
         int mode = MenuDrag.ModeFor(menu);
         if (mode != lastMenuDragMode)
         {
@@ -63,7 +67,7 @@ public static partial class MobileTouchController
 
             if (menuDrag.Active == MenuDrag.Kind.None && !menuDragCancelled)
             {
-                if (menu == null || !menuDrag.Begin(menu, startX, startY))
+                if (menu == null || !menuDrag.Begin(menu, startX, startY, x, y))
                 {
                     NativeAnswerMenuDrag(AnswerNotHandled);
                     return;
@@ -104,8 +108,13 @@ public static partial class MobileTouchController
     private static object? GetMenuPage(object? menu) =>
         menu != null && menu.GetType().Name == "GameMenu" ? GetGameMenuCurrentPage(menu) : menu;
 
-    private static object? GetCurrentMenuPage() =>
-        GetMenuPage(ResolveEffectiveMenu(getActiveMenuFast != null ? getActiveMenuFast() : activeMenuProp?.GetValue(null)));
+    private static object? GetCurrentMenuPage()
+    {
+        object? menu = GetMenuPage(ResolveEffectiveMenu(getActiveMenuFast != null ? getActiveMenuFast() : activeMenuProp?.GetValue(null)));
+        if (menu != null && menu.GetType().Name == "TitleMenu")
+            menu = menu.GetType().GetField("subMenu", BindingFlags.Public | BindingFlags.Static)?.GetValue(null) ?? menu;
+        return menu;
+    }
 
     private static object? GetHeldItem(object menu)
     {

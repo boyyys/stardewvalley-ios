@@ -39,18 +39,29 @@ public sealed class MenuDrag
     public static int ModeFor(object? menu) => menu?.GetType().Name switch
     {
         "ItemGrabMenu" or "InventoryPage" or "CraftingPage" or "ShopMenu" => ModeItems,
-        "OptionsPage" or "SocialPage" or "AnimalPage" => ModeList,
+        "OptionsPage" or "SocialPage" or "AnimalPage" or "ModConfigMenu" or "SpecificModConfigMenu" => ModeList,
         _ => ModeNone,
     };
+
+    /// <summary>Whether the menu can be swiped on the title screen too (Generic Mod Config Menu opens there).</summary>
+    public static bool WorksOutsideGame(object? menu) => menu != null && IsModConfigMenu(menu);
+
+    private static bool IsModConfigMenu(object menu) => menu.GetType().Name is "ModConfigMenu" or "SpecificModConfigMenu";
 
     /// <summary>Whether a swipe starting here scrolls a list (rather than pressing something in it).</summary>
     public static bool CanScrollFrom(object menu, int x, int y) => GetScrollRowHeight(menu, x, y) > 0;
 
-    /// <summary>Starts a drag from the given point. Returns false if there's nothing to drag there.</summary>
-    public bool Begin(object menu, int x, int y)
+    /// <summary>
+    /// Starts a drag from the given point, the finger now being at (nowX, nowY) if known. Returns false
+    /// if there's nothing to drag there.
+    /// </summary>
+    public bool Begin(object menu, int x, int y, int nowX = int.MinValue, int nowY = int.MinValue)
     {
         Cancel();
         int height = GetScrollRowHeight(menu, x, y);
+        // Mod config pages mix sliders into their list: a sideways drag moves the slider instead.
+        if (height > 0 && IsModConfigMenu(menu) && nowX != int.MinValue && Math.Abs(nowX - x) > Math.Abs(nowY - y))
+            return false;
         if (height > 0)
         {
             rowHeight = height;
@@ -82,11 +93,12 @@ public sealed class MenuDrag
         if (Active == Kind.Scroll)
         {
             scrollCarry += y - Y;
-            float step = Math.Max(24f, rowHeight * 0.6f);
+            // Mod config rows are short, so they scroll one row per row of finger travel.
+            float step = Math.Max(24f, rowHeight * (IsModConfigMenu(Menu!) ? 1f : 0.6f));
             while (Math.Abs(scrollCarry) >= step)
             {
                 int direction = scrollCarry > 0 ? 1 : -1; // the list follows the finger
-                Call(Menu!, "receiveScrollWheelAction", direction);
+                Call(Menu!, "receiveScrollWheelAction", direction * 120); // one mouse wheel notch
                 scrollCarry -= direction * step;
             }
         }
@@ -314,6 +326,8 @@ public sealed class MenuDrag
 
     private static int GetScrollRowHeight(object menu, int x, int y)
     {
+        if (IsModConfigMenu(menu))
+            return GetModConfigRowHeight(menu, x, y);
         string? rowsField = menu.GetType().Name switch
         {
             "ShopMenu" => "forSaleButtons",
@@ -332,6 +346,21 @@ public sealed class MenuDrag
             index++;
         }
         return 0;
+    }
+
+    /// <summary>Generic Mod Config Menu: anywhere in its list, unless a dropdown or key prompt is open.</summary>
+    private static int GetModConfigRowHeight(object menu, int x, int y)
+    {
+        if (GetMember(menu, "IsBindingKey") is true)
+            return 0;
+        Type? dropdown = menu.GetType().Assembly.GetType("SpaceShared.UI.Dropdown");
+        if (dropdown?.GetField("ActiveDropdown", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static)?.GetValue(null) != null)
+            return 0;
+        object? table = GetMember(menu, "Table");
+        object? rect = table != null ? GetMember(table, "Bounds") : null;
+        if (rect == null || !TryReadRectangle(rect, out Box bounds) || !bounds.Contains(x, y))
+            return 0;
+        return GetMember(table!, "RowHeight") is int height && height > 0 ? height : 50;
     }
 
     /// <summary>Sliders and dropdowns on the options page need the finger held down on them.</summary>
@@ -391,11 +420,32 @@ public sealed class MenuDrag
     {
         box = default;
         object? rect = GetField(component, "bounds");
-        if (rect == null || GetField(rect, "X") is not int x || GetField(rect, "Y") is not int y
+        return rect != null && TryReadRectangle(rect, out box);
+    }
+
+    private static bool TryReadRectangle(object rect, out Box box)
+    {
+        box = default;
+        if (GetField(rect, "X") is not int x || GetField(rect, "Y") is not int y
             || GetField(rect, "Width") is not int width || GetField(rect, "Height") is not int height)
             return false;
         box = new Box(x, y, width, height);
         return true;
+    }
+
+    /// <summary>Reads a field or property, public or not.</summary>
+    private static object? GetMember(object target, string name)
+    {
+        object? value = GetField(target, name);
+        if (value != null)
+            return value;
+        for (Type? t = target.GetType(); t != null; t = t.BaseType)
+        {
+            PropertyInfo? property = t.GetProperty(name, BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.DeclaredOnly);
+            if (property != null && property.GetIndexParameters().Length == 0)
+                return property.GetValue(target);
+        }
+        return null;
     }
 
     private readonly record struct Box(int X, int Y, int Width, int Height)

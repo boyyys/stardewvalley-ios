@@ -20,6 +20,7 @@ internal static class MenuDragTests
         TestNothingIsLost(assert);
         TestScrolling(assert);
         TestToolbarSwipe(assert);
+        TestModConfigMenu(assert);
         TestDrawPatch(fixesPath, assert);
     }
 
@@ -126,6 +127,27 @@ internal static class MenuDragTests
         assert(swipe.Move(0, 0) == 0, "Toolbar: nothing happens without a touch on the toolbar");
     }
 
+    private static void TestModConfigMenu(Action<bool, string> assert)
+    {
+        var list = new ModConfigMenu();
+        currentMenu = list;
+        assert(MenuDrag.ModeFor(list) == MenuDrag.ModeList && MenuDrag.WorksOutsideGame(list), "Mod config: its menus can be swiped, also on the title screen");
+        assert(MenuDrag.CanScrollFrom(list, 400, 300) && !MenuDrag.CanScrollFrom(list, 400, 40) && !MenuDrag.CanScrollFrom(list, 1500, 300),
+            "Mod config: only the list scrolls; the search box and scrollbar work as before");
+        MenuDrag drag = NewDrag();
+        assert(drag.Begin(list, 400, 500, 405, 470) && drag.Active == MenuDrag.Kind.Scroll, "Mod config: an upward swipe scrolls");
+        for (int y = 470; y >= 300; y -= 10)
+            drag.Move(400, y);
+        drag.Drop(400, 300);
+        assert(list.Table.Row == 4, $"Mod config: the list follows the finger (row {list.Table.Row})");
+        assert(!NewDrag().Begin(list, 400, 500, 460, 505), "Mod config: a sideways drag is left for sliders");
+
+        var page = new SpecificModConfigMenu { Binding = true };
+        assert(!MenuDrag.CanScrollFrom(page, 400, 300), "Mod config: no scrolling while it waits for a key");
+        page.Binding = false;
+        assert(MenuDrag.CanScrollFrom(page, 400, 300), "Mod config: a mod's settings page scrolls too");
+    }
+
     private static void TestNothingIsLost(Action<bool, string> assert)
     {
         // A long run of random drags between a backpack and a chest must never lose or copy anything.
@@ -169,7 +191,7 @@ internal static class MenuDragTests
         for (int y = 250; y >= 50; y -= 5)
             drag.Move(100, y);
         drag.Drop(100, 50);
-        assert(shop.Scrolled == -3 && shop.Clicks == 0, $"Swipe: moving up scrolls down the shop without buying (scrolled {shop.Scrolled})");
+        assert(shop.Scrolled == -3 && shop.Clicks == 0 && shop.LastWheel == -120, $"Swipe: moving up scrolls down the shop without buying (scrolled {shop.Scrolled})");
         assert(!drag.Begin(shop, 2000, 250), "Swipe: the rest of the shop works as before");
 
         var options = new OptionsPage();
@@ -404,9 +426,35 @@ internal static class MenuDragTests
     private sealed class ShopMenu
     {
         public List<ClickableComponent> forSaleButtons = Enumerable.Range(0, 4).Select(i => new ClickableComponent(new Rectangle(0, i * 100, 800, 100))).ToList();
-        public int Scrolled, Clicks;
-        public void receiveScrollWheelAction(int direction) => Scrolled += direction;
+        public int Scrolled, Clicks, LastWheel;
+        public void receiveScrollWheelAction(int direction)
+        {
+            Scrolled += Math.Sign(direction);
+            LastWheel = direction;
+        }
         public void receiveLeftClick(int x, int y, bool playSound = true) => Clicks++;
+    }
+
+    private sealed class ConfigTable
+    {
+        public int Row;
+        public Rectangle Bounds => new(200, 114, 800, 500);
+        public int RowHeight => 50;
+        public void ScrollBy(int rows) => Row = Math.Max(0, Row + rows);
+    }
+
+    private sealed class ModConfigMenu
+    {
+        public readonly ConfigTable Table = new();
+        public void receiveScrollWheelAction(int direction) => Table.ScrollBy(direction / -120);
+    }
+
+    private sealed class SpecificModConfigMenu
+    {
+        private readonly ConfigTable Table = new();
+        public bool Binding;
+        private bool IsBindingKey => Binding;
+        public void receiveScrollWheelAction(int direction) => Table.ScrollBy(direction / -120);
     }
 
     private sealed class OptionsSlider

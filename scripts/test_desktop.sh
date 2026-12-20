@@ -17,6 +17,8 @@ cc -O2 -Wall -DSVMONO_GL_SHIM_TEST -I"$ROOT/native" \
 /tmp/test_gl_shim
 cc -O2 -Wall -I"$ROOT/native" "$ROOT/native/test_joystick.c" -o /tmp/test_joystick -lm
 /tmp/test_joystick
+cc -O2 -Wall -I"$ROOT/native" "$ROOT/native/test_press_wait.c" -o /tmp/test_press_wait
+/tmp/test_press_wait
 echo "::endgroup::"
 
 echo "::group::2a. SVMono.Tests on patched desktop Mono 9.0.22 STRICT DUAL-MAPPED RX/RW ARM64 JIT"

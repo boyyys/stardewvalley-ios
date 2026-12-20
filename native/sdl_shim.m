@@ -9,6 +9,7 @@
 
 #include "sdl_shim.h"
 #include "sv_joystick.h"
+#include "sv_press_wait.h"
 #include "gl_shim.h"
 #include "ui/SVOverlayBridge.h"
 
@@ -48,6 +49,7 @@ static uint32_t g_mouse_buttons = 0;
 // 1-frame mouse press latch: guarantees fast taps and 2-finger right-clicks are NEVER
 // swallowed before Game1.Update() polls SDL_GetGlobalMouseState() (even at 25fps or 120fps).
 static uint32_t g_mouse_latch_mask = 0;
+static sv_press_wait g_press_wait; // see sv_press_wait.h; guarded by g_input_lock
 static int g_mouse_latch_x = 640;
 static int g_mouse_latch_y = 360;
 static int g_mouse_latch_swaps = 0;
@@ -268,15 +270,26 @@ void sv_input_push_mouse_move(float norm_x, float norm_y) {
     // MonoGame DesktopGL polls SDL_GetGlobalMouseState() directly and ignores SDL_MOUSEMOTION
     // in SDL_PollEvent; updating g_mouse_x/y directly eliminates 120Hz/240Hz queue flooding!
     pthread_mutex_lock(&g_input_lock);
-    update_mouse_pos_locked(norm_x, norm_y);
+    if (!sv_press_wait_move(&g_press_wait, norm_x, norm_y))
+        update_mouse_pos_locked(norm_x, norm_y);
     pthread_mutex_unlock(&g_input_lock);
 }
 
 void sv_input_push_mouse_button(int button, int pressed, int use_current_pos, float norm_x, float norm_y) {
     uint32_t mask = SDL_BUTTON(button);
     pthread_mutex_lock(&g_input_lock);
+    int jumped = 0;
     if (!use_current_pos) {
+        int old_x = g_mouse_x, old_y = g_mouse_y;
         update_mouse_pos_locked(norm_x, norm_y);
+        jumped = abs(g_mouse_x - old_x) > 2 || abs(g_mouse_y - old_y) > 2;
+    }
+    int context = atomic_load_explicit(&g_ui_context, memory_order_acquire);
+    int in_menu = context >= 1 && context <= 3; // game menu, other menu, title or loading
+    if (pressed ? sv_press_wait_press(&g_press_wait, mask, jumped, in_menu, (g_mouse_buttons | g_mouse_latch_mask) != 0)
+                : sv_press_wait_release(&g_press_wait, mask)) {
+        pthread_mutex_unlock(&g_input_lock);
+        return;
     }
     if (pressed) {
         g_mouse_buttons |= mask;
@@ -290,6 +303,27 @@ void sv_input_push_mouse_button(int button, int pressed, int use_current_pos, fl
     } else {
         g_mouse_buttons &= ~mask;
     }
+    pthread_mutex_unlock(&g_input_lock);
+}
+
+// Once per frame: lets presses held back by sv_press_wait through.
+static void sv_input_advance_press_wait(void) {
+    pthread_mutex_lock(&g_input_lock);
+    uint32_t press = 0, hold = 0;
+    int apply_move = 0;
+    float move_x = 0.0f, move_y = 0.0f;
+    sv_press_wait_frame(&g_press_wait, &press, &hold, &apply_move, &move_x, &move_y);
+    if (press != 0) {
+        g_mouse_buttons |= hold;
+        g_mouse_latch_mask |= press; // a tap that was already let go still shows for one update
+        g_mouse_latch_x = g_mouse_x;
+        g_mouse_latch_y = g_mouse_y;
+        g_mouse_latch_swaps = 0;
+        if (press & SDL_BUTTON(SDL_BUTTON_LEFT))
+            g_menu_smart_right_latch = 0;
+    }
+    if (apply_move)
+        update_mouse_pos_locked(move_x, move_y);
     pthread_mutex_unlock(&g_input_lock);
 }
 
@@ -447,7 +481,7 @@ void sv_touch_get_mouse_pos(int *out_x, int *out_y) {
 }
 void sv_input_park_mouse_cursor(void) {
     pthread_mutex_lock(&g_input_lock);
-    if (g_mouse_buttons == 0 && g_mouse_latch_mask == 0) {
+    if (g_mouse_buttons == 0 && g_mouse_latch_mask == 0 && g_press_wait.waiting == 0) {
         g_mouse_x = 0;
         g_mouse_y = 0;
     }
@@ -523,7 +557,12 @@ void sv_touch_answer_menu_drag(int answer) {
 }
 // Lets go of the mouse button a finger is holding, e.g. when a press turns out to be a swipe.
 void sv_touch_cancel_press(void) {
-    if (g_mouse_buttons & SDL_BUTTON_LMASK)
+    pthread_mutex_lock(&g_input_lock);
+    int held = (g_mouse_buttons & SDL_BUTTON_LMASK) != 0;
+    if (g_press_wait.waiting & SDL_BUTTON_LMASK)
+        sv_press_wait_reset(&g_press_wait);
+    pthread_mutex_unlock(&g_input_lock);
+    if (held)
         sv_input_push_mouse_button(SDL_BUTTON_LEFT, 0, 1, 0, 0);
 }
 int sv_touch_get_menu_active(void) {
@@ -1296,6 +1335,7 @@ static void sv_reset_touch_state(void) {
     g_mouse_latch_mask = 0;
     g_mouse_latch_swaps = 0;
     g_menu_smart_right_latch = 0;
+    sv_press_wait_reset(&g_press_wait);
     for (int i = 0; i < g_deferred_keyup_count; i++) {
         synth_push_locked(&g_deferred_keyups[i]);
     }
@@ -2061,6 +2101,8 @@ static void sv_SDL_GL_SwapWindow(SDL_Window *window) {
 
     // Sleep efficiently in kernel waiting for hardware CADisplayLink VSync at the effective FPS cap.
     sv_sdl_pace_frame();
+
+    sv_input_advance_press_wait();
 
     // Safety fallback: if OnAfterGameUpdate hasn't run for 3 consecutive swaps (loading/title edge cases),
     // drain any latched mouse/keyboard press so an input can never appear stuck.
