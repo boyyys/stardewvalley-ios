@@ -869,6 +869,14 @@ struct SVModManagerView: View {
                     Text("On-screen controls only").tag(1)
                     Text("Tap-to-move first (hides stick/D-pad)").tag(2)
                 }
+                VStack(alignment: .leading) {
+                    Text("Joystick dead zone: \(Int((state.joystickDeadzone * 100).rounded()))%").font(.caption)
+                    Slider(value: $state.joystickDeadzone, in: 0.2...0.7, step: 0.05)
+                    Text("How far you push before your farmer moves. Raise it if the stick feels twitchy.")
+                        .font(.caption2)
+                        .foregroundColor(.secondary)
+                }
+                Toggle("Walk when the joystick is pushed lightly", isOn: $state.joystickLightPushWalks)
                 Toggle("Auto-attack nearby monsters in the mines", isOn: $state.autoAttackEnabled)
                 Toggle("Light vibration on button press", isOn: $layoutStore.hapticsEnabled)
                 Toggle("Snap to grid while editing", isOn: $layoutStore.snapToGrid)

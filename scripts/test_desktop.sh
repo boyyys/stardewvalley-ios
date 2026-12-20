@@ -15,6 +15,8 @@ echo "::group::1. Native C gl_shim unit tests"
 cc -O2 -Wall -DSVMONO_GL_SHIM_TEST -I"$ROOT/native" \
     "$ROOT/native/gl_shim.c" "$ROOT/native/test_gl_shim.c" -o /tmp/test_gl_shim
 /tmp/test_gl_shim
+cc -O2 -Wall -I"$ROOT/native" "$ROOT/native/test_joystick.c" -o /tmp/test_joystick -lm
+/tmp/test_joystick
 echo "::endgroup::"
 
 echo "::group::2a. SVMono.Tests on patched desktop Mono 9.0.22 STRICT DUAL-MAPPED RX/RW ARM64 JIT"

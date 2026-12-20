@@ -1431,10 +1431,12 @@ public static partial class MobileTouchController
         if (dispatcher == null)
             return;
         object? sub = kbSubscriberProp.GetValue(dispatcher);
+        if (sub != null && !IsTextBoxSelected(sub))
+            sub = null; // still registered for typing, but not the box being edited
         if (!ReferenceEquals(sub, lastTextSubscriber))
         {
             lastTextSubscriber = sub;
-            if (sub != null)
+            if (sub != null && ShouldOpenKeyboardFor(sub))
             {
                 string initial = "";
                 try

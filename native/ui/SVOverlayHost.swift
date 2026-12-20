@@ -126,6 +126,13 @@ final class SVOverlayState: ObservableObject {
             saveConfig()
         }
     }
+    /// How far the stick has to be pushed before the farmer moves (0 to 1).
+    @Published var joystickDeadzone: Double = 0.40 { didSet { pushJoystickSettings(); saveConfig() } }
+    /// Walk instead of running while the stick is only pushed part of the way.
+    @Published var joystickLightPushWalks: Bool = false { didSet { pushJoystickSettings(); saveConfig() } }
+    private func pushJoystickSettings() {
+        sv_input_configure_joystick(Float(joystickDeadzone), joystickLightPushWalks ? 1 : 0)
+    }
     @Published var hudOpacity: Double = 0.72 { didSet { saveConfig() } }
     @Published var hudScale: Double = 1.0 { didSet { saveConfig() } }
     @Published var toastMessage: String? = nil
@@ -207,6 +214,7 @@ final class SVOverlayState: ObservableObject {
             setMobileStyle(true)
         }
         sv_touch_set_mobile_style(mobileStyle ? 1 : 0)
+        pushJoystickSettings()
         sv_touch_set_control_mode(Int32(controlMode))
         sv_touch_set_auto_attack(autoAttackEnabled ? 1 : 0)
         sv_touch_set_target_fps_mode(Int32(targetFpsMode))
@@ -390,6 +398,8 @@ final class SVOverlayState: ObservableObject {
         var targetFpsMode: Int?
         var autoThermalGuard: Bool?
         var mobileStyle: Bool?
+        var joystickDeadzone: Double?
+        var joystickLightPushWalks: Bool?
     }
 
     func setMobileStyle(_ enabled: Bool) {
@@ -456,6 +466,12 @@ final class SVOverlayState: ObservableObject {
             mobileStyle = mobile
             hasChosenMobileStyle = true
         }
+        if let zone = dto.joystickDeadzone {
+            joystickDeadzone = max(0.2, min(0.7, zone))
+        }
+        if let walks = dto.joystickLightPushWalks {
+            joystickLightPushWalks = walks
+        }
         if diskData == nil {
             try? FileManager.default.createDirectory(at: configURL.deletingLastPathComponent(), withIntermediateDirectories: true)
             try? data.write(to: configURL, options: .atomic)
@@ -477,7 +493,9 @@ final class SVOverlayState: ObservableObject {
             customUiScale: customUiScale,
             targetFpsMode: targetFpsMode,
             autoThermalGuard: autoThermalGuard,
-            mobileStyle: mobileStyle
+            mobileStyle: mobileStyle,
+            joystickDeadzone: joystickDeadzone,
+            joystickLightPushWalks: joystickLightPushWalks
         )
         if let data = try? JSONEncoder().encode(dto) {
             try? FileManager.default.createDirectory(at: configURL.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -492,6 +510,8 @@ final class SVOverlayState: ObservableObject {
         showModHotkeys = true
         hudOpacity = 0.78
         hudScale = 1.0
+        joystickDeadzone = 0.40
+        joystickLightPushWalks = false
         targetFpsMode = 0
         autoThermalGuard = true
         viewScalePreset = 0

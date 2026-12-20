@@ -17,6 +17,7 @@ void sv_input_push_mouse_move(float norm_x, float norm_y);
 void sv_input_push_mouse_wheel(int wheel_y);
 void sv_input_push_text(const char *utf8_text);
 void sv_input_set_joystick(float dx, float dy);
+void sv_input_configure_joystick(float deadzone, int walk_on_light_push);
 void sv_input_add_zoom_delta(float delta);
 void sv_input_consume_frame_latches(void);
 

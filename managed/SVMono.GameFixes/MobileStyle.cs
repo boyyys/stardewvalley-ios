@@ -122,6 +122,54 @@ public static partial class MobileTouchController
         return UiPlaying;
     }
 
+    /// <summary>
+    /// Whether a text box that just became active should open the iPhone keyboard. Boxes the player can
+    /// type in sit in a menu; the hidden chat box can also become active while a new farm loads.
+    /// </summary>
+    public static bool ShouldOpenKeyboard(string boxType, int gameMode, bool menuOpen, bool inCutscene, bool inMinigame)
+    {
+        if (inMinigame)
+            return false;
+        if (boxType == "ChatTextBox")
+            return gameMode == 3 && !menuOpen && !inCutscene;
+        return menuOpen || !inCutscene;
+    }
+
+    private static bool ShouldOpenKeyboardFor(object textBox)
+    {
+        string type = textBox.GetType().Name;
+        try
+        {
+            int mode = ReadGameModeFast();
+            bool menu = (getActiveMenuFast != null ? getActiveMenuFast() : activeMenuProp?.GetValue(null)) != null;
+            object? curEvent = getCurrentEventFast != null ? getCurrentEventFast() : currentEventProp?.GetValue(null);
+            object? minigame = getCurrentMinigameFast != null ? getCurrentMinigameFast() : currentMinigameProp?.GetValue(null);
+            bool open = ShouldOpenKeyboard(type, mode, menu, curEvent != null, minigame != null);
+            Console.WriteLine($"[SVMono] Text box active: {type} (keyboard={open}, menu={menu}, cutscene={curEvent != null}, minigame={minigame != null})");
+            return open;
+        }
+        catch
+        {
+            return true; // not being able to type is worse than an extra keyboard
+        }
+    }
+
+    /// <summary>Reads IKeyboardSubscriber.Selected, or true if it can't be read.</summary>
+    private static bool IsTextBoxSelected(object textBox)
+    {
+        try
+        {
+            keyboardSelectedProp ??= kbSubscriberProp?.PropertyType.GetProperty("Selected");
+            return keyboardSelectedProp?.GetValue(textBox) is not bool selected || selected;
+        }
+        catch
+        {
+            return true;
+        }
+    }
+
+    private static PropertyInfo? keyboardSelectedProp;
+
     /// <summary>World-pixel centre of the tile in front of a farmer at the given position.</summary>
     public static (float X, float Y) GetFacingTileCenter(float positionX, float positionY, int facingDirection)
     {

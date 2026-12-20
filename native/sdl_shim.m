@@ -8,6 +8,7 @@
 #import <objc/runtime.h>
 
 #include "sdl_shim.h"
+#include "sv_joystick.h"
 #include "gl_shim.h"
 #include "ui/SVOverlayBridge.h"
 
@@ -338,12 +339,28 @@ void sv_input_push_text(const char *utf8_text) {
     }
 }
 
+static float g_joy_deadzone = SV_JOY_DEFAULT_DEADZONE;
+static int g_joy_walk_enabled = 0;
+static int g_joy_walk_held = 0;
+
+void sv_input_configure_joystick(float deadzone, int walk_on_light_push) {
+    g_joy_deadzone = sv_joystick_clamp_deadzone(deadzone);
+    g_joy_walk_enabled = walk_on_light_push ? 1 : 0;
+}
+
+// Main thread only (touch overlay callbacks).
 void sv_input_set_joystick(float dx, float dy) {
-    const float deadzone = 0.28f;
-    int nw = (dy < -deadzone) ? 1 : 0;
-    int ns = (dy > deadzone) ? 1 : 0;
-    int na = (dx < -deadzone) ? 1 : 0;
-    int nd = (dx > deadzone) ? 1 : 0;
+    int prev = (g_joy_w ? SV_JOY_UP : 0) | (g_joy_s ? SV_JOY_DOWN : 0) |
+               (g_joy_a ? SV_JOY_LEFT : 0) | (g_joy_d ? SV_JOY_RIGHT : 0);
+    int dir = sv_joystick_resolve(dx, dy, g_joy_deadzone, prev);
+    int nw = (dir & SV_JOY_UP) ? 1 : 0;
+    int ns = (dir & SV_JOY_DOWN) ? 1 : 0;
+    int na = (dir & SV_JOY_LEFT) ? 1 : 0;
+    int nd = (dir & SV_JOY_RIGHT) ? 1 : 0;
+
+    // Stardew walks instead of running while Shift is held.
+    int walk = g_joy_walk_enabled && dir && sv_joystick_is_light_push(dx, dy, g_joy_deadzone, g_joy_walk_held);
+    if (walk != g_joy_walk_held) { g_joy_walk_held = walk; sv_input_push_key(SDL_SCANCODE_LSHIFT, SDLK_LSHIFT, walk); }
 
     if (nw != g_joy_w) { g_joy_w = nw; sv_input_push_key(SDL_SCANCODE_W, SDLK_w, nw); }
     if (ns != g_joy_s) { g_joy_s = ns; sv_input_push_key(SDL_SCANCODE_S, SDLK_s, ns); }

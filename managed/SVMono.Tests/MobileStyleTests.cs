@@ -13,6 +13,12 @@ internal static class MobileStyleTests
         TestUiContext(assert);
         TestFacingTile(assert);
         TestTouchMenuTracker(assert);
+        assert(MobileTouchController.ShouldOpenKeyboard("TextBox", 0, true, false, false), "Keyboard opens for the name boxes when creating a farm");
+        assert(MobileTouchController.ShouldOpenKeyboard("TextBox", 3, true, true, false), "Keyboard opens for a naming menu during an event");
+        assert(MobileTouchController.ShouldOpenKeyboard("ChatTextBox", 3, false, false, false), "Keyboard opens when the player opens chat");
+        assert(!MobileTouchController.ShouldOpenKeyboard("ChatTextBox", 3, false, true, false), "Keyboard stays closed for the hidden chat box in a cutscene");
+        assert(!MobileTouchController.ShouldOpenKeyboard("ChatTextBox", 0, true, false, false), "Keyboard stays closed for the hidden chat box while a farm loads");
+        assert(!MobileTouchController.ShouldOpenKeyboard("TextBox", 3, false, false, true), "Keyboard stays closed during the opening sequence");
         TestCursorPatch(fixesPath, assert);
     }
 
