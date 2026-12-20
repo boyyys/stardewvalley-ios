@@ -60,6 +60,9 @@ static volatile int g_control_mode = 0; // 0=Hybrid, 1=VirtualPad, 2=TapToMove
 static volatile int g_auto_attack = 1;
 static _Atomic int g_mobile_style = 0;
 static _Atomic int g_ui_context = -1;
+// Buttons-only controls: a finger on the game world only points, and the game side decides what a
+// tap does (HUD buttons, placing the held item). Set each tick by MobileStyle.cs.
+static _Atomic int g_world_taps_targeted = 0;
 static _Atomic int g_menu_active = 0;
 static _Atomic int g_menu_right_tap_mode = 0;
 static _Atomic int g_menu_pending_click = 0; // 0=none, 1=pending deciding, 2=left-drag, 3=right-hold, 4=drag handled by the game side
@@ -555,6 +558,20 @@ void sv_touch_answer_menu_drag(int answer) {
         if (answer == 1) sv_overlay_haptic_light();
     }
 }
+void sv_touch_set_world_taps_targeted(int on) {
+    atomic_store_explicit(&g_world_taps_targeted, on ? 1 : 0, memory_order_release);
+}
+
+// A left click at a point in drawable pixels, for taps the game side decided to pass on.
+void sv_touch_click_at(int x, int y) {
+    if (g_drawable_w <= 0 || g_drawable_h <= 0)
+        return;
+    float nx = ((float)x + 0.5f) / (float)g_drawable_w;
+    float ny = ((float)y + 0.5f) / (float)g_drawable_h;
+    sv_input_push_mouse_button(SDL_BUTTON_LEFT, 1, 0, nx, ny);
+    sv_input_push_mouse_button(SDL_BUTTON_LEFT, 0, 1, 0, 0);
+}
+
 // Lets go of the mouse button a finger is holding, e.g. when a press turns out to be a swipe.
 void sv_touch_cancel_press(void) {
     pthread_mutex_lock(&g_input_lock);
@@ -1509,6 +1526,11 @@ static void handle_finger_event(const SDL_Event *ev) {
                 g_menu_pending_start_x = ev->tfinger.x;
                 g_menu_pending_start_y = ev->tfinger.y;
                 atomic_store_explicit(&g_menu_pending_click, 1, memory_order_release);
+            } else if (atomic_load_explicit(&g_world_taps_targeted, memory_order_acquire) != 0) {
+                atomic_store_explicit(&g_menu_pending_click, 0, memory_order_release);
+                // Point only: holding a finger on the energy bar shows its numbers, and a tap is
+                // handed to the game side through tap_push on release.
+                sv_input_push_mouse_move(ev->tfinger.x, ev->tfinger.y);
             } else {
                 atomic_store_explicit(&g_menu_pending_click, 0, memory_order_release);
                 // Direct single-finger mouse down for universal UI / menu / toolbar interaction.

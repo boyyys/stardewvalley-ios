@@ -879,15 +879,25 @@ public static partial class MobileTouchController
                     if (hasTap)
                     {
                         int mode = NativeGetControlMode(); // 0=Hybrid, 1=VirtualPad, 2=TapToMove
-                        if (touchMenuTracker.StartedInMenu)
+                        bool closedMenu = touchMenuTracker.StartedInMenu;
+                        if (closedMenu)
                             mode = 1; // this tap closed a menu, so don't also walk to it
-                        if (mode != 1 && fingers == 1)
-                            TryHandleTapToMove(tx, ty, mode);
-                        while (NativePopTap(out tx, out ty, out fingers) != 0)
+                        do
                         {
-                            if (mode != 1 && fingers == 1)
+                            if (fingers != 1 || closedMenu)
+                                continue;
+                            if (HandleTargetedWorldTap(tx, ty))
+                            {
+                                // Buttons-only controls only walk on taps when Tap to Move is chosen.
+                                if (mode == 2)
+                                    TryHandleTapToMove(tx, ty, mode);
+                            }
+                            else if (mode != 1)
+                            {
                                 TryHandleTapToMove(tx, ty, mode);
+                            }
                         }
+                        while (NativePopTap(out tx, out ty, out fingers) != 0);
                     }
 
                     if (runAutoAttack)

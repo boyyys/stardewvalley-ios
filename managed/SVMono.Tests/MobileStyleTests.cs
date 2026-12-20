@@ -13,6 +13,11 @@ internal static class MobileStyleTests
         TestUiContext(assert);
         TestFacingTile(assert);
         TestTouchMenuTracker(assert);
+        var tap = MobileTouchController.DecideWorldTap;
+        assert(tap(true, false, 0, 0, 50, 50) == MobileTouchController.WorldTap.ClickHud, "World tap: the toolbar and clock still work");
+        assert(tap(false, false, 10, 10, 10, 11) == MobileTouchController.WorldTap.Ignore, "World tap: a missed button next to the farmer does nothing");
+        assert(tap(false, true, 12, 9, 10, 11) == MobileTouchController.WorldTap.Place, "World tap: a held TV goes where you tap, two tiles away");
+        assert(tap(false, true, 13, 11, 10, 11) == MobileTouchController.WorldTap.Ignore, "World tap: too far away to place does nothing");
         assert(MobileTouchController.ShouldOpenKeyboard("TextBox", 0, true, false, false), "Keyboard opens for the name boxes when creating a farm");
         assert(MobileTouchController.ShouldOpenKeyboard("TextBox", 3, true, true, false), "Keyboard opens for a naming menu during an event");
         assert(MobileTouchController.ShouldOpenKeyboard("ChatTextBox", 3, false, false, false), "Keyboard opens when the player opens chat");

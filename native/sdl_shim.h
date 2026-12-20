@@ -47,6 +47,8 @@ void sv_touch_set_menu_drag_mode(int mode);
 int sv_touch_get_menu_drag(int *out_start_x, int *out_start_y, int *out_x, int *out_y);
 void sv_touch_answer_menu_drag(int answer);
 void sv_touch_cancel_press(void);
+void sv_touch_set_world_taps_targeted(int on);
+void sv_touch_click_at(int x, int y);
 int sv_touch_get_menu_active(void);
 void sv_touch_set_menu_right_tap_mode(int enabled);
 int sv_touch_get_menu_right_tap_mode(void);

@@ -93,6 +93,93 @@ public static partial class MobileTouchController
 
         if (hideGameCursor && context == UiPlaying && minigame == null)
             AimAtFacingTile();
+
+        bool targeted = hideGameCursor && context == UiPlaying && activeMenu == null && minigame == null && curEvent == null;
+        if (targeted != worldTapsTargeted)
+        {
+            worldTapsTargeted = targeted;
+            NativeSetWorldTapsTargeted(targeted ? 1 : 0);
+        }
+    }
+
+    [DllImport("__Internal", EntryPoint = "sv_touch_set_world_taps_targeted")]
+    private static extern void NativeSetWorldTapsTargeted(int on);
+
+    [DllImport("__Internal", EntryPoint = "sv_touch_click_at")]
+    private static extern void NativeClickAt(int x, int y);
+
+    /// <summary>With the mobile style, taps on the game world only do something on purpose.</summary>
+    private static bool worldTapsTargeted;
+    private static PropertyInfo? activeObjectProp;
+
+    public enum WorldTap { Ignore, ClickHud, Place }
+
+    /// <summary>
+    /// What a tap on the game world does with buttons-only controls: press HUD buttons (toolbar, clock,
+    /// journal), or put down a held placeable item (furniture, chests, seeds) near the farmer. Anything
+    /// else is left to the Tool and Use buttons, so a missed button doesn't swing a tool or pick something up.
+    /// </summary>
+    public static WorldTap DecideWorldTap(bool overHud, bool holdingPlaceable, int tapTileX, int tapTileY, int playerTileX, int playerTileY)
+    {
+        if (overHud)
+            return WorldTap.ClickHud;
+        if (holdingPlaceable && Math.Abs(tapTileX - playerTileX) <= PlaceReach && Math.Abs(tapTileY - playerTileY) <= PlaceReach)
+            return WorldTap.Place;
+        return WorldTap.Ignore;
+    }
+
+    private const int PlaceReach = 2;
+
+    /// <summary>Handles a world tap if taps are targeted. Returns false if the tap should be handled as before.</summary>
+    private static bool HandleTargetedWorldTap(float screenX, float screenY)
+    {
+        if (!worldTapsTargeted)
+            return false;
+        object? options = GetGameOptions();
+        object? player = getPlayerFast != null ? getPlayerFast() : playerProp?.GetValue(null);
+        if (options == null || player == null)
+            return true;
+
+        float uiScale = GetFloat(options, effectiveUiScaleProp, uiScaleField, 1.0f);
+        if (uiScale <= 0.1f) uiScale = 1.0f;
+        bool overHud = false;
+        if (onScreenMenusField?.GetValue(null) is System.Collections.IEnumerable hudMenus && isWithinBoundsMethod != null)
+        {
+            foreach (object? menu in hudMenus)
+            {
+                // The chat box covers the bottom left but isn't something to tap.
+                if (menu != null && menu.GetType().Name != "ChatBox"
+                    && isWithinBoundsMethod.Invoke(menu, new object[] { (int)(screenX / uiScale), (int)(screenY / uiScale) }) is true)
+                {
+                    overHud = true;
+                    break;
+                }
+            }
+        }
+
+        activeObjectProp ??= player.GetType().GetProperty("ActiveObject", BindingFlags.Public | BindingFlags.Instance);
+        object? held = activeObjectProp?.GetValue(player);
+        bool placeable = held != null && held.GetType().GetMethod("isPlaceable", BindingFlags.Public | BindingFlags.Instance, null, Type.EmptyTypes, null)?.Invoke(held, null) is true;
+
+        int tapTileX = 0, tapTileY = 0, playerTileX = int.MinValue / 2, playerTileY = int.MinValue / 2;
+        object? viewport = viewportField?.GetValue(null);
+        object? position = characterPosProp?.GetValue(player);
+        if (placeable && viewport != null && position != null && vec2XField != null && vec2YField != null)
+        {
+            float zoom = GetFloat(options, zoomLevelProp, zoomLevelField, 1.0f);
+            if (zoom <= 0.1f) zoom = 1.0f;
+            int viewX = vpXProp?.GetValue(viewport) is int vx ? vx : 0;
+            int viewY = vpYProp?.GetValue(viewport) is int vy ? vy : 0;
+            tapTileX = (int)MathF.Floor((screenX / zoom + viewX) / 64f);
+            tapTileY = (int)MathF.Floor((screenY / zoom + viewY) / 64f);
+            // A farmer's feet are centred 32 px right and 16 px down from Position.
+            playerTileX = (int)MathF.Floor(((vec2XField.GetValue(position) is float px ? px : 0f) + 32f) / 64f);
+            playerTileY = (int)MathF.Floor(((vec2YField.GetValue(position) is float py ? py : 0f) + 16f) / 64f);
+        }
+
+        if (DecideWorldTap(overHud, placeable, tapTileX, tapTileY, playerTileX, playerTileY) != WorldTap.Ignore)
+            NativeClickAt((int)screenX, (int)screenY); // the finger already pointed there, so the game aims at the tap
+        return true;
     }
 
     public static int GetUiContext(int gameMode, object? activeMenu, object? currentEvent, object? minigame)
