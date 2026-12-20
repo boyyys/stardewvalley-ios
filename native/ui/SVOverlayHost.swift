@@ -918,3 +918,12 @@ public func sv_overlay_haptic_light() {
         SVTouchLayoutStore.shared.fireLightHaptic()
     }
 }
+
+/// A stronger buzz for something that needs a quick reaction, such as a fish biting.
+@_cdecl("sv_overlay_haptic_alert")
+public func sv_overlay_haptic_alert() {
+    DispatchQueue.main.async {
+        guard SVTouchLayoutStore.shared.hapticsEnabled else { return }
+        UINotificationFeedbackGenerator().notificationOccurred(.success)
+    }
+}

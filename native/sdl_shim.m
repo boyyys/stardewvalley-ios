@@ -521,6 +521,11 @@ void sv_touch_answer_menu_drag(int answer) {
         if (answer == 1) sv_overlay_haptic_light();
     }
 }
+// Lets go of the mouse button a finger is holding, e.g. when a press turns out to be a swipe.
+void sv_touch_cancel_press(void) {
+    if (g_mouse_buttons & SDL_BUTTON_LMASK)
+        sv_input_push_mouse_button(SDL_BUTTON_LEFT, 0, 1, 0, 0);
+}
 int sv_touch_get_menu_active(void) {
     return atomic_load_explicit(&g_menu_active, memory_order_acquire);
 }

@@ -189,7 +189,10 @@ public sealed class MenuDrag
             return;
         try
         {
-            held = GridClick(grid, toX, toY, held);
+            if (TryAttach(grid, toX, toY, held, out object? leftOver))
+                held = leftOver; // bait or tackle went onto the rod; anything it replaced goes back
+            else
+                held = GridClick(grid, toX, toY, held);
         }
         finally
         {
@@ -207,6 +210,24 @@ public sealed class MenuDrag
             }
         }
     }
+
+    /// <summary>
+    /// Attaches bait, tackle or ammo when it's dropped on a tool that takes it, using the game's own
+    /// right-click rule for attachments. Returns false if nothing was attached.
+    /// </summary>
+    private static bool TryAttach(object grid, int x, int y, object held, out object? leftOver)
+    {
+        leftOver = held;
+        object? target = ItemAt(grid, x, y);
+        if (target == null || FindMethod(target.GetType(), "attach", 1) == null || FindMethod(grid.GetType(), "rightClick", 5) == null)
+            return false;
+        int before = GetStack(held);
+        leftOver = Call(grid, "rightClick", x, y, held, true, true);
+        return !ReferenceEquals(leftOver, held) || GetStack(held) != before;
+    }
+
+    private static int GetStack(object item) =>
+        (item.GetType().GetProperty("Stack")?.GetValue(item) ?? GetField(item, "Stack")) is int stack ? stack : 1;
 
     private static IEnumerable<object> GetGrids(object menu)
     {

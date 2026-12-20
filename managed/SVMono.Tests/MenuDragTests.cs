@@ -16,8 +16,10 @@ internal static class MenuDragTests
         TestRearrange(assert);
         TestChest(assert);
         TestEquipmentAndTrash(assert);
+        TestBait(assert);
         TestNothingIsLost(assert);
         TestScrolling(assert);
+        TestToolbarSwipe(assert);
         TestDrawPatch(fixesPath, assert);
     }
 
@@ -95,6 +97,33 @@ internal static class MenuDragTests
         assert(page.WornHat == hat && bag[1] == wood && cursorItem == null, "Drag: something that isn't a hat goes back");
         Drag(page, page.inventory.Slot(1), page.TrashSpot);
         assert(bag[1] == null && page.Trashed == wood, "Drag: dropping on the trash can throws the item away");
+    }
+
+    private static void TestBait(Action<bool, string> assert)
+    {
+        var rod = new FishingRod();
+        Item bait = new("bait", 20), moreBait = new("bait", 990), magnet = new("bait-magnet", 5), wood = new("wood", 10);
+        var page = new InventoryPage(new List<Item?> { rod, bait, moreBait, magnet, wood });
+        List<Item?> bag = page.inventory.actualInventory;
+        Drag(page, page.inventory.Slot(1), page.inventory.Slot(0));
+        assert(rod.Attached == bait && bag[0] == rod && bag[1] == null, "Drag: bait dropped on a rod is attached");
+        Drag(page, page.inventory.Slot(2), page.inventory.Slot(0));
+        assert(rod.Attached!.Stack == 999 && bag[0] == rod && bag[2] == moreBait && moreBait.Stack == 11, "Drag: extra bait tops up the rod and the rest goes back");
+        Drag(page, page.inventory.Slot(3), page.inventory.Slot(0));
+        assert(rod.Attached == magnet && bag[0] == rod && bag[3] == bait, "Drag: different bait swaps with what's on the rod");
+        Drag(page, page.inventory.Slot(4), page.inventory.Slot(0));
+        assert(rod.Attached == magnet && bag[0] == wood && bag[4] == rod, "Drag: something a rod can't hold just swaps places");
+    }
+
+    private static void TestToolbarSwipe(Action<bool, string> assert)
+    {
+        var swipe = new MobileTouchController.ToolbarSwipe();
+        swipe.Begin(300, 600);
+        assert(swipe.Move(310, 590) == 0 && swipe.Active, "Toolbar: a tap with a little wobble isn't a swipe");
+        assert(swipe.Move(305, 500) == 1 && swipe.Move(305, 300) == 0, "Toolbar: swiping up shows the next row, once per swipe");
+        swipe.Begin(300, 600);
+        assert(swipe.Move(400, 610) == -1, "Toolbar: swiping right shows the previous row");
+        assert(swipe.Move(0, 0) == 0, "Toolbar: nothing happens without a touch on the toolbar");
     }
 
     private static void TestNothingIsLost(Action<bool, string> assert)
@@ -194,10 +223,29 @@ internal static class MenuDragTests
     // ---- Stand-ins for the game's types -------------------------------------
 
 #pragma warning disable CS0649, IDE1006
-    private sealed class Item(string name, int stack)
+    private class Item(string name, int stack)
     {
         public readonly string Name = name;
         public int Stack = stack;
+    }
+
+    private sealed class FishingRod() : Item("rod", 1)
+    {
+        public Item? Attached;
+
+        public Item? attach(Item item)
+        {
+            if (Attached != null && Attached.Name == item.Name)
+            {
+                int moved = Math.Min(item.Stack, 999 - Attached.Stack);
+                Attached.Stack += moved;
+                item.Stack -= moved;
+                return item.Stack > 0 ? item : null;
+            }
+            Item? old = Attached;
+            Attached = item;
+            return old;
+        }
     }
 
     private struct Rectangle(int x, int y, int width, int height)
@@ -232,6 +280,9 @@ internal static class MenuDragTests
             int i = IndexAt(x, y);
             return i >= 0 && i < actualInventory.Count ? actualInventory[i] : null;
         }
+
+        public Item? rightClick(int x, int y, Item? toAddTo, bool playSound = true, bool onlyCheckToolAttachments = false) =>
+            getItemAt(x, y) is FishingRod rod && toAddTo != null && toAddTo.Name.StartsWith("bait") ? rod.attach(toAddTo) : toAddTo;
 
         public Item? leftClick(int x, int y, Item? toPlace, bool playSound = true)
         {

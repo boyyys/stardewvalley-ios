@@ -850,6 +850,9 @@ public static partial class MobileTouchController
             }
 
             TickMenuDrag(tickActiveMenu, curMode);
+            TickToolbarSwipe(rawActiveMenu, curMode);
+            if ((frameTickCounter & 3) == 1)
+                TickFishBite(curMode);
             TickMobileStyle(rawActiveMenu, curMode);
 
             if (NativeConsumeSmartRightTap(out int smartRx, out int smartRy) != 0)

@@ -226,6 +226,7 @@ struct SVRootOverlayView: View {
 private struct SVMobileMenuBar: View {
     @ObservedObject var state: SVOverlayState
     @ObservedObject var shortcuts: SVModShortcuts = .shared
+    @State private var confirmingLoad = false
 
     var body: some View {
         HStack {
@@ -240,14 +241,35 @@ private struct SVMobileMenuBar: View {
                         state.isMenuRightTapMode.toggle()
                     }
                 }
-                if state.uiContext == 1 && shortcuts.hasTractor {
-                    SVMenuPill(title: "Tractor", symbol: "car.fill") {
-                        shortcuts.closeMenuThenPress(scancode: 42, keycode: 8) // Backspace
+                if state.uiContext == 1 && (shortcuts.hasTractor || shortcuts.hasAutomate) {
+                    HStack(spacing: 8) {
+                        if shortcuts.hasAutomate {
+                            SVMenuPill(title: "Machines", symbol: "gearshape.2.fill") {
+                                shortcuts.closeMenuThenPress(scancode: 24, keycode: 117) // U
+                            }
+                        }
+                        if shortcuts.hasTractor {
+                            SVMenuPill(title: "Tractor", symbol: "car.fill") {
+                                shortcuts.closeMenuThenPress(scancode: 42, keycode: 8) // Backspace
+                            }
+                        }
                     }
                 }
-                if state.uiContext == 1 && shortcuts.hasAutomate {
-                    SVMenuPill(title: "Machines", symbol: "gearshape.2.fill") {
-                        shortcuts.closeMenuThenPress(scancode: 24, keycode: 117) // U
+                if state.uiContext == 1 && shortcuts.hasQuickSave {
+                    HStack(spacing: 8) {
+                        // Loading throws away anything done since the last quick save, so ask for a second tap.
+                        SVMenuPill(title: confirmingLoad ? "Sure?" : "Load", symbol: "arrow.counterclockwise", highlighted: confirmingLoad) {
+                            if confirmingLoad {
+                                confirmingLoad = false
+                                shortcuts.closeMenuThenPress(scancode: 64, keycode: 1_073_741_888) // F7
+                            } else {
+                                confirmingLoad = true
+                                DispatchQueue.main.asyncAfter(deadline: .now() + 3) { confirmingLoad = false }
+                            }
+                        }
+                        SVMenuPill(title: "Save", symbol: "square.and.arrow.down.fill") {
+                            shortcuts.closeMenuThenPress(scancode: 62, keycode: 1_073_741_886) // F5
+                        }
                     }
                 }
                 if state.uiContext != 0 && state.uiContext != 2 && state.uiContext != 4 {
@@ -294,6 +316,7 @@ final class SVModShortcuts: ObservableObject {
 
     @Published private(set) var hasTractor = false
     @Published private(set) var hasAutomate = false
+    @Published private(set) var hasQuickSave = false
     private var pendingKey: (scancode: Int32, keycode: Int32)?
     private var pendingDeadline = Date.distantPast
 
@@ -302,9 +325,11 @@ final class SVModShortcuts: ObservableObject {
         DispatchQueue.global(qos: .utility).async {
             let tractor = Self.isInstalled("Pathoschild.TractorMod", in: modsURL)
             let automate = Self.isInstalled("Pathoschild.Automate", in: modsURL)
+            let quickSave = Self.isInstalled("DLX.QuickSave", in: modsURL) || Self.isInstalled("QuickSave", in: modsURL)
             DispatchQueue.main.async {
                 self.hasTractor = tractor
                 self.hasAutomate = automate
+                self.hasQuickSave = quickSave
             }
         }
     }
