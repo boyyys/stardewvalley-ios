@@ -1183,6 +1183,24 @@ static void stage_runtime_directories(void) {
         strlcpy(g_mods_dir, mods.fileSystemRepresentation, sizeof(g_mods_dir));
         g_verbose = [fm fileExistsAtPath:[dotnet stringByAppendingPathComponent:@"verbose"]];
 
+        // Keep the logs from the last time the game ran: after a crash the game gets reopened, which
+        // would otherwise overwrite the only record of what went wrong.
+        for (NSString *name in @[ @"bridge.log", @"console.log" ]) {
+            NSString *current = [dotnet stringByAppendingPathComponent:name];
+            NSString *lastTime = [dotnet stringByAppendingPathComponent:
+                [[name stringByDeletingPathExtension] stringByAppendingString:@"-last-time.log"]];
+            if ([fm fileExistsAtPath:current]) {
+                [fm removeItemAtPath:lastTime error:nil];
+                [fm moveItemAtPath:current toPath:lastTime error:nil];
+            }
+        }
+        NSString *smapiLog = [errorLogs stringByAppendingPathComponent:@"SMAPI-latest.txt"];
+        if ([fm fileExistsAtPath:smapiLog]) {
+            NSString *smapiLastTime = [errorLogs stringByAppendingPathComponent:@"SMAPI-last-time.txt"];
+            [fm removeItemAtPath:smapiLastTime error:nil];
+            [fm copyItemAtPath:smapiLog toPath:smapiLastTime error:nil];
+        }
+
         NSString *logPath = [dotnet stringByAppendingPathComponent:@"bridge.log"];
         g_log_file = fopen(logPath.fileSystemRepresentation, "w");
         sv_blog("SVMono %s (Mono %s) starting", BRIDGE_VERSION, RUNTIME_VERSION);

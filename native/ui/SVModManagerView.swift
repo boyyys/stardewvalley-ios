@@ -1116,12 +1116,15 @@ private struct SVLogViewerView: View {
     let store: SVModStore
     @State private var selectedLog = 0
     @State private var logText = ""
+    /// Show the logs from the run before this one, e.g. the run that crashed.
+    @State private var lastTime = false
 
     private var logFiles: [(String, URL)] {
-        [
-            ("SMAPI", store.docsURL.appendingPathComponent("StardewValley/ErrorLogs/SMAPI-latest.txt")),
-            ("console", store.dotnetURL.appendingPathComponent("console.log")),
-            ("bridge", store.dotnetURL.appendingPathComponent("bridge.log")),
+        let suffix = lastTime ? "-last-time" : ""
+        return [
+            ("SMAPI", store.docsURL.appendingPathComponent("StardewValley/ErrorLogs/SMAPI\(lastTime ? "-last-time" : "-latest").txt")),
+            ("console", store.dotnetURL.appendingPathComponent("console\(suffix).log")),
+            ("bridge", store.dotnetURL.appendingPathComponent("bridge\(suffix).log")),
             ("Compatibility", store.reportURL),
         ]
     }
@@ -1135,6 +1138,10 @@ private struct SVLogViewerView: View {
             }
             .pickerStyle(.segmented)
             .padding(.horizontal)
+
+            Toggle("From the last time the game ran (use after a crash)", isOn: $lastTime)
+                .font(.caption)
+                .padding(.horizontal)
 
             ScrollView {
                 Text(logText.isEmpty ? "(This log file is empty)" : logText)
@@ -1152,6 +1159,7 @@ private struct SVLogViewerView: View {
         }
         .onAppear { loadSelected() }
         .onChange(of: selectedLog) { _ in loadSelected() }
+        .onChange(of: lastTime) { _ in loadSelected() }
     }
 
     private func loadSelected() {
