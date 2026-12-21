@@ -515,6 +515,26 @@ public static class MemoryPressureGuard
         PerformDeepMemoryPurge(reason, userInitiated: false, allowTempContentUnload: false);
     }
 
+    /// <summary>
+    /// Called on the game thread right before the iPhone keyboard opens for a name box. The keyboard
+    /// needs memory of its own, and the busiest moments (an event right after a big SVE save loads)
+    /// can leave too little, so iOS would close the game. Writes a note to bridge.log either way so a
+    /// crash at a keyboard can be told apart from other crashes.
+    /// </summary>
+    public static void PrepareForKeyboard(string boxType)
+    {
+        if (!OperatingSystem.IsIOS())
+            return;
+        try
+        {
+            NativeGetMemoryStats(out int fpBefore, out int availMb, out int warn);
+            LogToBridge($"[SVMono.Keyboard] opening the keyboard for {boxType}: footprint {fpBefore} MB, {availMb} MB left");
+            if (warn != 0 || (availMb > 0 && availMb < 1500))
+                RunReclaim("before-keyboard", fpBefore, deepPass: true);
+        }
+        catch { }
+    }
+
     private static void RunReclaim(string reason, int fpBeforeMb, bool deepPass)
     {
         if (Interlocked.CompareExchange(ref reclaimInProgress, 1, 0) != 0)
@@ -549,11 +569,12 @@ public static class MemoryPressureGuard
                 NativeGetMemoryStats(out int fpAfterMb, out int availAfterMb, out _);
                 int freed = fpBeforeMb - fpAfterMb;
                 RecordReclaimOutcome(fpAfterMb, freed);
-                if (freed >= 32 || reason.StartsWith("post-", StringComparison.Ordinal) || reason.StartsWith("ios-", StringComparison.Ordinal))
+                if (freed >= 32 || reason.StartsWith("post-", StringComparison.Ordinal) || reason.StartsWith("ios-", StringComparison.Ordinal)
+                    || reason.StartsWith("before-", StringComparison.Ordinal))
                 {
                     string line = $"[SVMono.MemGuard] Reclaimed {freed} MB ({reason}): footprint {fpBeforeMb} -> {fpAfterMb} MB (avail {availAfterMb} MB)";
                     Console.WriteLine(line);
-                    if (deepPass || freed >= 64)
+                    if (deepPass || freed >= 64 || reason.StartsWith("before-", StringComparison.Ordinal))
                         LogToBridge(line);
                 }
             }

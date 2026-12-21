@@ -1460,6 +1460,7 @@ public static partial class MobileTouchController
                         initial = s;
                 }
                 catch { }
+                MemoryPressureGuard.PrepareForKeyboard(sub.GetType().Name);
                 NativePromptTextInput("Enter text", initial);
             }
         }

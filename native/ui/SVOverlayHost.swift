@@ -764,32 +764,59 @@ final class SVOverlayHost {
         }
     }
 
-    func promptTextInput(title: String, initialText: String) {
+    func promptTextInput(title: String, initialText: String, attempt: Int = 0) {
         DispatchQueue.main.async {
             guard !self.isPromptingText, let presenter = self.topPresenter() else { return }
+            // A box closing or another sheet still animating away can't show a new box yet. Wait for it
+            // instead of presenting on a screen that is leaving (which shows nothing and leaves the
+            // keyboard unable to open again).
+            if presenter.isBeingDismissed || presenter.isBeingPresented || presenter is UIAlertController {
+                if attempt < 10 {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
+                        self.promptTextInput(title: title, initialText: initialText, attempt: attempt + 1)
+                    }
+                } else {
+                    sv_bridge_log_line("[SVMono.Keyboard] gave up opening the keyboard: the screen was busy")
+                }
+                return
+            }
             self.isPromptingText = true
+            sv_bridge_log_line("[SVMono.Keyboard] showing the text box")
             let alert = UIAlertController(title: title.isEmpty ? "Enter text" : title, message: nil, preferredStyle: .alert)
             alert.addTextField { tf in
                 tf.text = initialText
                 tf.clearButtonMode = .whileEditing
                 tf.returnKeyType = .done
+                tf.autocorrectionType = .no
+                tf.spellCheckingType = .no
             }
             alert.addAction(UIAlertAction(title: "Cancel", style: .cancel) { _ in
                 self.isPromptingText = false
+                sv_bridge_log_line("[SVMono.Keyboard] text box cancelled")
             })
-            alert.addAction(UIAlertAction(title: "OK", style: .default) { _ in
+            let ok = UIAlertAction(title: "OK", style: .default) { [weak alert] _ in
                 self.isPromptingText = false
-                let newText = alert.textFields?.first?.text ?? ""
-                // Clear existing characters if initial text differed, then send new UTF-8 text.
-                for _ in 0..<initialText.count {
+                let newText = alert?.textFields?.first?.text ?? ""
+                sv_bridge_log_line("[SVMono.Keyboard] text box OK")
+                // The game deletes one UTF-16 unit per backspace, so count those (an emoji is two).
+                for _ in 0..<initialText.utf16.count {
                     sv_input_push_key(42, 8, 1) // SDL_SCANCODE_BACKSPACE, SDLK_BACKSPACE
                     sv_input_push_key(42, 8, 0)
                 }
                 if !newText.isEmpty {
                     newText.withCString { cstr in sv_input_push_text(cstr) }
                 }
-            })
+            }
+            alert.addAction(ok)
+            alert.preferredAction = ok // the keyboard's Done key means OK
             presenter.present(alert, animated: true)
+            // If iOS refused to show it, don't block the keyboard from ever opening again.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { [weak alert] in
+                if let alert, alert.presentingViewController == nil, !alert.isBeingPresented, self.isPromptingText {
+                    self.isPromptingText = false
+                    sv_bridge_log_line("[SVMono.Keyboard] the text box didn't appear; ready to try again")
+                }
+            }
         }
     }
 
