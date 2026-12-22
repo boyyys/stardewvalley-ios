@@ -1790,8 +1790,58 @@ static int sv_SDL_GL_SetAttribute(SDL_GLattr attr, int value) {
     }
 }
 
+// ---- SDL's own keyboard handling (crash fix) --------------------------------
+// The game makes a throwaway SDL window at startup and then the real one (MonoGame does this). SDL's
+// view controller for the throwaway window can stay alive holding a pointer to the freed window, and
+// it still listens for the iPhone keyboard. When a name box brought the keyboard up, that stale
+// controller read freed memory and crashed in -[SDL_uikitviewcontroller updateKeyboard] (fine early
+// on, a crash once that memory had been reused, e.g. naming the pet after loading a big farm).
+// This app never uses SDL's own keyboard - text goes through our own box and synthesized
+// SDL_TEXTINPUT events - so SDL's view controllers ignore keyboard show/hide, and updateKeyboard
+// only runs for the live window's controller.
+static IMP g_sdl_update_keyboard_orig;
+
+static void sv_sdl_ignore_keyboard_note(id self, SEL cmd, NSNotification *note) {
+    (void)self; (void)cmd; (void)note;
+}
+
+static void sv_sdl_guarded_update_keyboard(id self, SEL cmd) {
+    UIWindow *live = sv_get_uikit_window(NULL);
+    if (!live || live.rootViewController != self)
+        return;
+    if (g_sdl_update_keyboard_orig)
+        ((void (*)(id, SEL))g_sdl_update_keyboard_orig)(self, cmd);
+}
+
+static void sv_disable_sdl_keyboard_observers(void) {
+    static int done;
+    if (done)
+        return;
+    done = 1;
+    Class cls = NSClassFromString(@"SDL_uikitviewcontroller");
+    if (!cls) {
+        sv_blog("SDL keyboard: SDL_uikitviewcontroller not found; nothing to patch");
+        return;
+    }
+    const char *names[] = { "keyboardWillShow:", "keyboardDidShow:", "keyboardWillHide:", "keyboardDidHide:" };
+    int hooked = 0;
+    for (size_t i = 0; i < sizeof(names) / sizeof(names[0]); i++) {
+        SEL sel = sel_registerName(names[i]);
+        if (class_getInstanceMethod(cls, sel)) {
+            class_replaceMethod(cls, sel, (IMP)sv_sdl_ignore_keyboard_note, "v@:@");
+            hooked++;
+        }
+    }
+    SEL updateSel = sel_registerName("updateKeyboard");
+    if (class_getInstanceMethod(cls, updateSel))
+        g_sdl_update_keyboard_orig = class_replaceMethod(cls, updateSel, (IMP)sv_sdl_guarded_update_keyboard, "v@:");
+    sv_blog("SDL keyboard: SDL's view controllers ignore the iPhone keyboard (%d notifications%s)",
+            hooked, g_sdl_update_keyboard_orig ? ", updateKeyboard limited to the live window" : "");
+}
+
 static SDL_Window *sv_SDL_CreateWindow(const char *title, int x, int y, int w, int h, Uint32 flags) {
     (void)x; (void)y; (void)w; (void)h; (void)flags;
+    sv_disable_sdl_keyboard_observers();
     sv_install_landscape_delegate_hook();
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_ES);
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
