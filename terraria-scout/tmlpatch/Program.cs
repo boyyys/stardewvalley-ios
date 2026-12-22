@@ -1,7 +1,9 @@
-// Turns the listed void methods of an assembly into no-ops (used to skip tModLoader startup
-// code that only works on Microsoft's CoreCLR runtime, e.g. hooks on its internal stack-trace
-// methods, so the rest can be tested on Mono).
-// Usage: tmlpatch <in.dll> <out.dll> <Namespace.Type::Method>...
+// Small edits to a compiled assembly, so tModLoader and its libraries can run on Mono.
+// Usage: tmlpatch <in.dll> <out.dll> <edit>...
+//   Namespace.Type::Method                 makes a void method do nothing (e.g. startup code that
+//                                          only works on Microsoft's CoreCLR runtime)
+//   call:Type::Method=<dll>|Type::Method   calls another assembly's static method first
+//   str:Type::Method=old|new               changes a text constant used in a method
 using System;
 using System.IO;
 using System.Linq;
@@ -45,6 +47,25 @@ foreach (string spec in args.Skip(2))
         var il = target.Body.GetILProcessor();
         il.InsertBefore(target.Body.Instructions[0], il.Create(OpCodes.Call, asm.MainModule.ImportReference(calleeDef)));
         Console.WriteLine($"call {calleeDef.FullName} at the start of {target.FullName}");
+        continue;
+    }
+    if (spec.StartsWith("str:"))
+    {
+        string[] halves = spec.Substring(4).Split('=');
+        string[] where = halves[0].Split("::");
+        string[] change = halves[1].Split('|');
+        var users = (asm.MainModule.GetType(where[0])?.Methods.Where(m => m.Name == where[1] && m.HasBody) ?? Enumerable.Empty<MethodDefinition>())
+            .SelectMany(m => m.Body.Instructions)
+            .Where(i => i.OpCode == OpCodes.Ldstr && (string)i.Operand == change[0]).ToList();
+        if (users.Count == 0)
+        {
+            Console.Error.WriteLine($"not found: {spec}");
+            failed++;
+            continue;
+        }
+        foreach (var i in users)
+            i.Operand = change[1];
+        Console.WriteLine($"{halves[0]}: \"{change[0]}\" -> \"{change[1]}\" ({users.Count}x)");
         continue;
     }
     string[] parts = spec.Split("::");

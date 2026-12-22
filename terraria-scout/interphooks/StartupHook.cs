@@ -8,7 +8,14 @@
 // MonoMod's own hook chains, trampolines and IL edits are unchanged; only the last step, "make
 // calls to A go to B", is done by the interpreter.
 //
-// Loaded with DOTNET_STARTUP_HOOKS before tModLoader's Main runs.
+// The test workflow makes tModLoader's Main call Initialize first (tmlpatch call:...).
+//
+// Environment:
+//   INTERPHOOKS_MODE     interp (default)  hooks through the interpreter redirect
+//                        native            MonoMod's own machine-code hooks (Mono with JIT)
+//                        log               like native, and lists the hooked methods
+//   INTERPHOOKS_LOG      file for the list of hooked methods
+//   INTERPHOOKS_RESOLVE  1: hand out loaded mod assemblies by name (see ResolveModAssembly)
 
 using System;
 using System.Collections.Generic;
@@ -26,34 +33,44 @@ public static class StartupHook
 {
     public static void Initialize()
     {
-        string? libraries = Environment.GetEnvironmentVariable("TML_LIBRARIES");
-        if (libraries != null)
-            AssemblyLoadContext.Default.Resolving += (context, name) => FindLibrary(context, name, libraries);
+        if (Environment.GetEnvironmentVariable("INTERPHOOKS_RESOLVE") == "1")
+            AppDomain.CurrentDomain.AssemblyResolve += ResolveModAssembly;
         Install();
     }
 
-    // MonoMod lives in tModLoader's Libraries folder; the startup hook runs before tModLoader
-    // has set up its own lookups.
-    private static Assembly? FindLibrary(AssemblyLoadContext context, AssemblyName name, string libraries)
+    // MonoMod's Cecil generator writes each hook's helper method into a small assembly of its own
+    // and loads it with Assembly.Load(byte[]), which gives it a load context of its own. When that
+    // helper mentions a mod's type, the runtime looks for the mod's assembly there and in the
+    // default context, but tModLoader loads every mod into the mod's own context, so it isn't
+    // found ("Could not load file or assembly 'CalamityMod'"). AssemblyResolve is the runtime's
+    // last question before giving up; answer it with the newest loaded assembly of that name.
+    private static Assembly? ResolveModAssembly(object? sender, ResolveEventArgs args)
     {
-        var matches = Directory.EnumerateFiles(libraries, name.Name + ".dll", SearchOption.AllDirectories)
-            .Where(p => !p.Contains(Path.DirectorySeparatorChar + "ref" + Path.DirectorySeparatorChar))
-            .Select(p => (path: p, version: AssemblyName.GetAssemblyName(p).Version))
-            .OrderByDescending(m => m.version)
-            .ToList();
-        var best = matches.FirstOrDefault(m => name.Version == null || m.version == name.Version);
-        if (best.path == null && matches.Count > 0)
-            best = matches[0];
-        return best.path == null ? null : context.LoadFromAssemblyPath(best.path);
+        string? name = new AssemblyName(args.Name).Name;
+        Assembly? found = null;
+        foreach (AssemblyLoadContext context in AssemblyLoadContext.All)
+            if (context != AssemblyLoadContext.Default)
+                foreach (Assembly assembly in context.Assemblies)
+                    if (assembly.GetName().Name == name)
+                        found = assembly;
+        if (found != null && Interlocked.Increment(ref resolved) <= 3)
+            Console.WriteLine($"[interp-hooks] resolved {name} for {args.RequestingAssembly?.GetName().Name ?? "?"}");
+        return found;
     }
+
+    private static int resolved;
 
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static void Install()
     {
-        // INTERPHOOKS_MODE=log: keep MonoMod's normal factory and only record which methods get
-        // hooked (one line each in INTERPHOOKS_LOG), to know what must stay out of AOT.
+        string mode = Environment.GetEnvironmentVariable("INTERPHOOKS_MODE") ?? "interp";
+        if (mode == "native")
+        {
+            Console.WriteLine("[interp-hooks] using MonoMod's own hooks");
+            return;
+        }
         string? log = Environment.GetEnvironmentVariable("INTERPHOOKS_LOG");
-        if (Environment.GetEnvironmentVariable("INTERPHOOKS_MODE") == "log" && log != null)
+        if (mode == "log" && log != null)
         {
             DetourFactory.SetCurrentFactory(inner => new LoggingDetourFactory(inner, log));
             Console.WriteLine("[interp-hooks] logging hook targets to " + log);

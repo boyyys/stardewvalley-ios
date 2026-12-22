@@ -6,6 +6,15 @@ name: Terraria scout 2 (precompiled code + interpreter hooks)
 #  - runs the same medium-world generation with: the normal runtime, Mono's JIT, Mono's
 #    interpreter, and precompiled (AOT) code + interpreter, the way an iPhone runs
 #  - with Calamity, applies its hooks through the interpreter redirect (interphooks)
+#  - a run with mods only passes if check_mods.py finds the mod's own blocks in the saved world
+#    (tModLoader quietly turns off a mod that fails to load and still makes a world)
+#
+# Matrix keys: runtime (clr | jit | interp | aot), mods (vanilla | calamity), limit (seconds),
+#   hooks    who applies the mods' hooks: '' (MonoMod itself), native (same, with the adapter
+#            loaded), interp (interpreter redirect), log (native + list of hooked methods)
+#   dmd      how MonoMod makes its helper methods on Mono: dm (DynamicMethod) or cecil
+#   resolve  true: the adapter hands out loaded mod assemblies by name
+#   env      extra environment variables, separated by spaces
 # Uses no game files: tModLoader is a public GitHub download, mods come from the Workshop.
 
 on:
@@ -55,9 +64,10 @@ jobs:
           name: tml-payload
           path: ${{ runner.temp }}/payload.tgz
           compression-level: 0
+          retention-days: 1
 
   scout:
-    name: ${{ matrix.runtime }} / ${{ matrix.mods }}
+    name: ${{ matrix.runtime }} / ${{ matrix.mods }} ${{ matrix.dmd }} ${{ matrix.resolve && 'resolve' || '' }} ${{ matrix.env }}
     needs: [build-mono, prepare]
     runs-on: macos-15-intel
     timeout-minutes: 170
@@ -65,13 +75,12 @@ jobs:
       fail-fast: false
       matrix:
         include: ${{ fromJSON(inputs.matrix != '' && inputs.matrix || '[
-          {"runtime":"clr","mods":"vanilla","hooks":false,"limit":1500},
-          {"runtime":"clr","mods":"calamity","hooks":false,"limit":1500},
-          {"runtime":"jit","mods":"calamity","hooks":false,"limit":3000},
-          {"runtime":"interp","mods":"vanilla","hooks":false,"limit":9000},
-          {"runtime":"interp","mods":"calamity","hooks":true,"limit":9000},
-          {"runtime":"aot","mods":"vanilla","hooks":false,"limit":9000},
-          {"runtime":"aot","mods":"calamity","hooks":true,"limit":9000}]') }}
+          {"runtime":"clr","mods":"vanilla","hooks":"","limit":1500},
+          {"runtime":"clr","mods":"calamity","hooks":"","limit":1500},
+          {"runtime":"jit","mods":"calamity","hooks":"native","dmd":"dm","limit":3000},
+          {"runtime":"interp","mods":"calamity","hooks":"interp","dmd":"dm","limit":9000},
+          {"runtime":"aot","mods":"vanilla","hooks":"","limit":3000},
+          {"runtime":"aot","mods":"calamity","hooks":"interp","dmd":"dm","limit":6000}]') }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
@@ -102,6 +111,12 @@ jobs:
           dotnet "$W/tmlpatch/tmlpatch.dll" "$W/tml/tModLoader.dll" "$W/tModLoader.patched.dll" \
             "Terraria.ModLoader.Engine.LoggingHooks::Init"
           mv "$W/tModLoader.patched.dll" "$W/tml/tModLoader.dll"
+          # MonoMod reads a DynamicMethod's handle from its private field "mhandle", which .NET's
+          # Mono calls "_mhandle"; without it MonoMod can't use DynamicMethods here at all.
+          CORE=$(find "$W/tml/Libraries" -name MonoMod.Core.dll -path '*lib*' | sort -V | tail -1)
+          dotnet "$W/tmlpatch/tmlpatch.dll" "$CORE" "$W/MonoMod.Core.patched.dll" \
+            "str:MonoMod.Core.Platforms.Runtimes.MonoRuntime::.cctor=mhandle|_mhandle"
+          mv "$W/MonoMod.Core.patched.dll" "$CORE"
       - name: Build the interpreter hook adapter
         if: matrix.hooks
         run: |
@@ -152,41 +167,36 @@ jobs:
             interp) DOTNET="$W/dotnet-mono/dotnet"; export MONO_ENV_OPTIONS=--interpreter ;;
             aot) DOTNET="$W/dotnet-mono/dotnet"; export MONO_ENV_OPTIONS=--full-aot-interp ;;
           esac
-          if [ "${{ matrix.hooks }}" = true ]; then
-            # tModLoader's libraries (MonoMod) are already on the startup path through
-            # tModLoader.runtimeconfig.dev.json; an extra resolver made assembly resolution run
-            # before tModLoader hooks it, which broke loading mods by name.
-            export INTERPHOOKS_LOG="$W/hook-targets.txt"
+          if [ -n "${{ matrix.hooks }}" ]; then
+            export INTERPHOOKS_MODE="${{ matrix.hooks }}" INTERPHOOKS_LOG="$W/hook-targets.txt"
+            [ "${{ matrix.resolve }}" = true ] && export INTERPHOOKS_RESOLVE=1
           fi
+          case "${{ matrix.dmd }}" in
+            dm) export MONOMOD_DMDType=dynamicmethod ;;
+            cecil) export MONOMOD_DMDType=cecil ;;
+          esac
           # Extra environment for this run, e.g. MONOMOD_DMDType=dynamicmethod
           for kv in ${{ matrix.env || '' }}; do export "$kv"; echo "env: $kv"; done
           cd "$W/tml"
           python3 "$GITHUB_WORKSPACE/terraria-scout/run_server.py" "$W/run" ${{ matrix.limit }} \
             "$DOTNET" tModLoader.dll -server -nosteam -tmlsavedirectory "$W/save" \
             -world "$W/save/Worlds/Bench.wld" -autocreate 2 -worldname Bench -seed 1234 -players 1 -noupnp
-      - name: Results
-        if: always()
+      - name: Were the mods really loaded?
+        if: always() && matrix.mods != 'vanilla'
         run: |
           W="$RUNNER_TEMP/w"
-          echo "===== tModLoader $(cat "$W/tml-version.txt" 2>/dev/null), ${{ matrix.runtime }} / ${{ matrix.mods }}"
-          cat "$W/run.summary" 2>/dev/null || true
-          if [ -f "$W/hook-targets.txt" ]; then
-            echo "===== hook targets: $(wc -l < "$W/hook-targets.txt") methods; by assembly:"
-            cut -f1 "$W/hook-targets.txt" | sort | uniq -c
-            echo "--- by class (top 40)"; cut -f1,2 "$W/hook-targets.txt" | sort | uniq -c | sort -rn | head -40
-            echo "--- all"; cat "$W/hook-targets.txt"
-          fi
-          echo "===== interp-hooks"
-          grep -h "\[interp-hooks\]" "$W/run.out" 2>/dev/null | head -80 || true
-          echo "===== console (first 80 and last 150 lines)"
-          head -80 "$W/run.out" 2>/dev/null || true
-          echo "..."
-          tail -150 "$W/run.out" 2>/dev/null || true
-          for f in $(find "$W/tml" "$W/save" -name '*.log' -not -name '*.aot.log' 2>/dev/null); do
-            echo "===== $f ($(wc -l < "$f") lines)"
-            grep -nE "ERROR|FATAL|Exception" "$f" | head -60 || true
-            n=$(grep -n "FileNotFoundException\|TypeLoadException\|MissingMethodException" "$f" | head -1 | cut -d: -f1)
-            if [ -n "$n" ]; then echo "--- first load failure, full trace"; sed -n "$((n>3?n-3:1)),$((n+45))p" "$f"; fi
-            echo "--- last 50 lines"
-            tail -50 "$f"
-          done
+          python3 terraria-scout/check_mods.py "$W/run.out" "$W/tml/tModLoader-Logs" "$W/save/Worlds/Bench.twld" CalamityMod
+      - name: Results
+        if: always()
+        run: bash terraria-scout/results.sh "$RUNNER_TEMP/w" "${{ matrix.runtime }} / ${{ matrix.mods }}"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: logs-${{ strategy.job-index }}-${{ matrix.runtime }}-${{ matrix.mods }}
+          retention-days: 14
+          path: |
+            ${{ runner.temp }}/w/run.out
+            ${{ runner.temp }}/w/run.summary
+            ${{ runner.temp }}/w/hook-targets.txt
+            ${{ runner.temp }}/w/tml/tModLoader-Logs/server.log
+            ${{ runner.temp }}/w/save/Worlds/Bench.twld
