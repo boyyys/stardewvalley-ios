@@ -114,7 +114,8 @@ jobs:
           # Install it from tModLoader's own Main instead of as a .NET startup hook (a startup hook
           # broke loading mods by name): the adapter goes where the runtime finds it at startup,
           # and Main calls it first.
-          for d in "$W/dotnet-mono" "$W/dotnet-clr"; do cp "$W/interphooks/interphooks.dll" "$d/shared/Microsoft.NETCore.App/$DOTNET_VERSION/"; done
+          cp "$W/interphooks/interphooks.dll" "$W/tml/"
+          python3 terraria-scout/add_to_deps.py "$W/tml/tModLoader.deps.json" interphooks
           dotnet "$W/tmlpatch/tmlpatch.dll" "$W/tml/tModLoader.dll" "$W/tModLoader.patched.dll" \
             "call:Terraria.MonoLaunch::Main=$W/interphooks/interphooks.dll|StartupHook::Initialize"
           mv "$W/tModLoader.patched.dll" "$W/tml/tModLoader.dll"
