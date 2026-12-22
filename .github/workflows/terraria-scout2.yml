@@ -38,7 +38,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: out-mono
-          key: mono-osx-x64-scout-${{ hashFiles('mono/patch-mono.ps1', 'terraria-scout/build_mono_osx_x64.sh') }}
+          key: mono-osx-x64-scout-${{ hashFiles('mono/patch-mono.ps1', 'terraria-scout/build_mono_osx_x64.sh', 'terraria-scout/patch_mono_terraria.py') }}
       - name: Build patched Mono for Intel macOS
         if: steps.cache.outputs.cache-hit != 'true'
         run: bash terraria-scout/build_mono_osx_x64.sh out-mono
@@ -53,12 +53,33 @@ jobs:
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
       - name: Download tModLoader and mods
         run: |
           bash terraria-scout/prepare.sh "$RUNNER_TEMP/w" calamity
-          tar -czf "$RUNNER_TEMP/payload.tgz" -C "$RUNNER_TEMP/w" tml save tml-version.txt
-          ls -la "$RUNNER_TEMP/payload.tgz"
           find "$RUNNER_TEMP/w/tml/Libraries" -name 'MonoMod*.dll' | sort
+      - name: List the methods the mods hook
+        # Loads the mods once on the normal runtime. Those methods can't be precompiled.
+        run: |
+          W="$RUNNER_TEMP/w"
+          cp -a "$W/tml" "$W/tml-list" && cp -a "$W/save" "$W/save-list"
+          dotnet build terraria-scout/tmlpatch/tmlpatch.csproj -c Release -o "$W/tmlpatch" --nologo -v q
+          bash terraria-scout/install_adapter.sh "$W" "$W/tml-list"
+          cd "$W/tml-list"
+          RUN_UNTIL='Creating world' INTERPHOOKS_MODE=log INTERPHOOKS_LOG="$W/hook-list.txt" \
+            python3 "$GITHUB_WORKSPACE/terraria-scout/run_server.py" "$W/list" 600 \
+            dotnet tModLoader.dll -server -nosteam -tmlsavedirectory "$W/save-list" \
+            -world "$W/save-list/Worlds/Bench.wld" -autocreate 2 -worldname Bench -seed 1234 -players 1 -noupnp
+          grep -c "added by CalamityMod" "$W/tml-list/tModLoader-Logs/server.log"
+          sort -u -o "$W/hook-list.txt" "$W/hook-list.txt"
+          echo "hooked methods by assembly:"; cut -f1 "$W/hook-list.txt" | sort | uniq -c
+          cat "$W/hook-list.txt"
+      - name: Pack
+        run: |
+          tar -czf "$RUNNER_TEMP/payload.tgz" -C "$RUNNER_TEMP/w" tml save tml-version.txt hook-list.txt
+          ls -la "$RUNNER_TEMP/payload.tgz"
       - uses: actions/upload-artifact@v4
         with:
           name: tml-payload
@@ -109,31 +130,27 @@ jobs:
           W="$RUNNER_TEMP/w"
           dotnet build terraria-scout/tmlpatch/tmlpatch.csproj -c Release -o "$W/tmlpatch" --nologo -v q
           dotnet "$W/tmlpatch/tmlpatch.dll" "$W/tml/tModLoader.dll" "$W/tModLoader.patched.dll" \
-            "Terraria.ModLoader.Engine.LoggingHooks::Init"
+            "Terraria.ModLoader.Engine.LoggingHooks::Init" \
+            "nohook:Terraria.ModLoader.Core.AssemblyManager/AssemblyRedirects::.cctor"
           mv "$W/tModLoader.patched.dll" "$W/tml/tModLoader.dll"
+          # The hook left out above makes the class library accept a mod library under another name
+          # than the one asked for (Ionic.Zip.Reduced is called DotNetZip now). The class library is
+          # precompiled on a phone, where it can't be hooked, so change its check directly.
+          FW=$(cat "$W/mono-fw.txt")
+          dotnet "$W/tmlpatch/tmlpatch.dll" "$FW/System.Private.CoreLib.dll" "$W/CoreLib.patched.dll" \
+            "forward:System.Runtime.Loader.AssemblyLoadContext::ValidateAssemblyNameWithSimpleName=System.Runtime.Loader.AssemblyLoadContext::GetRuntimeAssembly"
+          mv "$W/CoreLib.patched.dll" "$FW/System.Private.CoreLib.dll"
           # MonoMod reads a DynamicMethod's handle from its private field "mhandle", which .NET's
           # Mono calls "_mhandle"; without it MonoMod can't use DynamicMethods here at all.
           CORE=$(find "$W/tml/Libraries" -name MonoMod.Core.dll -path '*lib*' | sort -V | tail -1)
           dotnet "$W/tmlpatch/tmlpatch.dll" "$CORE" "$W/MonoMod.Core.patched.dll" \
             "str:MonoMod.Core.Platforms.Runtimes.MonoRuntime::.cctor=mhandle|_mhandle"
           mv "$W/MonoMod.Core.patched.dll" "$CORE"
-      - name: Build the interpreter hook adapter
+      - name: Build and install the interpreter hook adapter
         if: matrix.hooks
         run: |
           W="$RUNNER_TEMP/w"
-          CORE=$(find "$W/tml/Libraries" -name MonoMod.Core.dll -path '*lib*' | sort -V | tail -1)
-          UTILS=$(find "$W/tml/Libraries" -name MonoMod.Utils.dll -path '*lib*' | sort -V | tail -1)
-          echo "MonoMod.Core: $CORE"; echo "MonoMod.Utils: $UTILS"
-          dotnet build terraria-scout/interphooks/interphooks.csproj -c Release -o "$W/interphooks" --nologo -v q \
-            -p:MonoModCore="$CORE" -p:MonoModUtils="$UTILS"
-          # Install it from tModLoader's own Main instead of as a .NET startup hook (a startup hook
-          # broke loading mods by name): the adapter goes where the runtime finds it at startup,
-          # and Main calls it first.
-          cp "$W/interphooks/interphooks.dll" "$W/tml/"
-          python3 terraria-scout/add_to_deps.py "$W/tml/tModLoader.deps.json" interphooks
-          dotnet "$W/tmlpatch/tmlpatch.dll" "$W/tml/tModLoader.dll" "$W/tModLoader.patched.dll" \
-            "call:Terraria.MonoLaunch::Main=$W/interphooks/interphooks.dll|StartupHook::Initialize"
-          mv "$W/tModLoader.patched.dll" "$W/tml/tModLoader.dll"
+          bash terraria-scout/install_adapter.sh "$W" "$W/tml"
       - name: Precompile (AOT)
         if: matrix.runtime == 'aot'
         run: |
@@ -143,6 +160,12 @@ jobs:
           for d in $(find "$W/tml/Libraries" -name '*.dll' -exec dirname {} \; | sort -u); do SEARCH="$SEARCH:$d"; done
           FNA=$(find "$W/tml/Libraries" -name FNA.dll | head -1)
           RELOGIC=$(find "$W/tml/Libraries" -name ReLogic.dll | head -1)
+          if [ "${{ matrix.mods }}" != vanilla ]; then
+            for dll in "$W/tml/tModLoader.dll" ${FNA:+"$FNA"} ${RELOGIC:+"$RELOGIC"}; do
+              dotnet "$W/tmlpatch/tmlpatch.dll" "$dll" "$W/marked.dll" "interp:$W/hook-list.txt"
+              mv "$W/marked.dll" "$dll"
+            done
+          fi
           bash terraria-scout/aot.sh "$W/mono" "$FW" "$SEARCH" \
             "$FW/System.Private.CoreLib.dll" "$W/tml/tModLoader.dll" ${FNA:+"$FNA"} ${RELOGIC:+"$RELOGIC"}
       - name: Runtime check

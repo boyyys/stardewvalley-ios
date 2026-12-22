@@ -3,6 +3,8 @@
 started listening, timing each phase, then stops it.
 
 Usage: run_server.py <label> <timeout seconds> <command...>
+Environment: RUN_UNTIL=<regular expression> stops at the first matching line instead (e.g. once
+the mods are loaded).
 Writes <label>.out (stdout+stderr with elapsed-second stamps) and prints a summary.
 """
 import os
@@ -16,6 +18,7 @@ label, timeout = sys.argv[1], float(sys.argv[2])
 cmd = sys.argv[3:]
 
 DONE = re.compile(r"(Server started|Listening on port|Type 'help' for a list of commands)", re.I)
+UNTIL = re.compile(os.environ["RUN_UNTIL"]) if os.environ.get("RUN_UNTIL") else None
 MARKS = [
     ("mods_loading", re.compile(r"(Loading Mods|Finding Mods|Instantiating Mods)", re.I)),
     ("mods_loaded", re.compile(r"(Adding Recipes|Setting up\.\.\.|Mod Loading Complete|Finished loading)", re.I)),
@@ -60,6 +63,8 @@ def reader():
             for name, rx in MARKS:
                 if name not in marks and rx.search(line):
                     marks[name] = t
+            if UNTIL and UNTIL.search(line):
+                finished.set()
             if DONE.search(line):
                 marks.setdefault("server_started", t)
                 finished.set()

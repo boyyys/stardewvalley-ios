@@ -4,7 +4,15 @@
 //                                          only works on Microsoft's CoreCLR runtime)
 //   call:Type::Method=<dll>|Type::Method   calls another assembly's static method first
 //   str:Type::Method=old|new               changes a text constant used in a method
+//   forward:Type::Method=Type::Other       a static method only passes its first arguments on to
+//                                          another static method of the assembly
+//   nohook:Type::Method                    leaves out the MonoMod hooks created in a method
+//   interp:<list>                          keeps the methods in the list (lines of assembly, type,
+//                                          method, parameter types, separated by tabs; interphooks'
+//                                          log) in the interpreter: marks them NoInlining and
+//                                          NoOptimization, see patch_mono_terraria.py
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using Mono.Cecil;
@@ -47,6 +55,82 @@ foreach (string spec in args.Skip(2))
         var il = target.Body.GetILProcessor();
         il.InsertBefore(target.Body.Instructions[0], il.Create(OpCodes.Call, asm.MainModule.ImportReference(calleeDef)));
         Console.WriteLine($"call {calleeDef.FullName} at the start of {target.FullName}");
+        continue;
+    }
+    if (spec.StartsWith("forward:"))
+    {
+        string[] halves = spec.Substring(8).Split('=');
+        var from = FindMethod(halves[0]);
+        var to = FindMethod(halves[1]);
+        if (from == null || to == null || !from.IsStatic || !to.IsStatic || to.Parameters.Count > from.Parameters.Count)
+        {
+            Console.Error.WriteLine($"not found or not static: {spec}");
+            failed++;
+            continue;
+        }
+        from.Body.Instructions.Clear();
+        from.Body.ExceptionHandlers.Clear();
+        from.Body.Variables.Clear();
+        var il = from.Body.GetILProcessor();
+        for (int i = 0; i < to.Parameters.Count; i++)
+            il.Emit(OpCodes.Ldarg, from.Parameters[i]);
+        il.Emit(OpCodes.Call, to);
+        il.Emit(OpCodes.Ret);
+        Console.WriteLine($"{from.FullName} -> {to.FullName}");
+        continue;
+    }
+    if (spec.StartsWith("nohook:"))
+    {
+        var method = FindMethod(spec.Substring(7));
+        var creations = method?.Body.Instructions.Where(i => i.OpCode == OpCodes.Newobj && i.Operand is MethodReference r
+            && r.DeclaringType.FullName is "MonoMod.RuntimeDetour.Hook" or "MonoMod.RuntimeDetour.ILHook").ToList();
+        if (creations == null || creations.Count == 0)
+        {
+            Console.Error.WriteLine($"not found: {spec}");
+            failed++;
+            continue;
+        }
+        var il = method!.Body.GetILProcessor();
+        foreach (var creation in creations)
+        {
+            int count = ((MethodReference)creation.Operand).Parameters.Count;
+            creation.OpCode = OpCodes.Pop; // changed in place, so branches here still land
+            creation.Operand = null;
+            il.InsertAfter(creation, il.Create(OpCodes.Ldnull));
+            for (int i = 1; i < count; i++)
+                il.InsertAfter(creation, il.Create(OpCodes.Pop));
+        }
+        Console.WriteLine($"no hook: {method.FullName} ({creations.Count}x)");
+        continue;
+    }
+    if (spec.StartsWith("interp:"))
+    {
+        int marked = 0, missing = 0;
+        foreach (string line in File.ReadAllLines(spec.Substring(7)).Distinct())
+        {
+            string[] f = line.Split('\t');
+            if (f.Length < 4 || f[0] != asm.Name.Name)
+                continue;
+            // Parameter types are only compared by number and simple name; marking one overload
+            // too many just leaves it in the interpreter too.
+            string typeName = f[1].Split('[')[0].Replace('+', '/');
+            string[] parameters = f[3].Length == 0 ? Array.Empty<string>() : SplitTypes(f[3]);
+            var found = asm.MainModule.GetType(typeName)?.Methods
+                .Where(m => m.Name == f[2] && m.HasBody && m.Parameters.Count == parameters.Length).ToList();
+            if (found == null || found.Count == 0)
+            {
+                Console.Error.WriteLine($"  not found: {line}");
+                missing++;
+                continue;
+            }
+            foreach (var m in found)
+            {
+                m.ImplAttributes |= MethodImplAttributes.NoInlining | MethodImplAttributes.NoOptimization;
+                m.ImplAttributes &= ~MethodImplAttributes.AggressiveInlining;
+                marked++;
+            }
+        }
+        Console.WriteLine($"{asm.Name.Name}: {marked} methods kept in the interpreter, {missing} not found");
         continue;
     }
     if (spec.StartsWith("str:"))
@@ -94,6 +178,31 @@ foreach (string spec in args.Skip(2))
 }
 asm.Write(args[1]);
 return failed == 0 ? 0 : 1;
+
+MethodDefinition? FindMethod(string name)
+{
+    string[] where = name.Split("::");
+    return asm.MainModule.GetType(where[0])?.Methods.FirstOrDefault(m => m.Name == where[1] && m.HasBody);
+}
+
+// Splits "A,B`1[[X, asm, ...]],C" at the commas outside brackets.
+static string[] SplitTypes(string list)
+{
+    var parts = new List<string>();
+    int depth = 0, start = 0;
+    for (int i = 0; i < list.Length; i++)
+    {
+        if (list[i] == '[') depth++;
+        else if (list[i] == ']') depth--;
+        else if (list[i] == ',' && depth == 0)
+        {
+            parts.Add(list[start..i]);
+            start = i + 1;
+        }
+    }
+    parts.Add(list[start..]);
+    return parts.ToArray();
+}
 
 // tModLoader references assemblies it doesn't ship (e.g. JetBrains.Annotations); nothing here
 // needs them, so a reference that can't be found is left unresolved.
