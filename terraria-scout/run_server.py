@@ -23,8 +23,10 @@ MARKS = [
     ("worldgen_saving", re.compile(r"(Saving world|Saving modded data)", re.I)),
 ]
 
+PROGRESS = re.compile(r"^(\d+(?:\.\d+)?)% - (.*?)( - [\d.]+%)?$")
 start = time.time()
 marks = {}
+progress = []  # (overall percent step, seconds, pass name) the first time each 5% step is reached
 out = open(f"{label}.out", "w", buffering=1)
 proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                         bufsize=0)
@@ -49,6 +51,12 @@ def reader():
             t = time.time() - start
             last_line[0] = line
             out.write(f"[{t:8.1f}] {line}\n")
+            pm = PROGRESS.match(line)
+            if pm:
+                pct = float(pm.group(1))
+                step = int(pct // 5) * 5
+                if not progress or step > progress[-1][0]:
+                    progress.append((step, t, pm.group(2)))
             for name, rx in MARKS:
                 if name not in marks and rx.search(line):
                     marks[name] = t
@@ -78,8 +86,13 @@ print(f"== {label}: {status} after {elapsed:.1f}s (exit code {proc.returncode})"
 for name, t in sorted(marks.items(), key=lambda kv: kv[1]):
     print(f"   {name:16s} {t:8.1f}s")
 print(f"   last line: {last_line[0][:200]}")
+print("   world generation progress (overall %, seconds since launch, pass):")
+for step, t, name in progress:
+    print(f"   PROGRESS {step:3d}% {t:8.1f}s  {name[:60]}")
 with open(f"{label}.summary", "w") as f:
     f.write(f"{label} status={status} elapsed={elapsed:.1f}\n")
     for name, t in sorted(marks.items(), key=lambda kv: kv[1]):
         f.write(f"{name}={t:.1f}\n")
+    for step, t, name in progress:
+        f.write(f"progress {step} {t:.1f} {name}\n")
 sys.exit(0)

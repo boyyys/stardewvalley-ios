@@ -19,9 +19,7 @@ jobs:
         include:
           - { runtime: clr, mods: vanilla, limit: 1500 }
           - { runtime: clr, mods: calamity, limit: 1500 }
-          - { runtime: mono-jit, mods: vanilla, limit: 1500 }
           - { runtime: mono-interp, mods: vanilla, limit: 9600 }
-          - { runtime: mono-interp, mods: calamity, limit: 9600 }
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
