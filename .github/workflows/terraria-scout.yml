@@ -30,6 +30,14 @@ jobs:
         run: bash terraria-scout/prepare.sh "$RUNNER_TEMP/w" ${{ matrix.mods }}
       - name: Set up .NET 8 (normal and Mono)
         run: bash terraria-scout/make_mono_dotnet.sh "$RUNNER_TEMP/w"
+      - name: Skip tModLoader startup hooks that only work on Microsoft's runtime (Mono runs)
+        if: startsWith(matrix.runtime, 'mono')
+        run: |
+          W="$RUNNER_TEMP/w"
+          dotnet build terraria-scout/tmlpatch/tmlpatch.csproj -c Release -o "$W/tmlpatch" --nologo -v q
+          dotnet "$W/tmlpatch/tmlpatch.dll" "$W/tml/tModLoader.dll" "$W/tModLoader.patched.dll" \
+            "Terraria.ModLoader.Engine.LoggingHooks::Init"
+          mv "$W/tModLoader.patched.dll" "$W/tml/tModLoader.dll"
       - name: Runtime check
         run: |
           W="$RUNNER_TEMP/w"

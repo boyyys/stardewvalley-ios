@@ -25,13 +25,14 @@ if [ "$MODS" = calamity ]; then
     sudo apt-get install -y -qq lib32gcc-s1 lib32stdc++6 >/dev/null
     mkdir -p steamcmd
     curl -fsSL --retry 5 https://steamcdn-a.akamaihd.net/client/installer/steamcmd_linux.tar.gz | tar -xz -C steamcmd
-    # 2824688072 = Calamity Mod, 2825583251 = More Accessory Slots
+    # 2824688072 = Calamity Mod, 2824688266 = Calamity Mod Music (required), 2825583251 = More Accessory Slots
     for attempt in 1 2 3; do
         ./steamcmd/steamcmd.sh +force_install_dir "$W/ws" +login anonymous \
             +workshop_download_item 1281930 2824688072 \
+            +workshop_download_item 1281930 2824688266 \
             +workshop_download_item 1281930 2825583251 +quit || true
         n=$(find "$W/ws" -name '*.tmod' 2>/dev/null | wc -l)
-        [ "$n" -ge 2 ] && break
+        [ "$n" -ge 3 ] && break
         echo "steamcmd attempt $attempt got $n .tmod files; retrying"
     done
     find "$W/ws" -name '*.tmod' | sort
