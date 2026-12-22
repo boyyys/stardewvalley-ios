@@ -893,6 +893,35 @@ void svmono_get_safe_area(float *left, float *top, float *right, float *bottom) 
     if (bottom) *bottom = (float)insets.bottom;
 }
 
+// The screen's unsafe edges (Dynamic Island, rounded corners) as fractions of the window, for the
+// game's "title safe area" (SafeArea.cs). Only the sides: in landscape those hold the island and the
+// corners, and the top/bottom insets would move the toolbar. The FULL_WIDTH_HUD flag turns it off.
+__attribute__((visibility("default")))
+void sv_bridge_get_safe_area_fraction(float *left, float *right) {
+    __block float l = 0, r = 0;
+    char flag[1200];
+    snprintf(flag, sizeof(flag), "%s/FULL_WIDTH_HUD", g_dotnet_dir);
+    if (!g_dotnet_dir[0] || access(flag, F_OK) != 0) {
+        void (^readInsets)(void) = ^{
+            for (UIScene *scene in UIApplication.sharedApplication.connectedScenes) {
+                if (![scene isKindOfClass:[UIWindowScene class]])
+                    continue;
+                for (UIWindow *w in ((UIWindowScene *)scene).windows) {
+                    if (!w.isKeyWindow || w.bounds.size.width <= 0)
+                        continue;
+                    l = (float)(w.safeAreaInsets.left / w.bounds.size.width);
+                    r = (float)(w.safeAreaInsets.right / w.bounds.size.width);
+                    return;
+                }
+            }
+        };
+        if (NSThread.isMainThread) readInsets();
+        else dispatch_sync(dispatch_get_main_queue(), readInsets);
+    }
+    if (left) *left = l;
+    if (right) *right = r;
+}
+
 // ---- Symbol Lookup & FuncLoader dlopen/dlsym Interception -------------------
 
 static int sym_cmp(const void *key, const void *elem) {

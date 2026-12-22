@@ -974,6 +974,7 @@ struct SVModManagerView: View {
                 SVFlagToggleRow(title: "Turn off JIT, always use the interpreter (DISABLE_JIT)", flagURL: store.dotnetURL.appendingPathComponent("DISABLE_JIT"))
                 SVFlagToggleRow(title: "Plain game without SMAPI (DISABLE_SMAPI)", flagURL: store.dotnetURL.appendingPathComponent("DISABLE_SMAPI"))
                 SVFlagToggleRow(title: "Detailed Mono log (verbose)", flagURL: store.dotnetURL.appendingPathComponent("verbose"))
+                SVFlagToggleRow(title: "Let the mine level and other screen-edge text run under the Dynamic Island and corners (FULL_WIDTH_HUD)", flagURL: store.dotnetURL.appendingPathComponent("FULL_WIDTH_HUD"))
             }
 
             Section("Saves and logs") {

@@ -825,6 +825,13 @@ static int PatchGame(string pcGameDir, string fixesPath, string outDir)
             ? "  Stardew Valley.dll: GameMenu/ItemGrabMenu.draw -> MobileTouchController.OnMenuDrawn"
             : $"  WARNING: Stardew Valley.dll: only {menuDraws} of 2 menu draw methods found; dragged items won't be shown everywhere");
 
+        // GetTitleSafeArea -> SafeArea.Adjust (mine level number and edge HUD clear of the Dynamic Island)
+        TypeDefinition? safeAreaType = fixes.MainModule.GetType("SVMono.GameFixes.SafeArea");
+        int safeAreas = safeAreaType == null ? 0 : SafeAreaPatcher.PatchTitleSafeArea(mod, safeAreaType);
+        Console.WriteLine(safeAreas > 0
+            ? $"  Stardew Valley.dll: GetTitleSafeArea -> SafeArea.Adjust ({safeAreas} method)"
+            : "  WARNING: Stardew Valley.dll GetTitleSafeArea not found; the mine level may sit under the Dynamic Island");
+
         // DesktopClipboard.GetText/SetText -> native iOS UIPasteboard (eliminates TextCopy AppKit / pbpaste crashes)
         TypeDefinition? desktopClip = mod.GetType("StardewValley.DesktopClipboard");
         TypeDefinition? compatStubs = fixes.MainModule.GetType("SVMono.GameFixes.CompatDesktopStubs");
