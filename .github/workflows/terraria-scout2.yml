@@ -111,6 +111,13 @@ jobs:
           echo "MonoMod.Core: $CORE"; echo "MonoMod.Utils: $UTILS"
           dotnet build terraria-scout/interphooks/interphooks.csproj -c Release -o "$W/interphooks" --nologo -v q \
             -p:MonoModCore="$CORE" -p:MonoModUtils="$UTILS"
+          # Install it from tModLoader's own Main instead of as a .NET startup hook (a startup hook
+          # broke loading mods by name): the adapter goes where the runtime finds it at startup,
+          # and Main calls it first.
+          for d in "$W/dotnet-mono" "$W/dotnet-clr"; do cp "$W/interphooks/interphooks.dll" "$d/shared/Microsoft.NETCore.App/$DOTNET_VERSION/"; done
+          dotnet "$W/tmlpatch/tmlpatch.dll" "$W/tml/tModLoader.dll" "$W/tModLoader.patched.dll" \
+            "call:Terraria.MonoLaunch::Main=$W/interphooks/interphooks.dll|StartupHook::Initialize"
+          mv "$W/tModLoader.patched.dll" "$W/tml/tModLoader.dll"
       - name: Precompile (AOT)
         if: matrix.runtime == 'aot'
         run: |
@@ -148,7 +155,6 @@ jobs:
             # tModLoader's libraries (MonoMod) are already on the startup path through
             # tModLoader.runtimeconfig.dev.json; an extra resolver made assembly resolution run
             # before tModLoader hooks it, which broke loading mods by name.
-            export DOTNET_STARTUP_HOOKS="$W/interphooks/interphooks.dll"
             export INTERPHOOKS_LOG="$W/hook-targets.txt"
           fi
           # Extra environment for this run, e.g. MONOMOD_DMDType=dynamicmethod

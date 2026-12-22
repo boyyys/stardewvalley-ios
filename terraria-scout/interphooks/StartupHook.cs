@@ -22,7 +22,7 @@ using System.Runtime.Loader;
 using System.Threading;
 using MonoMod.Core;
 
-internal static class StartupHook
+public static class StartupHook
 {
     public static void Initialize()
     {

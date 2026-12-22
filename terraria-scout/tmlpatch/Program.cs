@@ -25,6 +25,28 @@ using var asm = AssemblyDefinition.ReadAssembly(args[0], new ReaderParameters { 
 int failed = 0;
 foreach (string spec in args.Skip(2))
 {
+    // call:<Type::Method>=<assembly path>|<Type::Method>  inserts a call to a public static
+    // parameterless method of another assembly at the start of the first method.
+    if (spec.StartsWith("call:"))
+    {
+        string[] halves = spec.Substring(5).Split('=');
+        string[] where = halves[0].Split("::");
+        string[] what = halves[1].Split('|');
+        string[] callee = what[1].Split("::");
+        var target = asm.MainModule.GetType(where[0])?.Methods.FirstOrDefault(m => m.Name == where[1] && m.HasBody);
+        using var other = AssemblyDefinition.ReadAssembly(what[0]);
+        var calleeDef = other.MainModule.GetType(callee[0])?.Methods.FirstOrDefault(m => m.Name == callee[1] && m.IsStatic);
+        if (target == null || calleeDef == null)
+        {
+            Console.Error.WriteLine($"not found: {spec}");
+            failed++;
+            continue;
+        }
+        var il = target.Body.GetILProcessor();
+        il.InsertBefore(target.Body.Instructions[0], il.Create(OpCodes.Call, asm.MainModule.ImportReference(calleeDef)));
+        Console.WriteLine($"call {calleeDef.FullName} at the start of {target.FullName}");
+        continue;
+    }
     string[] parts = spec.Split("::");
     var type = asm.MainModule.GetType(parts[0]);
     var methods = type?.Methods.Where(m => m.Name == parts[1] && m.HasBody).ToList();
