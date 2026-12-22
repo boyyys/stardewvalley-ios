@@ -1,0 +1,75 @@
+name: Terraria scout (tModLoader speed test)
+
+# Feasibility test for running tModLoader + Calamity on an iPhone: generates the same small
+# world with the normal .NET runtime and with Mono in interpreter-only mode (how code has to
+# run on iOS without a JIT), and reports how long each part takes. Uses no game files:
+# tModLoader's dedicated server is a public GitHub download and mods come from the Workshop.
+
+on:
+  workflow_dispatch:
+
+jobs:
+  scout:
+    name: ${{ matrix.runtime }} / ${{ matrix.mods }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runtime: clr, mods: vanilla, limit: 1500 }
+          - { runtime: clr, mods: calamity, limit: 1500 }
+          - { runtime: mono-jit, mods: vanilla, limit: 1500 }
+          - { runtime: mono-interp, mods: vanilla, limit: 9600 }
+          - { runtime: mono-interp, mods: calamity, limit: 9600 }
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download tModLoader and mods
+        run: bash terraria-scout/prepare.sh "$RUNNER_TEMP/w" ${{ matrix.mods }}
+      - name: Set up .NET 8 (normal and Mono)
+        run: bash terraria-scout/make_mono_dotnet.sh "$RUNNER_TEMP/w"
+      - name: Runtime check
+        run: |
+          W="$RUNNER_TEMP/w"
+          dotnet build terraria-scout/sanity/sanity.csproj -c Release -o "$W/sanity" --nologo -v q
+          echo "--- normal .NET"; "$W/dotnet-clr/dotnet" "$W/sanity/sanity.dll"
+          echo "--- Mono (JIT)"; "$W/dotnet-mono/dotnet" "$W/sanity/sanity.dll" || true
+          echo "--- Mono (interpreter only)"; MONO_ENV_OPTIONS=--interpreter "$W/dotnet-mono/dotnet" "$W/sanity/sanity.dll" || true
+      - name: Generate a small world
+        run: |
+          W="$RUNNER_TEMP/w"
+          case "${{ matrix.runtime }}" in
+            clr) DOTNET="$W/dotnet-clr/dotnet" ;;
+            mono-jit) DOTNET="$W/dotnet-mono/dotnet" ;;
+            mono-interp) DOTNET="$W/dotnet-mono/dotnet"; export MONO_ENV_OPTIONS=--interpreter ;;
+          esac
+          cd "$W/tml"
+          python3 "$GITHUB_WORKSPACE/terraria-scout/run_server.py" "$W/run" ${{ matrix.limit }} \
+            "$DOTNET" tModLoader.dll -server -nosteam -tmlsavedirectory "$W/save" \
+            -world "$W/save/Worlds/Bench.wld" -autocreate 1 -worldname Bench -seed 1234 -players 1 -noupnp
+      - name: Results
+        if: always()
+        run: |
+          W="$RUNNER_TEMP/w"
+          echo "===== tModLoader $(cat "$W/tml-version.txt" 2>/dev/null), ${{ matrix.runtime }} / ${{ matrix.mods }}"
+          cat "$W/run.summary" 2>/dev/null || true
+          echo "===== console (first 60 and last 120 lines)"
+          head -60 "$W/run.out" 2>/dev/null || true
+          echo "..."
+          tail -120 "$W/run.out" 2>/dev/null || true
+          for f in $(find "$W/tml" "$W/save" -name '*.log' 2>/dev/null); do
+            echo "===== $f ($(wc -l < "$f") lines)"
+            grep -nE "ERROR|FATAL|Exception|WARN" "$f" | head -80 || true
+            echo "--- last 60 lines"
+            tail -60 "$f"
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: scout-${{ matrix.runtime }}-${{ matrix.mods }}
+          path: |
+            ${{ runner.temp }}/w/run.*
+            ${{ runner.temp }}/w/tml/tModLoader-Logs/
+          if-no-files-found: ignore
