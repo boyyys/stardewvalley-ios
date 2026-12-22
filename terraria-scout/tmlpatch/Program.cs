@@ -14,7 +14,13 @@ if (args.Length < 3)
     return 2;
 }
 var resolver = new LenientResolver();
-resolver.AddSearchDirectory(Path.GetDirectoryName(Path.GetFullPath(args[0]))!);
+// tModLoader keeps its dependencies under Libraries/<package>/<version>/lib/..., so search
+// every folder next to it that holds assemblies.
+string root = Path.GetDirectoryName(Path.GetFullPath(args[0]))!;
+resolver.AddSearchDirectory(root);
+foreach (string dir in Directory.EnumerateDirectories(root, "*", SearchOption.AllDirectories))
+    if (Directory.EnumerateFiles(dir, "*.dll").Any())
+        resolver.AddSearchDirectory(dir);
 using var asm = AssemblyDefinition.ReadAssembly(args[0], new ReaderParameters { AssemblyResolver = resolver, ReadingMode = ReadingMode.Deferred });
 int failed = 0;
 foreach (string spec in args.Skip(2))
