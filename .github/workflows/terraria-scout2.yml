@@ -185,6 +185,8 @@ jobs:
           for f in $(find "$W/tml" "$W/save" -name '*.log' -not -name '*.aot.log' 2>/dev/null); do
             echo "===== $f ($(wc -l < "$f") lines)"
             grep -nE "ERROR|FATAL|Exception" "$f" | head -60 || true
+            n=$(grep -n "FileNotFoundException\|TypeLoadException\|MissingMethodException" "$f" | head -1 | cut -d: -f1)
+            if [ -n "$n" ]; then echo "--- first load failure, full trace"; sed -n "$((n>3?n-3:1)),$((n+45))p" "$f"; fi
             echo "--- last 50 lines"
             tail -50 "$f"
           done
