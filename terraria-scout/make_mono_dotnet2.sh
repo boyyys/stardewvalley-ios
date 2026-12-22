@@ -14,15 +14,19 @@ curl -fsSL --retry 5 -o dotnet-install.sh https://dot.net/v1/dotnet-install.sh
 bash dotnet-install.sh --version "$VER" --runtime dotnet --install-dir "$W/dotnet-clr" >/dev/null
 ls "$W/dotnet-clr/shared/Microsoft.NETCore.App"
 rm -rf "$W/dotnet-mono" && cp -a "$W/dotnet-clr" "$W/dotnet-mono"
-PKG=microsoft.netcore.app.runtime.mono.$RID
-curl -fsSL --retry 5 -o mono.nupkg "https://api.nuget.org/v3-flatcontainer/$PKG/$VER/$PKG.$VER.nupkg"
-rm -rf mono-pack && mkdir mono-pack && unzip -q mono.nupkg -d mono-pack
 FW="$W/dotnet-mono/shared/Microsoft.NETCore.App/$VER"
-TFM=$(ls mono-pack/runtimes/$RID/lib | sort -V | tail -1)
-cp -f mono-pack/runtimes/$RID/lib/$TFM/*.dll "$FW/"
-find mono-pack/runtimes/$RID/native -maxdepth 1 -type f -exec cp -f {} "$FW/" \;
 case "$RID" in osx-*) EXT=dylib ;; *) EXT=so ;; esac
-if [ -n "$CUSTOM" ]; then
+if [ -z "$CUSTOM" ]; then
+    # Microsoft's Mono runtime pack (published for desktop up to .NET 8)
+    PKG=microsoft.netcore.app.runtime.mono.$RID
+    curl -fsSL --retry 5 -o mono.nupkg "https://api.nuget.org/v3-flatcontainer/$PKG/$VER/$PKG.$VER.nupkg"
+    rm -rf mono-pack && mkdir mono-pack && unzip -q mono.nupkg -d mono-pack
+    TFM=$(ls mono-pack/runtimes/$RID/lib | sort -V | tail -1)
+    cp -f mono-pack/runtimes/$RID/lib/$TFM/*.dll "$FW/"
+    find mono-pack/runtimes/$RID/native -maxdepth 1 -type f -exec cp -f {} "$FW/" \;
+else
+    # The project's own Mono: only the runtime and CoreLib differ from CoreCLR's install (as in
+    # scripts/test_desktop.sh); the rest of the class library is shared.
     cp -f "$CUSTOM/libcoreclr.dylib" "$FW/libcoreclr.$EXT"
     cp -f "$CUSTOM/System.Private.CoreLib.dll" "$FW/System.Private.CoreLib.dll"
     echo "patched Mono: $(cat "$CUSTOM/SOURCE.txt" 2>/dev/null)"
