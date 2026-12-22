@@ -10,6 +10,11 @@ name: Terraria scout 2 (precompiled code + interpreter hooks)
 
 on:
   workflow_dispatch:
+    inputs:
+      matrix:
+        description: Which runs (JSON list); empty runs all
+        required: false
+        default: ''
 
 env:
   DOTNET_VERSION: 9.0.22
@@ -59,14 +64,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { runtime: clr, mods: vanilla, hooks: false, limit: 1500 }
-          - { runtime: clr, mods: calamity, hooks: false, limit: 1500 }
-          - { runtime: jit, mods: calamity, hooks: false, limit: 3000 }
-          - { runtime: interp, mods: vanilla, hooks: false, limit: 9000 }
-          - { runtime: interp, mods: calamity, hooks: true, limit: 9000 }
-          - { runtime: aot, mods: vanilla, hooks: false, limit: 9000 }
-          - { runtime: aot, mods: calamity, hooks: true, limit: 9000 }
+        include: ${{ fromJSON(inputs.matrix != '' && inputs.matrix || '[
+          {"runtime":"clr","mods":"vanilla","hooks":false,"limit":1500},
+          {"runtime":"clr","mods":"calamity","hooks":false,"limit":1500},
+          {"runtime":"jit","mods":"calamity","hooks":false,"limit":3000},
+          {"runtime":"interp","mods":"vanilla","hooks":false,"limit":9000},
+          {"runtime":"interp","mods":"calamity","hooks":true,"limit":9000},
+          {"runtime":"aot","mods":"vanilla","hooks":false,"limit":9000},
+          {"runtime":"aot","mods":"calamity","hooks":true,"limit":9000}]') }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
