@@ -145,7 +145,10 @@ jobs:
             aot) DOTNET="$W/dotnet-mono/dotnet"; export MONO_ENV_OPTIONS=--full-aot-interp ;;
           esac
           if [ "${{ matrix.hooks }}" = true ]; then
-            export DOTNET_STARTUP_HOOKS="$W/interphooks/interphooks.dll" TML_LIBRARIES="$W/tml/Libraries"
+            # tModLoader's libraries (MonoMod) are already on the startup path through
+            # tModLoader.runtimeconfig.dev.json; an extra resolver made assembly resolution run
+            # before tModLoader hooks it, which broke loading mods by name.
+            export DOTNET_STARTUP_HOOKS="$W/interphooks/interphooks.dll"
             export INTERPHOOKS_LOG="$W/hook-targets.txt"
           fi
           # Extra environment for this run, e.g. MONOMOD_DMDType=dynamicmethod
