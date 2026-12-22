@@ -159,6 +159,18 @@ static void raw_dec(int fd, long v) {
     raw_write(fd, buf + i);
 }
 
+// Marker files that tell the next launch how this one ended, so the mod Crash Sentinel only blames a mod
+// for a real crash: one says a crash signal was caught, the other that the app was in the background
+// or app switcher (where iOS or a swipe-away can close it without any crash).
+static char g_signal_flag_path[PATH_MAX];
+static char g_inactive_flag_path[PATH_MAX];
+
+static void sv_touch_flag(const char *path) {
+    if (!path[0]) return;
+    int fd = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0644);
+    if (fd >= 0) close(fd);
+}
+
 static volatile sig_atomic_t g_jit_probe_active = 0;
 static volatile sig_atomic_t g_jit_probe_sig = 0;
 static sigjmp_buf g_jit_probe_jmp;
@@ -169,6 +181,9 @@ static void crash_handler(int sig, siginfo_t *info, void *context) {
         g_jit_probe_active = 0;
         siglongjmp(g_jit_probe_jmp, sig ? sig : 1);
     }
+
+    if (g_prev_actions[sig].sa_handler != SIG_IGN || (g_prev_actions[sig].sa_flags & SA_SIGINFO))
+        sv_touch_flag(g_signal_flag_path);
 
     int fd = g_log_file ? fileno(g_log_file) : -1;
     if (fd >= 0 && g_crash_reports < 10) {
@@ -226,6 +241,7 @@ static void crash_handler(int sig, siginfo_t *info, void *context) {
 }
 
 static void uncaught_objc_exception(NSException *ex) {
+    sv_touch_flag(g_signal_flag_path);
     sv_blog("uncaught Objective-C exception %s: %s\n%s",
             ex.name.UTF8String, ex.reason.UTF8String,
             [ex.callStackSymbols componentsJoinedByString:@"\n"].UTF8String);
@@ -797,6 +813,7 @@ static void start_diagnostics(void) {
         (void)note;
         sv_blog("app will resign active (footprint %llu MB, %zu MB left)",
                 footprint_mb(), os_proc_available_memory() >> 20);
+        sv_touch_flag(g_inactive_flag_path);
         sv_sdl_notify_app_resign_active(1);
     }];
     [[NSNotificationCenter defaultCenter] addObserverForName:UIApplicationDidEnterBackgroundNotification
@@ -815,6 +832,7 @@ static void start_diagnostics(void) {
         (void)note;
         sv_blog("app did become active (footprint %llu MB, %zu MB left)",
                 footprint_mb(), os_proc_available_memory() >> 20);
+        if (g_inactive_flag_path[0]) unlink(g_inactive_flag_path);
         sv_sdl_notify_app_resign_active(0);
     }];
     pthread_t th;
@@ -1223,6 +1241,18 @@ static void stage_runtime_directories(void) {
                 [fm moveItemAtPath:current toPath:lastTime error:nil];
             }
         }
+        // How did the last run end? "crash_signal.last" = a crash was caught; "app_inactive.last" = it was
+        // in the background or app switcher. The mod Crash Sentinel reads these before it blames a mod.
+        for (NSString *flag in @[ @"crash_signal", @"app_inactive" ]) {
+            NSString *current = [dotnet stringByAppendingPathComponent:[flag stringByAppendingString:@".flag"]];
+            NSString *lastTime = [dotnet stringByAppendingPathComponent:[flag stringByAppendingString:@".last"]];
+            [fm removeItemAtPath:lastTime error:nil];
+            if ([fm fileExistsAtPath:current])
+                [fm moveItemAtPath:current toPath:lastTime error:nil];
+        }
+        snprintf(g_signal_flag_path, sizeof(g_signal_flag_path), "%s/crash_signal.flag", g_dotnet_dir);
+        snprintf(g_inactive_flag_path, sizeof(g_inactive_flag_path), "%s/app_inactive.flag", g_dotnet_dir);
+
         NSString *smapiLog = [errorLogs stringByAppendingPathComponent:@"SMAPI-latest.txt"];
         if ([fm fileExistsAtPath:smapiLog]) {
             NSString *smapiLastTime = [errorLogs stringByAppendingPathComponent:@"SMAPI-last-time.txt"];

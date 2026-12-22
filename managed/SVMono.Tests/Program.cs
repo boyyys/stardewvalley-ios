@@ -41,6 +41,7 @@ if (Environment.GetEnvironmentVariable("SVMONO_TESTS_ONLY") == "mobile")
     SVMono.Tests.MobileStyleTests.Run(fixesOnly, Assert);
     SVMono.Tests.MenuDragTests.Run(fixesOnly, Assert);
     SVMono.Tests.SafeAreaTests.Run(fixesOnly, Assert);
+    SVMono.Tests.CrashSentinelTests.Run(Assert);
     Console.WriteLine(failed == 0 ? "\nALL MOBILE TESTS PASSED!" : $"\n{failed} TEST(S) FAILED!");
     return failed == 0 ? 0 : 1;
 }
@@ -57,6 +58,8 @@ try
     ModControlStore.BeginSessionReport("1.6.15");
     ModCrashSentinel.Enter("Test.BadMod", "Bad Mod", "初始化");
     Assert(File.Exists(ModCrashSentinel.SentinelPath), "Crash sentinel file written immediately");
+    File.WriteAllText(ModCrashSentinel.CrashSignalLastPath, ""); // the bridge caught a real crash
+    try { File.Delete(ModCrashSentinel.AppInactiveLastPath); } catch { }
     // Simulate process crash (do NOT call Leave()) and fresh boot detection:
     CrashSentinelRecord? rec = ModCrashSentinel.CheckAndQuarantinePreviousCrash();
     Assert(rec != null && rec.ModId == "Test.BadMod", "Crash sentinel detects leftover crash record");
@@ -64,6 +67,7 @@ try
     Assert(SmapiRuntimeHooks.ShouldSkipMod("Test.BadMod", "Bad Mod", Path.Combine(ModControlStore.ModsDir, "BadMod"), out _), "Quarantined mod is skipped on next boot");
     ModControlStore.ClearQuarantine("Test.BadMod");
     Assert(!ModControlStore.TryGetQuarantine("Test.BadMod", out _), "Unquarantine clears mod quarantine cleanly");
+    File.Delete(ModCrashSentinel.CrashSignalLastPath);
 
     // 2. Build a synthetic "Stardew Valley.dll" with a newer signature (default arg)
     string fakeGamePath = Path.Combine(ModControlStore.DotnetDir, "Stardew Valley.dll");

@@ -16,6 +16,9 @@ struct SVModControlConfig: Codable {
     var autoRepairShaders: Bool = true
     var disabledModIds: [String] = []
     var quarantined: [String: SVQuarantinedInfo] = [:]
+    // Kept so saving from this screen doesn't wipe what the game itself tracks.
+    var lastEngineVersion: Int? = nil
+    var sentinelRules: Int? = nil
 }
 
 struct SVModCompatEntry: Codable {

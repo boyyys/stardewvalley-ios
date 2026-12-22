@@ -531,6 +531,7 @@ public static class SmapiRuntimeHooks
 
             ModControlStore.BeginSessionReport("1.6.15");
             ModControlStore.MigrateEngineVersionIfNeeded(ModCompatRewriter.EngineVersion);
+            ModControlStore.ReleaseQuarantinesFromOldSentinelRules();
             CompatGraphicsShims.SyncShaderRepairSetting();
             CrashSentinelRecord? crashed = ModCrashSentinel.CheckAndQuarantinePreviousCrash();
             if (crashed != null)

@@ -6,6 +6,16 @@
     <string>en</string>
     <key>CFBundleDisplayName</key>
     <string>Stardew Valley</string>
+    <key>CFBundleIcons</key>
+    <dict>
+        <key>CFBundlePrimaryIcon</key>
+        <dict>
+            <key>CFBundleIconFiles</key>
+            <array>
+                <string>AppIcon60x60</string>
+            </array>
+        </dict>
+    </dict>
     <key>CFBundleExecutable</key>
     <string>StardewValley</string>
     <key>CFBundleIdentifier</key>

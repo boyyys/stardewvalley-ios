@@ -29,6 +29,9 @@ public sealed class ModControlConfig
     [JsonPropertyName("disabledModIds")]
     public List<string> DisabledModIds { get; set; } = new();
 
+    [JsonPropertyName("sentinelRules")]
+    public int SentinelRules { get; set; }
+
     [JsonPropertyName("quarantined")]
     public Dictionary<string, QuarantinedModInfo> Quarantined { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 }
@@ -248,6 +251,30 @@ public static class ModControlStore
             cfg.Quarantined.Clear();
         }
         cfg.LastEngineVersion = currentEngineVersion;
+        SaveConfig(cfg);
+        return released;
+    }
+
+    /// <summary>
+    /// The Crash Sentinel used to turn a mod off even when the game was only closed (from the background
+    /// or app switcher) while that mod loaded. Mods turned off under those rules get one fresh try under
+    /// the new ones; a mod that really crashes is turned off again right away.
+    /// </summary>
+    public const int CurrentSentinelRules = 2;
+
+    public static int ReleaseQuarantinesFromOldSentinelRules()
+    {
+        ModControlConfig cfg = LoadConfig(reload: true);
+        if (cfg.SentinelRules >= CurrentSentinelRules)
+            return 0;
+
+        int released = cfg.Quarantined.Count;
+        if (released > 0)
+        {
+            Console.WriteLine($"[SVMono] Crash sentinel rules updated: giving {released} turned-off mod(s) a fresh try ({string.Join(", ", cfg.Quarantined.Keys)})");
+            cfg.Quarantined.Clear();
+        }
+        cfg.SentinelRules = CurrentSentinelRules;
         SaveConfig(cfg);
         return released;
     }

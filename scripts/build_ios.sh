@@ -275,6 +275,24 @@ fi
 
 cp "$ROOT/native/Info.plist" "$APP_DIR/Info.plist"
 printf 'APPL????' > "$APP_DIR/PkgInfo"
+
+# Home Screen icon: loose PNGs (named in Info.plist's CFBundleIconFiles) work everywhere; an Assets.car
+# from actool is the modern form, added on top when the tool is available.
+cp "$ROOT/native/icon/AppIcon60x60@2x.png" "$ROOT/native/icon/AppIcon60x60@3x.png" "$APP_DIR/"
+if xcrun --sdk iphoneos --find actool >/dev/null 2>&1; then
+    if xcrun actool "$ROOT/native/icon/Assets.xcassets" --compile "$APP_DIR" --platform iphoneos \
+            --minimum-deployment-target 16.0 --target-device iphone --app-icon AppIcon \
+            --output-partial-info-plist "$WORK/icon-partial.plist" --errors --warnings >"$WORK/actool.log" 2>&1 \
+            && [ -f "$APP_DIR/Assets.car" ]; then
+        /usr/libexec/PlistBuddy -c "Add :CFBundleIcons:CFBundlePrimaryIcon:CFBundleIconName string AppIcon" "$APP_DIR/Info.plist" || true
+        echo "App icon: Assets.car + loose PNGs"
+    else
+        echo "App icon: actool didn't work, using the loose PNGs only"; cat "$WORK/actool.log" || true
+        rm -f "$APP_DIR/Assets.car"
+    fi
+else
+    echo "App icon: no actool, using the loose PNGs only"
+fi
 codesign --force --sign - "$APP_DIR/StardewValley" || true
 
 echo "=== otool -L StardewValley ==="
