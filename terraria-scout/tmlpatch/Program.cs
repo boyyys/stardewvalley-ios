@@ -60,8 +60,8 @@ foreach (string spec in args.Skip(2))
     if (spec.StartsWith("forward:"))
     {
         string[] halves = spec.Substring(8).Split('=');
-        var from = FindMethod(halves[0]);
-        var to = FindMethod(halves[1]);
+        MethodDefinition? from = FindMethod(halves[0]);
+        MethodDefinition? to = FindMethod(halves[1]);
         if (from == null || to == null || !from.IsStatic || !to.IsStatic || to.Parameters.Count > from.Parameters.Count)
         {
             Console.Error.WriteLine($"not found or not static: {spec}");

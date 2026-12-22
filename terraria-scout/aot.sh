@@ -13,8 +13,9 @@ for asm in "$@"; do
     start=$(date +%s)
     log="$asm.aot.log"
     # Trampoline tables sized like the iOS build's (scripts/build_ios.sh), larger for big assemblies;
-    # the defaults (4096) run out as soon as tModLoader starts.
-    TRAMP="ntrampolines=65536,nrgctx-trampolines=65536,nimt-trampolines=4096,ngsharedvt-trampolines=65536"
+    # the defaults (4096) run out as soon as tModLoader starts, and Calamity needs more than 4096
+    # interface-call (imt) ones.
+    TRAMP="ntrampolines=65536,nrgctx-trampolines=65536,nimt-trampolines=65536,ngsharedvt-trampolines=65536"
     TRAMP="$TRAMP,nftnptr-arg-trampolines=16384,nunbox-arbitrary-trampolines=16384"
     if "$AOT" --aot="full,interp,$TRAMP,outfile=$asm.dylib" "$asm" >"$log" 2>&1 && [ -f "$asm.dylib" ]; then
         ok=$((ok+1))
