@@ -56,6 +56,21 @@ jobs:
           name: managed
           path: out-managed/
 
+  mobile-tests:
+    # The touch, menu and HUD tests on Linux with the normal .NET runtime: quick, and they still run
+    # when GitHub has no Apple Silicon runner free for desktop-test.
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 9.0.x
+      - name: Run the mobile tests
+        run: |
+          dotnet build managed/SVMono.Tests/SVMono.Tests.csproj -c Release -o out-tests --nologo -v q
+          SVMONO_TESTS_ONLY=mobile dotnet out-tests/SVMono.Tests.dll
+
   desktop-test:
     needs: [harmony, managed]
     runs-on: macos-15

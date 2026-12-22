@@ -11,6 +11,7 @@
     <Compile Include="..\SVMono.SmapiPatcher\MonoGameTickPatcher.cs" Link="MonoGameTickPatcher.cs" />
     <Compile Include="..\SVMono.SmapiPatcher\CursorPatcher.cs" Link="CursorPatcher.cs" />
     <Compile Include="..\SVMono.SmapiPatcher\MenuDragPatcher.cs" Link="MenuDragPatcher.cs" />
+    <Compile Include="..\SVMono.SmapiPatcher\SafeAreaPatcher.cs" Link="SafeAreaPatcher.cs" />
     <PackageReference Include="Mono.Cecil" Version="0.11.6" />
   </ItemGroup>
   <ItemGroup Condition="Exists('../../work/harmony/0Harmony.dll')">

@@ -32,6 +32,19 @@ void Assert(bool cond, string message)
     }
 }
 
+// SVMONO_TESTS_ONLY=mobile runs just the touch/menu/HUD suites, which need neither Mono nor Harmony,
+// so they can run on Linux with the normal .NET runtime (the mobile-tests job) when no macOS runner is free.
+if (Environment.GetEnvironmentVariable("SVMONO_TESTS_ONLY") == "mobile")
+{
+    string fixesOnly = typeof(ModCompatRewriter).Assembly.Location;
+    SVMono.Tests.SmartMenuTapTests.Run(Assert);
+    SVMono.Tests.MobileStyleTests.Run(fixesOnly, Assert);
+    SVMono.Tests.MenuDragTests.Run(fixesOnly, Assert);
+    SVMono.Tests.SafeAreaTests.Run(fixesOnly, Assert);
+    Console.WriteLine(failed == 0 ? "\nALL MOBILE TESTS PASSED!" : $"\n{failed} TEST(S) FAILED!");
+    return failed == 0 ? 0 : 1;
+}
+
 string tempRoot = Path.Combine(Path.GetTempPath(), "svmono-test-" + Guid.NewGuid().ToString("N")[..8]);
 Directory.CreateDirectory(tempRoot);
 try
