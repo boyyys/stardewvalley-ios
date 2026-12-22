@@ -1,5 +1,9 @@
 using System.Reflection;
 using Mono.Cecil;
+using TypeAttributes = Mono.Cecil.TypeAttributes;
+using MethodAttributes = Mono.Cecil.MethodAttributes;
+using FieldAttributes = Mono.Cecil.FieldAttributes;
+using ParameterAttributes = Mono.Cecil.ParameterAttributes;
 using Mono.Cecil.Cil;
 using SVMono.GameFixes;
 using SVMono.SmapiPatcher;
