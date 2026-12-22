@@ -13,9 +13,9 @@ if (args.Length < 3)
     Console.Error.WriteLine("usage: tmlpatch <in.dll> <out.dll> <Type::Method>...");
     return 2;
 }
-var resolver = new DefaultAssemblyResolver();
+var resolver = new LenientResolver();
 resolver.AddSearchDirectory(Path.GetDirectoryName(Path.GetFullPath(args[0]))!);
-using var asm = AssemblyDefinition.ReadAssembly(args[0], new ReaderParameters { AssemblyResolver = resolver, ReadingMode = ReadingMode.Immediate });
+using var asm = AssemblyDefinition.ReadAssembly(args[0], new ReaderParameters { AssemblyResolver = resolver, ReadingMode = ReadingMode.Deferred });
 int failed = 0;
 foreach (string spec in args.Skip(2))
 {
@@ -45,3 +45,14 @@ foreach (string spec in args.Skip(2))
 }
 asm.Write(args[1]);
 return failed == 0 ? 0 : 1;
+
+// tModLoader references assemblies it doesn't ship (e.g. JetBrains.Annotations); nothing here
+// needs them, so a reference that can't be found is left unresolved.
+sealed class LenientResolver : DefaultAssemblyResolver
+{
+    public override AssemblyDefinition? Resolve(AssemblyNameReference name)
+    {
+        try { return base.Resolve(name); }
+        catch (AssemblyResolutionException) { return null; }
+    }
+}
