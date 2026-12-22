@@ -10,8 +10,13 @@ TAG="${DOTNET_RUNTIME_TAG:-v9.0.22}"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 SRC="$ROOT/work/runtime-osx-x64"
 
-rm -rf "$SRC"
-git clone --quiet --depth 1 --branch "$TAG" https://github.com/dotnet/runtime.git "$SRC"
+for attempt in 1 2 3 4; do
+    rm -rf "$SRC"
+    git clone --quiet --depth 1 --branch "$TAG" https://github.com/dotnet/runtime.git "$SRC" && break
+    echo "clone attempt $attempt failed; retrying"
+    sleep 20
+done
+[ -d "$SRC/src/mono" ]
 pwsh -NoProfile -File "$ROOT/mono/patch-mono.ps1" -RuntimeRoot "$SRC"
 
 H="$SRC/src/mono/mono/mini/interp/interp-internals.h"
