@@ -146,6 +146,7 @@ jobs:
           esac
           if [ "${{ matrix.hooks }}" = true ]; then
             export DOTNET_STARTUP_HOOKS="$W/interphooks/interphooks.dll" TML_LIBRARIES="$W/tml/Libraries"
+            export INTERPHOOKS_LOG="$W/hook-targets.txt"
           fi
           # Extra environment for this run, e.g. MONOMOD_DMDType=dynamicmethod
           for kv in ${{ matrix.env || '' }}; do export "$kv"; echo "env: $kv"; done
@@ -159,6 +160,12 @@ jobs:
           W="$RUNNER_TEMP/w"
           echo "===== tModLoader $(cat "$W/tml-version.txt" 2>/dev/null), ${{ matrix.runtime }} / ${{ matrix.mods }}"
           cat "$W/run.summary" 2>/dev/null || true
+          if [ -f "$W/hook-targets.txt" ]; then
+            echo "===== hook targets: $(wc -l < "$W/hook-targets.txt") methods; by assembly:"
+            cut -f1 "$W/hook-targets.txt" | sort | uniq -c
+            echo "--- by class (top 40)"; cut -f1,2 "$W/hook-targets.txt" | sort | uniq -c | sort -rn | head -40
+            echo "--- all"; cat "$W/hook-targets.txt"
+          fi
           echo "===== interp-hooks"
           grep -h "\[interp-hooks\]" "$W/run.out" 2>/dev/null | head -80 || true
           echo "===== console (first 80 and last 150 lines)"

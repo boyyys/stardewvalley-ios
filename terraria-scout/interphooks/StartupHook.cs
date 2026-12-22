@@ -50,6 +50,15 @@ internal static class StartupHook
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static void Install()
     {
+        // INTERPHOOKS_MODE=log: keep MonoMod's normal factory and only record which methods get
+        // hooked (one line each in INTERPHOOKS_LOG), to know what must stay out of AOT.
+        string? log = Environment.GetEnvironmentVariable("INTERPHOOKS_LOG");
+        if (Environment.GetEnvironmentVariable("INTERPHOOKS_MODE") == "log" && log != null)
+        {
+            DetourFactory.SetCurrentFactory(inner => new LoggingDetourFactory(inner, log));
+            Console.WriteLine("[interp-hooks] logging hook targets to " + log);
+            return;
+        }
         // Set the factory directly rather than with SetCurrentFactory, which would first build
         // MonoMod's default (machine-code) factory.
         FieldInfo? current = typeof(DetourFactory).GetField("lazyCurrent", BindingFlags.NonPublic | BindingFlags.Static);
@@ -73,6 +82,33 @@ internal static class StartupHook
             }
         }) { IsBackground = true, Name = "interp-hooks summary" }.Start();
     }
+}
+
+internal sealed class LoggingDetourFactory : IDetourFactory
+{
+    private readonly IDetourFactory inner;
+    private readonly string path;
+    private readonly HashSet<string> seen = new();
+
+    public LoggingDetourFactory(IDetourFactory inner, string path)
+    {
+        this.inner = inner;
+        this.path = path;
+    }
+
+    public ICoreDetour CreateDetour(CreateDetourRequest request)
+    {
+        MethodBase m = request.Source;
+        string asm = m.DeclaringType?.Assembly.GetName().Name ?? "?";
+        string line = $"{asm}\t{m.DeclaringType?.FullName}\t{m.Name}\t{string.Join(",", m.GetParameters().Select(p => p.ParameterType.FullName ?? p.ParameterType.Name))}";
+        lock (seen)
+            if (seen.Add(line))
+                File.AppendAllText(path, line + "\n");
+        return inner.CreateDetour(request);
+    }
+
+    public ICoreNativeDetour CreateNativeDetour(CreateNativeDetourRequest request) => inner.CreateNativeDetour(request);
+    public bool SupportsNativeDetourOrigEntrypoint => inner.SupportsNativeDetourOrigEntrypoint;
 }
 
 internal sealed class InterpDetourFactory : IDetourFactory
