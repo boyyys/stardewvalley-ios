@@ -147,6 +147,8 @@ jobs:
           if [ "${{ matrix.hooks }}" = true ]; then
             export DOTNET_STARTUP_HOOKS="$W/interphooks/interphooks.dll" TML_LIBRARIES="$W/tml/Libraries"
           fi
+          # Extra environment for this run, e.g. MONOMOD_DMDType=dynamicmethod
+          for kv in ${{ matrix.env || '' }}; do export "$kv"; echo "env: $kv"; done
           cd "$W/tml"
           python3 "$GITHUB_WORKSPACE/terraria-scout/run_server.py" "$W/run" ${{ matrix.limit }} \
             "$DOTNET" tModLoader.dll -server -nosteam -tmlsavedirectory "$W/save" \
