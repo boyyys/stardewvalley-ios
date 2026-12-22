@@ -1,0 +1,166 @@
+name: Terraria scout 2 (precompiled code + interpreter hooks)
+
+# Second feasibility test for tModLoader + Calamity on an iPhone, on Intel macOS runners:
+#  - builds the project's patched Mono (interpreter method redirect, bigger interpreter stack)
+#    with its AOT compiler
+#  - runs the same medium-world generation with: the normal runtime, Mono's JIT, Mono's
+#    interpreter, and precompiled (AOT) code + interpreter, the way an iPhone runs
+#  - with Calamity, applies its hooks through the interpreter redirect (interphooks)
+# Uses no game files: tModLoader is a public GitHub download, mods come from the Workshop.
+
+on:
+  workflow_dispatch:
+
+env:
+  DOTNET_VERSION: 9.0.22
+
+jobs:
+  build-mono:
+    runs-on: macos-15-intel
+    timeout-minutes: 170
+    steps:
+      - uses: actions/checkout@v4
+      - id: cache
+        uses: actions/cache@v4
+        with:
+          path: out-mono
+          key: mono-osx-x64-scout-${{ hashFiles('mono/patch-mono.ps1', 'terraria-scout/build_mono_osx_x64.sh') }}
+      - name: Build patched Mono for Intel macOS
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: bash terraria-scout/build_mono_osx_x64.sh out-mono
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mono-osx-x64
+          path: out-mono/
+
+  prepare:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download tModLoader and mods
+        run: |
+          bash terraria-scout/prepare.sh "$RUNNER_TEMP/w" calamity
+          tar -czf "$RUNNER_TEMP/payload.tgz" -C "$RUNNER_TEMP/w" tml save tml-version.txt
+          ls -la "$RUNNER_TEMP/payload.tgz"
+          find "$RUNNER_TEMP/w/tml/Libraries" -name 'MonoMod*.dll' | sort
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tml-payload
+          path: ${{ runner.temp }}/payload.tgz
+          compression-level: 0
+
+  scout:
+    name: ${{ matrix.runtime }} / ${{ matrix.mods }}
+    needs: [build-mono, prepare]
+    runs-on: macos-15-intel
+    timeout-minutes: 170
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runtime: clr, mods: vanilla, hooks: false, limit: 1500 }
+          - { runtime: clr, mods: calamity, hooks: false, limit: 1500 }
+          - { runtime: jit, mods: calamity, hooks: false, limit: 3000 }
+          - { runtime: interp, mods: vanilla, hooks: false, limit: 9000 }
+          - { runtime: interp, mods: calamity, hooks: true, limit: 9000 }
+          - { runtime: aot, mods: vanilla, hooks: false, limit: 9000 }
+          - { runtime: aot, mods: calamity, hooks: true, limit: 9000 }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - uses: actions/download-artifact@v4
+        with:
+          name: mono-osx-x64
+          path: ${{ runner.temp }}/w/mono
+      - uses: actions/download-artifact@v4
+        with:
+          name: tml-payload
+          path: ${{ runner.temp }}/dl
+      - name: Unpack and set up runtimes
+        run: |
+          W="$RUNNER_TEMP/w"
+          tar -xzf "$RUNNER_TEMP/dl/payload.tgz" -C "$W"
+          chmod +x "$W"/mono/cross/* 2>/dev/null || true
+          cat "$W/mono/SOURCE.txt"; ls -la "$W/mono" "$W/mono/cross" || true
+          [ "${{ matrix.mods }}" = vanilla ] && echo '[]' > "$W/save/Mods/enabled.json"
+          cat "$W/save/Mods/enabled.json"
+          bash terraria-scout/make_mono_dotnet2.sh "$W" osx-x64 "$DOTNET_VERSION" "$W/mono"
+      - name: Skip tModLoader startup hooks that only work on Microsoft's runtime (Mono runs)
+        if: matrix.runtime != 'clr'
+        run: |
+          W="$RUNNER_TEMP/w"
+          dotnet build terraria-scout/tmlpatch/tmlpatch.csproj -c Release -o "$W/tmlpatch" --nologo -v q
+          dotnet "$W/tmlpatch/tmlpatch.dll" "$W/tml/tModLoader.dll" "$W/tModLoader.patched.dll" \
+            "Terraria.ModLoader.Engine.LoggingHooks::Init"
+          mv "$W/tModLoader.patched.dll" "$W/tml/tModLoader.dll"
+      - name: Build the interpreter hook adapter
+        if: matrix.hooks
+        run: |
+          W="$RUNNER_TEMP/w"
+          CORE=$(find "$W/tml/Libraries" -name MonoMod.Core.dll -path '*lib*' | sort -V | tail -1)
+          UTILS=$(find "$W/tml/Libraries" -name MonoMod.Utils.dll -path '*lib*' | sort -V | tail -1)
+          echo "MonoMod.Core: $CORE"; echo "MonoMod.Utils: $UTILS"
+          dotnet build terraria-scout/interphooks/interphooks.csproj -c Release -o "$W/interphooks" --nologo -v q \
+            -p:MonoModCore="$CORE" -p:MonoModUtils="$UTILS"
+      - name: Precompile (AOT)
+        if: matrix.runtime == 'aot'
+        run: |
+          W="$RUNNER_TEMP/w"
+          FW=$(cat "$W/mono-fw.txt")
+          SEARCH="$W/tml"
+          for d in $(find "$W/tml/Libraries" -name '*.dll' -exec dirname {} \; | sort -u); do SEARCH="$SEARCH:$d"; done
+          FNA=$(find "$W/tml/Libraries" -name FNA.dll | head -1)
+          RELOGIC=$(find "$W/tml/Libraries" -name ReLogic.dll | head -1)
+          bash terraria-scout/aot.sh "$W/mono" "$FW" "$SEARCH" \
+            "$FW/System.Private.CoreLib.dll" "$W/tml/tModLoader.dll" ${FNA:+"$FNA"} ${RELOGIC:+"$RELOGIC"}
+      - name: Runtime check
+        run: |
+          W="$RUNNER_TEMP/w"
+          dotnet build terraria-scout/sanity/sanity.csproj -c Release -o "$W/sanity" --nologo -v q
+          FW=$(cat "$W/mono-fw.txt")
+          echo "--- normal .NET"; DOTNET_ROLL_FORWARD=Major "$W/dotnet-clr/dotnet" "$W/sanity/sanity.dll" || true
+          echo "--- Mono JIT"; DOTNET_ROLL_FORWARD=Major "$W/dotnet-mono/dotnet" "$W/sanity/sanity.dll" || true
+          echo "--- Mono interpreter"; DOTNET_ROLL_FORWARD=Major MONO_ENV_OPTIONS=--interpreter "$W/dotnet-mono/dotnet" "$W/sanity/sanity.dll" || true
+          if [ "${{ matrix.runtime }}" = aot ]; then
+            bash terraria-scout/aot.sh "$W/mono" "$FW" "$W/sanity" "$W/sanity/sanity.dll"
+            echo "--- Mono precompiled + interpreter"; DOTNET_ROLL_FORWARD=Major MONO_ENV_OPTIONS=--full-aot-interp "$W/dotnet-mono/dotnet" "$W/sanity/sanity.dll" || true
+          fi
+      - name: Generate a medium world
+        run: |
+          W="$RUNNER_TEMP/w"
+          export DOTNET_ROLL_FORWARD=Major
+          case "${{ matrix.runtime }}" in
+            clr) DOTNET="$W/dotnet-clr/dotnet" ;;
+            jit) DOTNET="$W/dotnet-mono/dotnet" ;;
+            interp) DOTNET="$W/dotnet-mono/dotnet"; export MONO_ENV_OPTIONS=--interpreter ;;
+            aot) DOTNET="$W/dotnet-mono/dotnet"; export MONO_ENV_OPTIONS=--full-aot-interp ;;
+          esac
+          if [ "${{ matrix.hooks }}" = true ]; then
+            export DOTNET_STARTUP_HOOKS="$W/interphooks/interphooks.dll" TML_LIBRARIES="$W/tml/Libraries"
+          fi
+          cd "$W/tml"
+          python3 "$GITHUB_WORKSPACE/terraria-scout/run_server.py" "$W/run" ${{ matrix.limit }} \
+            "$DOTNET" tModLoader.dll -server -nosteam -tmlsavedirectory "$W/save" \
+            -world "$W/save/Worlds/Bench.wld" -autocreate 2 -worldname Bench -seed 1234 -players 1 -noupnp
+      - name: Results
+        if: always()
+        run: |
+          W="$RUNNER_TEMP/w"
+          echo "===== tModLoader $(cat "$W/tml-version.txt" 2>/dev/null), ${{ matrix.runtime }} / ${{ matrix.mods }}"
+          cat "$W/run.summary" 2>/dev/null || true
+          echo "===== interp-hooks"
+          grep -h "\[interp-hooks\]" "$W/run.out" 2>/dev/null | head -80 || true
+          echo "===== console (first 80 and last 150 lines)"
+          head -80 "$W/run.out" 2>/dev/null || true
+          echo "..."
+          tail -150 "$W/run.out" 2>/dev/null || true
+          for f in $(find "$W/tml" "$W/save" -name '*.log' -not -name '*.aot.log' 2>/dev/null); do
+            echo "===== $f ($(wc -l < "$f") lines)"
+            grep -nE "ERROR|FATAL|Exception" "$f" | head -60 || true
+            echo "--- last 50 lines"
+            tail -50 "$f"
+          done
