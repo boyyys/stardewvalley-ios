@@ -17,5 +17,5 @@ curl -fsSL --retry 5 -o mono.nupkg "https://api.nuget.org/v3-flatcontainer/$PKG/
 rm -rf mono-pack && mkdir mono-pack && unzip -q mono.nupkg -d mono-pack
 FW="$W/dotnet-mono/shared/Microsoft.NETCore.App/$VER"
 cp -f mono-pack/runtimes/linux-x64/lib/net8.0/*.dll "$FW/"
-cp -f mono-pack/runtimes/linux-x64/native/* "$FW/"
+find mono-pack/runtimes/linux-x64/native -maxdepth 1 -type f -exec cp -f {} "$FW/" \;
 ls -la "$FW/libcoreclr.so" "$FW/System.Private.CoreLib.dll"
