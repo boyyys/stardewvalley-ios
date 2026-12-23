@@ -75,11 +75,38 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb imagemagick libgl1-mesa-dri libegl1 libgles2 libgl1 fonts-dejavu-core python3-pil >/dev/null
+          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb xdotool imagemagick libgl1-mesa-dri libegl1 libgles2 libgl1 fonts-dejavu-core python3-pil >/dev/null
           bash terraria-scout/prepare.sh "$RUNNER_TEMP/w" vanilla
           dotnet build terraria-scout/tmlpatch/tmlpatch.csproj -c Release -o "$RUNNER_TEMP/w/tmlpatch" --nologo -v q
       - name: Start the client on normal .NET
-        run: bash terraria-scout/client/run_client.sh "$RUNNER_TEMP/w" dotnet 180 out-client
+        run: bash terraria-scout/client/run_client.sh "$RUNNER_TEMP/w" dotnet 90 out-client/1-normal
+      - id: cache
+        uses: actions/cache@v4
+        with:
+          path: out-mono
+          key: mono-linux-arm64-scout-${{ hashFiles('mono/patch-mono.ps1', 'terraria-scout/build_mono_desktop.sh', 'terraria-scout/patch_mono_terraria.py') }}
+      - name: Build patched Mono
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: bash terraria-scout/build_mono_desktop.sh out-mono
+      - name: Prepare the iPhone way (patched Mono, precompiled code + interpreter)
+        run: |
+          W="$RUNNER_TEMP/w"; chmod +x out-mono/cross/*
+          bash terraria-scout/make_mono_dotnet2.sh "$W" linux-arm64 "$DOTNET_VERSION" "$PWD/out-mono"
+          FW=$(cat "$W/mono-fw.txt")
+          bash terraria/scripts/patch_tml.sh "$W" "$FW"
+          # The test itself replaces this one method.
+          printf 'tModLoader\tTerraria.Social.SocialAPI\tInitialize\tmode\n' > "$W/keep.txt"
+          dotnet "$W/tmlpatch/tmlpatch.dll" "$W/tml/tModLoader.dll" "$W/marked.dll" "interp:$W/keep.txt" && mv "$W/marked.dll" "$W/tml/tModLoader.dll"
+          SEARCH="$W/tml"
+          for d in $(find "$W/tml/Libraries" -name '*.dll' -exec dirname {} \; | sort -u); do SEARCH="$SEARCH:$d"; done
+          bash terraria-scout/aot.sh "$PWD/out-mono" "$FW" "$SEARCH" "$FW/System.Private.CoreLib.dll" "$W/tml/tModLoader.dll" \
+            $(find "$W/tml/Libraries" -name FNA.dll) $(find "$W/tml/Libraries" -name ReLogic.dll) \
+            $(sed "s|^|$FW/|" terraria/phonetest/precompile-libraries.txt)
+      - name: Start the client the iPhone way
+        run: |
+          W="$RUNNER_TEMP/w"
+          export MONO_ENV_OPTIONS=--full-aot-interp MONOMOD_DMDType=dynamicmethod STANDIN_FILES=ready
+          bash terraria-scout/client/run_client.sh "$W" "$W/dotnet-mono/dotnet" 120 out-client/2-iphone-way
       - uses: actions/upload-artifact@v4
         if: always()
         with:

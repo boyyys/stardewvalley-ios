@@ -27,8 +27,8 @@ public static class StandIn
     private static readonly Stopwatch clock = Stopwatch.StartNew();
     private static readonly Dictionary<string, int> made = new();
     private static byte[] effect = Array.Empty<byte>();
-    private static int frames, lastMenu = -1;
-    private static double lastReport;
+    private static int frames, lastFrames, lastMenu = -1;
+    private static double lastReport, lastFrame, slowest;
 
     private static void Say(string text) => Console.WriteLine($"[client] {clock.Elapsed.TotalSeconds,6:0.0} {text}");
 
@@ -45,6 +45,12 @@ public static class StandIn
     {
         if (Dir == "")
             return;
+        if (Environment.GetEnvironmentVariable("STANDIN_FILES") == "ready")
+        {
+            // Second run, in the iPhone's mode: everything was written by the first one.
+            Say($"using the stand-ins from before, graphics: {Main.graphics.GraphicsDevice.Adapter.Description}");
+            return;
+        }
         const BindingFlags any = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
         using (Stream s = typeof(Game).Assembly.GetManifestResourceStream(
                    typeof(Game).Assembly.GetManifestResourceNames().First(n => n.EndsWith("SpriteEffect.fxb")))!)
@@ -72,21 +78,24 @@ public static class StandIn
                     Make(name);
                 return orig(self, name);
             }));
-        hooks.Add(new Hook(typeof(Main).GetMethod("DoDraw", any)!,
-            (Action<Main, GameTime> orig, Main self, GameTime time) =>
-            {
-                orig(self, time);
-                frames++;
-                double now = clock.Elapsed.TotalSeconds;
-                if (Main.menuMode != lastMenu || now - lastReport > 5)
-                {
-                    lastMenu = Main.menuMode;
-                    Say($"frame {frames}, menu {Main.menuMode}, in menu {Main.gameMenu}, splash {Main.showSplash}, {Main.frameRate} fps, " +
-                        $"{Process.GetCurrentProcess().WorkingSet64 / 1048576} MB, stand-ins: {string.Join(", ", made.Select(k => $"{k.Value} {k.Key}"))}");
-                    lastReport = now;
-                }
-            }));
         Say($"stand-ins ready, graphics: {Main.graphics.GraphicsDevice.Adapter.Description}");
+    }
+
+    // Called at the start of Main.DoDraw.
+    public static void Frame()
+    {
+        if (Dir == "")
+            return;
+        frames++;
+        double now = clock.Elapsed.TotalSeconds;
+        slowest = Math.Max(slowest, now - lastFrame);
+        lastFrame = now;
+        if (Main.menuMode == lastMenu && now - lastReport <= 5)
+            return;
+        Say($"frame {frames}, menu {Main.menuMode}, in menu {Main.gameMenu}, splash {Main.showSplash}, " +
+            $"{(frames - lastFrames) / Math.Max(0.001, now - lastReport):0} fps, slowest {slowest * 1000:0} ms, " +
+            $"{Process.GetCurrentProcess().WorkingSet64 / 1048576} MB, stand-ins: {string.Join(", ", made.Select(k => $"{k.Value} {k.Key}"))}");
+        (lastMenu, lastReport, lastFrames, slowest) = (Main.menuMode, now, frames, 0);
     }
 
     private static bool Make(string name)

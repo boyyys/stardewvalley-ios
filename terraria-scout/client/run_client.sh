@@ -15,6 +15,7 @@ if [ ! -f "$TML/standin.dll" ]; then
     dotnet "$W/tmlpatch/tmlpatch.dll" "$TML/tModLoader.dll" "$W/tModLoader.patched.dll" \
         "call:Terraria.Program::RunGame=$W/standin/standin.dll|StandIn::Early" \
         "call:Terraria.Main::InitTMLContentManager=$W/standin/standin.dll|StandIn::Run" \
+        "call:Terraria.Main::DoDraw=$W/standin/standin.dll|StandIn::Frame" \
         "nothrow:Terraria.Mount::Initialize" \
         "true:Terraria.Social.Steam.SteamedWraps::TryInitViaGameServer" || exit 1
     mv "$W/tModLoader.patched.dll" "$TML/tModLoader.dll"
@@ -30,6 +31,10 @@ cd "$TML"
 "$DOTNET" tModLoader.dll -nosteam -console -tmlsavedirectory "$W/save" > "$W/client.out" 2>&1 & PID=$!
 for i in $(seq 1 $((SECONDS_MAX / 10))); do
     sleep 10
+    # "Continue" on the message about the missing sound device; also shows that clicks arrive.
+    if [ $((i % 3)) = 0 ] && tail -n 3 "$W/client.out" | grep -q "menu 888"; then
+        xdotool mousemove 473 626 sleep 0.3 mousedown 1 sleep 0.2 mouseup 1
+    fi
     import -window root "$SHOTS/$(printf %03d $((i * 10)))s.png" 2>/dev/null
     kill -0 $PID 2>/dev/null || { echo "the client ended by itself after about $((i * 10)) s"; break; }
 done
@@ -41,4 +46,5 @@ grep -E "^[A-Za-z.]+(Exception|Error)\b" "$LOG" | cut -c1-200 | sort | uniq -c |
 echo "--- first one"; grep -m1 -A25 -E "^[A-Za-z.]+Exception\b" "$LOG" | cut -c1-230
 echo "--- end"; tail -45 "$LOG" | cut -c1-230
 cp "$LOG" "$W/client.out" "$SHOTS/" 2>/dev/null
+rm -f "$LOG"
 grep -q "\[client\].*menu 0, in menu True, splash False" "$W/client.out" && echo "TITLE SCREEN REACHED" || { echo "title screen not reached"; exit 1; }
