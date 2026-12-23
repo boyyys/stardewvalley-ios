@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Starts tModLoader's real client (windowed, software graphics, OpenGL ES 3 as on an iPhone) with
 # stand-in content and takes a picture every 10 seconds.
-# Without a sound device: Terraria's music banks have no stand-in.
+# Without music: Terraria's music banks have no stand-in. Sound effects play into a dummy device.
 # Usage: run_client.sh <work dir with tml/, save/ and tmlpatch/> <dotnet> <seconds> <pictures dir>
 set -uo pipefail
 W="$1"; DOTNET="$2"; SECONDS_MAX="$3"; SHOTS="$(mkdir -p "$4" && cd "$4" && pwd)"
@@ -17,13 +17,14 @@ if [ ! -f "$TML/standin.dll" ]; then
         "call:Terraria.Main::InitTMLContentManager=$W/standin/standin.dll|StandIn::Run" \
         "call:Terraria.Main::DoDraw=$W/standin/standin.dll|StandIn::Frame" \
         "nothrow:Terraria.Mount::Initialize" \
+        "swap:Terraria.Audio.LegacyAudioSystem::.ctor@Terraria.Main::LoadContent=$W/standin/standin.dll|StandIn::NoMusic" \
         "true:Terraria.Social.Steam.SteamedWraps::TryInitViaGameServer" || exit 1
     mv "$W/tModLoader.patched.dll" "$TML/tModLoader.dll"
 fi
 mkdir -p "$W/Terraria/Content/Images"
 python3 "$HERE/make_fonts.py" "$W/Terraria/Content"
 
-export DISPLAY=:77 STANDIN_DIR="$W/Terraria/Content"
+export DISPLAY=:77 STANDIN_DIR="$W/Terraria/Content" SDL_AUDIODRIVER=dummy
 export FNA3D_FORCE_DRIVER=OpenGL FNA3D_OPENGL_FORCE_ES3=1 LIBGL_ALWAYS_SOFTWARE=1 DOTNET_ROLL_FORWARD=Major
 Xvfb :77 -screen 0 1280x720x24 >/dev/null 2>&1 & XPID=$!
 sleep 2

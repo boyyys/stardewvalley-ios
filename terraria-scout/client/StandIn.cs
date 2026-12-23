@@ -50,6 +50,9 @@ public static class StandIn
     public static bool IsOSPlatform(OSPlatform platform) => platform == OSPlatform.Linux;
     public static Architecture ProcessArchitecture() => Architecture.Arm64;
 
+    /// <summary>Terraria's music files have no stand-in; sound effects do.</summary>
+    public static Terraria.Audio.DisabledAudioSystem NoMusic() => new();
+
     public static void Run()
     {
         if (Dir == "")

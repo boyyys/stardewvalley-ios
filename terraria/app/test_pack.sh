@@ -25,6 +25,7 @@ export DEVELOPER_DIR=/Library/Developer/CommandLineTools   # only what the owner
     --test-edit "call:Terraria.Main::InitTMLContentManager=TESTLIB|StandIn::Run" \
     --test-edit "call:Terraria.Main::DoDraw=TESTLIB|StandIn::Frame" \
     --test-edit "nothrow:Terraria.Mount::Initialize" \
+    --test-edit "swap:Terraria.Audio.LegacyAudioSystem::.ctor@Terraria.Main::LoadContent=TESTLIB|StandIn::NoMusic" \
     --test-edit "swap:$RT::IsOSPlatform@Terraria.ModLoader.Engine.InstallVerifier::.cctor=TESTLIB|StandIn::IsOSPlatform" \
     --test-edit "swap:$RT::get_ProcessArchitecture@Terraria.ModLoader.Engine.InstallVerifier::.cctor=TESTLIB|StandIn::ProcessArchitecture"
 find "$W/tModLoader.app" -maxdepth 2 | head -40
