@@ -40,10 +40,25 @@ public static class TerrariaHost
     {
         if (frame++ % 6 != 0)
             return;
+        bool typing = Environment.TickCount64 - lastTyping < 400;
+        if (typing != keyboard)
+        {
+            keyboard = typing;
+            if (typing) SDL_StartTextInput(); else SDL_StopTextInput();
+        }
         inMenu ??= Flag("gameMenu");
         windows ??= new[] { Flag("playerInventory"), Flag("mapFullscreen"), Flag("ingameOptionsWindow"), Flag("inFancyUI"), Flag("drawingPlayerChat") };
         app_frame((bool)inMenu.GetValue(null)! ? 0 : Array.Exists(windows, w => (bool)w.GetValue(null)!) ? 2 : 1);
     }
+
+    /// <summary>Called whenever the game handles typing (Main.HandleIME, every frame a text box is
+    /// active). The game never asks for a keyboard, since computers have one; Frame shows iOS's.</summary>
+    public static void Typing() => lastTyping = Environment.TickCount64;
+
+    private static long lastTyping = -1000;
+    private static bool keyboard;
+    [DllImport("SDL2")] private static extern void SDL_StartTextInput();
+    [DllImport("SDL2")] private static extern void SDL_StopTextInput();
 
     private static int frame;
     private static FieldInfo? inMenu;

@@ -174,6 +174,7 @@ EDITS = {
         "true:Terraria.Social.Steam.SteamedWraps::TryInitViaGameServer",
         f"swap:{IOS}::IsOSPlatform=HOST|TerrariaHost::IsOSPlatform",
         "call:Terraria.Main::DoDraw=HOST|TerrariaHost::Frame",
+        "call:Terraria.Main::HandleIME=HOST|TerrariaHost::Typing",
         "swap:System.Console::set_ForegroundColor=HOST|TerrariaHost::SetColor",
         "swap:System.Diagnostics.Process::Start=HOST|TerrariaHost::Open",
     ],
