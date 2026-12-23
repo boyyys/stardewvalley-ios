@@ -52,26 +52,35 @@ test runs without a screen, and each boss only got 8 seconds, so not every attac
 4. **tModLoader's hook into the class library.** Left out; the class library's check
    (`ValidateAssemblyNameWithSimpleName`) is changed directly before precompiling.
 5. **Interface-call trampolines ran out** at 4,096; the tests use 65,536.
+6. **Errors thrown by precompiled code skipped interpreted code**, so a mod's `catch` never saw
+   them. Found by the phone test in the simulated iPhone: Mono's stack walker drops a marker that
+   sits exactly at the stack pointer (`>=` instead of `>`). Depends on how the C compiler lays out
+   one function. The arm64 iPhone build had it 128 bytes away from the bad spot, so probably fine
+   there even before the fix in `patch_mono_terraria.py`.
+7. **MonoMod doesn't know iPhones.** `patch_monomod.sh` skips its platform detection, which isn't
+   needed when hooks go through the interpreter.
 
 ## The app
 
 | Part | From | State |
 |---|---|---|
-| .NET runtime | Stardew's iOS Mono build + `patch_mono_terraria.py` | patch works on Intel and ARM Linux, not yet built for iOS |
-| Precompiled code | CoreLib, System.*, tModLoader, FNA, ReLogic, Calamity, More Accessory Slots, linked into the app | works on ARM Linux; not yet built for iOS |
-| Hooks | `interphooks` | works; the native call has to point at the app itself, as in Stardew |
+| .NET runtime | Stardew's iOS Mono build + `patch_mono_terraria.py` | built for iPhone; runs in the simulated iPhone |
+| Precompiled code | CoreLib, System.*, tModLoader, FNA, ReLogic, Calamity, More Accessory Slots, linked into the app | works on ARM Linux; CoreLib and some of System.* also in the simulated iPhone |
+| Hooks | `interphooks` | works, also in the simulated iPhone |
 | Graphics, sound, video | SDL2, FNA3D, FAudio, Theorafile | built for iOS, never run |
 | App shell, files, crash log | Stardew's `native/bridge.m` | to adapt |
 | Touch controls | Stardew's overlay and joystick | to adapt |
 
 ### Steps, each with a pass mark
 
-1. **Start on the phone, no game.** Runtime, all precompiled code and MonoMod in a bare app that
-   runs a self-test: apply a hook, call it from precompiled code, show the result. *Pass: the
-   screen says all checks passed.* This is the first thing only a phone can tell. Two known risks:
-   MonoMod has no iOS support (`PlatformTriple.CreateCurrentSystem` throws "not implemented"), so
-   that part needs replacing; and `scripts/build_ios.sh` notes crashes when more than CoreLib was
-   precompiled for Stardew. The ARM tests didn't hit that, but they aren't iOS.
+1. **Start on the phone, no game.** *Ready to install, not yet run on a real iPhone.* The app
+   "Phone Test" (`terraria/phonetest`) runs 12 checks: precompiled and interpreted code together,
+   hooks, code edits, a pretend mod loaded from memory, threads with memory cleanup, and speed.
+   *Pass: the screen says all checks passed.* All 12 pass on ARM Linux and in a simulated iPhone
+   (iOS 26.2). The simulator uses an Intel processor and is less strict than a phone, so only the
+   phone can settle this step. One known risk: `scripts/build_ios.sh` notes crashes when more than
+   CoreLib was precompiled for Stardew.
+   Build: workflow "Terraria iOS", `phonetest`; download `PhoneTest-iPhone`.
 2. **Title screen, no mods.** FNA on OpenGL ES (as Stardew does), then the game's own Content.
    *Pass: menu visible with sound, 60 fps.*
 3. **Play without mods** using a virtual gamepad. PC Terraria already has full controller support.
