@@ -5,6 +5,7 @@
 
 #import <Foundation/Foundation.h>
 #import <UIKit/UIKit.h>
+#import <AVFoundation/AVFoundation.h>
 
 #include "gl_shim.h"
 #include "sdl_shim.h"
@@ -164,6 +165,22 @@ static void raw_dec(int fd, long v) {
 // or app switcher (where iOS or a swipe-away can close it without any crash).
 static char g_signal_flag_path[PATH_MAX];
 static char g_inactive_flag_path[PATH_MAX];
+
+// Game audio mixes with other apps' audio (a YouTube video, music) instead of stopping it or being
+// stopped by it: the "Ambient" category, like most iPhone games. Like before, the ring/silent switch
+// still mutes the game. The SOLO_AUDIO flag brings back the old behavior (the game takes over audio).
+static void sv_configure_audio_session(BOOL logIt) {
+    char flag[PATH_MAX];
+    snprintf(flag, sizeof(flag), "%s/SOLO_AUDIO", g_dotnet_dir);
+    BOOL solo = g_dotnet_dir[0] && access(flag, F_OK) == 0;
+    AVAudioSession *session = [AVAudioSession sharedInstance];
+    NSError *err = nil;
+    BOOL ok = [session setCategory:(solo ? AVAudioSessionCategorySoloAmbient : AVAudioSessionCategoryAmbient) error:&err];
+    [session setActive:YES error:nil];
+    if (logIt)
+        sv_blog("audio session: %s%s%s", solo ? "SoloAmbient (pauses other apps' audio)" : "Ambient (plays alongside other apps' audio)",
+                ok ? "" : ", failed: ", ok ? "" : err.localizedDescription.UTF8String);
+}
 
 static void sv_touch_flag(const char *path) {
     if (!path[0]) return;
@@ -833,6 +850,7 @@ static void start_diagnostics(void) {
         sv_blog("app did become active (footprint %llu MB, %zu MB left)",
                 footprint_mb(), os_proc_available_memory() >> 20);
         if (g_inactive_flag_path[0]) unlink(g_inactive_flag_path);
+        sv_configure_audio_session(NO);
         sv_sdl_notify_app_resign_active(0);
     }];
     pthread_t th;
@@ -1250,6 +1268,7 @@ static void stage_runtime_directories(void) {
             if ([fm fileExistsAtPath:current])
                 [fm moveItemAtPath:current toPath:lastTime error:nil];
         }
+        sv_configure_audio_session(YES);
         snprintf(g_signal_flag_path, sizeof(g_signal_flag_path), "%s/crash_signal.flag", g_dotnet_dir);
         snprintf(g_inactive_flag_path, sizeof(g_inactive_flag_path), "%s/app_inactive.flag", g_dotnet_dir);
 

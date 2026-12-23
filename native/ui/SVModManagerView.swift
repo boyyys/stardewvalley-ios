@@ -978,6 +978,7 @@ struct SVModManagerView: View {
                 SVFlagToggleRow(title: "Plain game without SMAPI (DISABLE_SMAPI)", flagURL: store.dotnetURL.appendingPathComponent("DISABLE_SMAPI"))
                 SVFlagToggleRow(title: "Detailed Mono log (verbose)", flagURL: store.dotnetURL.appendingPathComponent("verbose"))
                 SVFlagToggleRow(title: "Let the mine level number sit under the Dynamic Island and corners, like on PC (FULL_WIDTH_HUD)", flagURL: store.dotnetURL.appendingPathComponent("FULL_WIDTH_HUD"))
+                SVFlagToggleRow(title: "Pause YouTube, music and other apps' audio while the game plays, instead of mixing with it (SOLO_AUDIO, after a restart)", flagURL: store.dotnetURL.appendingPathComponent("SOLO_AUDIO"))
             }
 
             Section("Saves and logs") {
