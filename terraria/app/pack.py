@@ -178,6 +178,7 @@ EDITS = {
         "swap:System.Console::set_ForegroundColor=HOST|TerrariaHost::SetColor",
         "swap:System.Console::ResetColor=HOST|TerrariaHost::ResetColor",
         "swap:System.Diagnostics.Process::get_PrivateMemorySize64=HOST|TerrariaHost::Memory",
+        "swap:System.Diagnostics.Process::get_WorkingSet64=HOST|TerrariaHost::Memory",
         "swap:System.Diagnostics.Process::GetProcesses=HOST|TerrariaHost::NoProcesses",
         "swap:System.Diagnostics.Process::Start=HOST|TerrariaHost::Open",
     ],
