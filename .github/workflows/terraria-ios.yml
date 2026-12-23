@@ -26,6 +26,11 @@ on:
         type: choice
         options: [macos-15-intel, macos-15, macos-26]
         default: macos-15-intel
+      part:
+        description: For the app, both the kit and the test in the simulated iPhone, or only one
+        type: choice
+        options: [both, kit, test]
+        default: both
 
 env:
   DOTNET_VERSION: 9.0.22
@@ -41,10 +46,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { os: ios, arch: arm64 }
-          # The simulated iPhone has the Mac's own kind of processor.
-          - { os: iossimulator, arch: "${{ endsWith(inputs.mac, 'intel') && 'x64' || 'arm64' }}" }
+        # The simulated iPhone has the Mac's own kind of processor.
+        os: ${{ fromJSON(inputs.part == 'kit' && '["ios"]' || inputs.part == 'test' && '["iossimulator"]' || '["ios", "iossimulator"]') }}
+        arch: [arm64, x64]
+        exclude:
+          - { os: ios, arch: x64 }
+          - { os: iossimulator, arch: "${{ endsWith(inputs.mac, 'intel') && 'arm64' || 'x64' }}" }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
