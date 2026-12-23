@@ -44,6 +44,7 @@ SDL_ARGS=(-DSDL2_INCLUDE_DIRS="$OUT/include/SDL2" -DSDL2_LIBRARIES="$OUT/lib/lib
 
 echo "::group::FNA3D $FNA_TAG"
 clone https://github.com/FNA-XNA/FNA3D.git "$FNA_TAG" "$WORK/fna3d"
+python3 "$(dirname "$0")/patch_fna3d.py" "$WORK/fna3d"
 cmake -S "$WORK/fna3d" -B "$WORK/fna3d-build" "${IOS_CMAKE[@]}" "${SDL_ARGS[@]}" \
     -DBUILD_SDL3=OFF -DTRACING_SUPPORT=OFF
 cmake --build "$WORK/fna3d-build" --parallel

@@ -40,8 +40,9 @@ for i in $(seq 1 $((SECONDS_MAX / 10))); do
     kill -0 $PID 2>/dev/null || { echo "the client ended by itself after about $((i * 10)) s"; break; }
 done
 kill $PID 2>/dev/null; sleep 2; kill -9 $PID 2>/dev/null; kill $XPID 2>/dev/null
-echo "===== client output"; grep "\[client\]" "$W/client.out" | tail -40
 LOG="$TML/tModLoader-Logs/client.log"
+echo "===== client output"; grep "\[client\]" "$W/client.out" | tail -40
+grep -h "Pictures kept at half size" "$LOG" "$W/client.out" 2>/dev/null | sed 's/.*\(Pictures\)/\1/' | sort -u | tail -3
 echo "===== client.log, $(wc -l < "$LOG") lines; kinds of errors"
 grep -E "^[A-Za-z.]+(Exception|Error)\b" "$LOG" | cut -c1-200 | sort | uniq -c | sort -rn | head -12
 echo "--- first one"; grep -m1 -A25 -E "^[A-Za-z.]+Exception\b" "$LOG" | cut -c1-230

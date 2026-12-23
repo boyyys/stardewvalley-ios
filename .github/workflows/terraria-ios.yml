@@ -63,7 +63,7 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: out-fnalibs
-          key: fnalibs-${{ matrix.os }}-${{ matrix.arch }}-${{ hashFiles('terraria/scripts/build_fnalibs_ios.sh') }}
+          key: fnalibs-${{ matrix.os }}-${{ matrix.arch }}-${{ hashFiles('terraria/scripts/build_fnalibs_ios.sh', 'terraria/scripts/patch_fna3d.py') }}
       - name: Build SDL2, FNA3D, FAudio, Theorafile
         if: steps.fna.outputs.cache-hit != 'true'
         run: bash terraria/scripts/build_fnalibs_ios.sh ${{ matrix.os }} ${{ matrix.arch }} out-fnalibs
@@ -187,6 +187,8 @@ jobs:
             python3 terraria-scout/untmod.py "$W/save/Mods/$mod.tmod" "$mod.dll" "$W/modsaot/$mod.dll"
             bash terraria-scout/aot.sh "$PWD/out-mono" "$FW" "$SEARCH:$W/modsaot" "$W/modsaot/$mod.dll"
           done
+      - name: Use the iPhone app's graphics library (keeps pixel art at half size in memory)
+        run: bash terraria-scout/client/build_fna3d.sh "$RUNNER_TEMP/w"
       - name: Start the client the iPhone way
         run: |
           W="$RUNNER_TEMP/w"
