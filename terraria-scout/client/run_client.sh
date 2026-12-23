@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# Starts tModLoader's real client (windowed, software graphics, OpenGL ES 3 as on an iPhone) with
+# stand-in content and takes a picture every 10 seconds.
+# Usage: run_client.sh <work dir with tml/, save/ and tmlpatch/> <dotnet> <seconds> <pictures dir>
+set -uo pipefail
+W="$1"; DOTNET="$2"; SECONDS_MAX="$3"; SHOTS="$(mkdir -p "$4" && cd "$4" && pwd)"
+HERE="$(cd "$(dirname "$0")" && pwd)"; TML="$W/tml"
+one() { find "$TML/Libraries" -name "$1" -path "*$2*" | sort -V | tail -1; }
+if [ ! -f "$TML/standin.dll" ]; then
+    dotnet build "$HERE/standin.csproj" -c Release -o "$W/standin" --nologo -v q -p:TML="$TML" \
+        -p:FNA="$(one FNA.dll "")" -p:RELOGIC="$(one ReLogic.dll "")" -p:Detour="$(one MonoMod.RuntimeDetour.dll lib)" || exit 1
+    cp "$W/standin/standin.dll" "$TML/"
+    python3 "$HERE/../add_to_deps.py" "$TML/tModLoader.deps.json" standin
+    dotnet "$W/tmlpatch/tmlpatch.dll" "$TML/tModLoader.dll" "$W/tModLoader.patched.dll" \
+        "call:Terraria.Main::InitTMLContentManager=$W/standin/standin.dll|StandIn::Run" || exit 1
+    mv "$W/tModLoader.patched.dll" "$TML/tModLoader.dll"
+fi
+mkdir -p "$W/Terraria/Content/Images"
+python3 "$HERE/make_fonts.py" "$W/Terraria/Content"
+
+export DISPLAY=:77 STANDIN_DIR="$W/Terraria/Content" SDL_AUDIODRIVER=dummy
+export FNA3D_FORCE_DRIVER=OpenGL FNA3D_OPENGL_FORCE_ES3=1 LIBGL_ALWAYS_SOFTWARE=1 DOTNET_ROLL_FORWARD=Major
+Xvfb :77 -screen 0 1280x720x24 >/dev/null 2>&1 & XPID=$!
+sleep 2
+cd "$TML"
+"$DOTNET" tModLoader.dll -nosteam -console -tmlsavedirectory "$W/save" > "$W/client.out" 2>&1 & PID=$!
+for i in $(seq 1 $((SECONDS_MAX / 10))); do
+    sleep 10
+    import -window root "$SHOTS/$(printf %03d $((i * 10)))s.png" 2>/dev/null
+    kill -0 $PID 2>/dev/null || { echo "the client ended by itself after about $((i * 10)) s"; break; }
+done
+kill $PID 2>/dev/null; sleep 2; kill -9 $PID 2>/dev/null; kill $XPID 2>/dev/null
+echo "===== client output"; tail -c 9000 "$W/client.out"
+echo "===== client.log"; LOG="$TML/tModLoader-Logs/client.log"; wc -l "$LOG"
+grep -v "DEBUG" "$LOG" | cut -c1-260 | head -60; echo ...; tail -60 "$LOG" | cut -c1-260
+cp "$LOG" "$W/client.out" "$SHOTS/" 2>/dev/null
+grep -q "\[client\].*menu 0, in menu True, splash False" "$W/client.out" && echo "TITLE SCREEN REACHED" || { echo "title screen not reached"; exit 1; }

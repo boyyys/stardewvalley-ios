@@ -1,0 +1,162 @@
+// Lets the real tModLoader client start on a test machine that has no copy of Terraria: whenever
+// the game asks for one of Terraria's own pictures, sounds or fonts, this writes a stand-in file
+// (a plain coloured square, silence, a generated font) and hands that over. Nothing of Terraria's
+// is used or needed, and none of this goes into the iPhone app.
+//
+// run_client.sh makes Main.InitTMLContentManager, the first thing that touches the content
+// folder, call Run. STANDIN_DIR is the folder tModLoader takes for Terraria's own Content.
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Text;
+using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Content;
+using MonoMod.RuntimeDetour;
+using ReLogic.Content.Sources;
+using Terraria;
+
+public static class StandIn
+{
+    private static readonly string Dir = Environment.GetEnvironmentVariable("STANDIN_DIR") ?? "";
+    private static readonly List<Hook> hooks = new();
+    private static readonly Stopwatch clock = Stopwatch.StartNew();
+    private static readonly Dictionary<string, int> made = new();
+    private static byte[] effect = Array.Empty<byte>();
+    private static int frames, lastMenu = -1;
+    private static double lastReport;
+
+    private static void Say(string text) => Console.WriteLine($"[client] {clock.Elapsed.TotalSeconds,6:0.0} {text}");
+
+    public static void Run()
+    {
+        if (Dir == "")
+            return;
+        const BindingFlags any = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
+        using (Stream s = typeof(Game).Assembly.GetManifestResourceStream(
+                   typeof(Game).Assembly.GetManifestResourceNames().First(n => n.EndsWith("SpriteEffect.fxb")))!)
+        using (var m = new MemoryStream()) { s.CopyTo(m); effect = m.ToArray(); }
+        // tModLoader looks for these two before anything else.
+        Make("Images/Projectile_651");
+        Make("Images/Projectile_981");
+
+        hooks.Add(new Hook(typeof(ContentSource).GetMethod(nameof(ContentSource.GetExtension))!,
+            (Func<ContentSource, string, string?> orig, ContentSource self, string name) =>
+            {
+                string? ext = orig(self, name);
+                if (ext == null && self is XnaDirectContentSource && Make(name))
+                {
+                    var known = (Dictionary<string, string>)typeof(ContentSource).GetField("assetExtensions", any)!.GetValue(self)!;
+                    lock (known)
+                        known[name.Replace('\\', '/')] = ext = ".xnb";
+                }
+                return ext;
+            }));
+        hooks.Add(new Hook(typeof(ContentManager).GetMethod("OpenStream", any)!,
+            (Func<ContentManager, string, Stream> orig, ContentManager self, string name) =>
+            {
+                if (!File.Exists(Path.Combine(self.RootDirectory, name.Replace('\\', '/') + ".xnb")))
+                    Make(name);
+                return orig(self, name);
+            }));
+        hooks.Add(new Hook(typeof(Main).GetMethod("DoDraw", any)!,
+            (Action<Main, GameTime> orig, Main self, GameTime time) =>
+            {
+                orig(self, time);
+                frames++;
+                double now = clock.Elapsed.TotalSeconds;
+                if (Main.menuMode != lastMenu || now - lastReport > 5)
+                {
+                    lastMenu = Main.menuMode;
+                    Say($"frame {frames}, menu {Main.menuMode}, in menu {Main.gameMenu}, splash {Main.showSplash}, {Main.frameRate} fps, " +
+                        $"{Process.GetCurrentProcess().WorkingSet64 / 1048576} MB, stand-ins: {string.Join(", ", made.Select(k => $"{k.Value} {k.Key}"))}");
+                    lastReport = now;
+                }
+            }));
+        Say($"stand-ins ready, graphics: {Main.graphics.GraphicsDevice.Adapter.Description}");
+    }
+
+    private static bool Make(string name)
+    {
+        name = name.Replace('\\', '/');
+        string file = Path.Combine(Dir, name + ".xnb");
+        string kind = name.Split('/')[0];
+        lock (made)
+        {
+            if (File.Exists(file))
+                return true;
+            byte[]? data = kind switch
+            {
+                "Images" => Picture(name),
+                "Sounds" => Silence(),
+                "Fonts" => null,      // written by make_fonts.py
+                _ => name.EndsWith("Shader") || name.Contains("Effect") ? Shader() : Picture(name),
+            };
+            if (data == null)
+            {
+                Say("no stand-in for " + name);
+                return false;
+            }
+            Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+            File.WriteAllBytes(file, data);
+            made[kind] = made.GetValueOrDefault(kind) + 1;
+        }
+        return true;
+    }
+
+    private static byte[] Xnb(string reader, Action<BinaryWriter> body)
+    {
+        var m = new MemoryStream();
+        var w = new BinaryWriter(m);
+        w.Write(Encoding.ASCII.GetBytes("XNBw"));
+        w.Write((byte)5);
+        w.Write((byte)0);
+        w.Write(0);
+        w.Write((byte)1);                 // one reader
+        w.Write(reader);
+        w.Write(0);
+        w.Write((byte)0);                 // no shared resources
+        w.Write((byte)1);                 // the object uses reader 1
+        body(w);
+        m.Position = 6;
+        w.Write((int)m.Length);
+        return m.ToArray();
+    }
+
+    private static byte[] Picture(string name)
+    {
+        int size = name.EndsWith("MagicPixel") ? 1 : 64;
+        uint hash = 2166136261;
+        foreach (char c in name)
+            hash = (hash ^ c) * 16777619;
+        byte r = (byte)(80 + hash % 150), g = (byte)(80 + (hash >> 8) % 150), b = (byte)(80 + (hash >> 16) % 150);
+        return Xnb("Microsoft.Xna.Framework.Content.Texture2DReader", w =>
+        {
+            w.Write(0);                   // plain RGBA
+            w.Write(size); w.Write(size); w.Write(1);
+            w.Write(size * size * 4);
+            for (int y = 0; y < size; y++)
+                for (int x = 0; x < size; x++)
+                {
+                    bool edge = size > 1 && (x < 2 || y < 2 || x >= size - 2 || y >= size - 2);
+                    w.Write(size == 1 ? (byte)255 : edge ? (byte)(r / 2) : r);
+                    w.Write(size == 1 ? (byte)255 : edge ? (byte)(g / 2) : g);
+                    w.Write(size == 1 ? (byte)255 : edge ? (byte)(b / 2) : b);
+                    w.Write((byte)255);
+                }
+        });
+    }
+
+    private static byte[] Silence() => Xnb("Microsoft.Xna.Framework.Content.SoundEffectReader", w =>
+    {
+        const int rate = 22050, bytes = 2205 * 2;
+        w.Write(18);
+        w.Write((short)1); w.Write((short)1); w.Write(rate); w.Write(rate * 2); w.Write((short)2); w.Write((short)16); w.Write((short)0);
+        w.Write(bytes); w.Write(new byte[bytes]);
+        w.Write(0); w.Write(2205); w.Write(100);
+    });
+
+    private static byte[] Shader() => Xnb("Microsoft.Xna.Framework.Content.EffectReader", w => { w.Write(effect.Length); w.Write(effect); });
+}

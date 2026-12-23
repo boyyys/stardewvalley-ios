@@ -8,13 +8,15 @@ name: Terraria iOS (tModLoader port, work in progress)
 #             threads and memory cleanup, and speed (terraria/phonetest, no game or mod files).
 #             Runs the same checks on ARM Linux first, in the mode an iPhone uses.
 #  audit      lists what in tModLoader depends on the operating system (names only)
+#  client     starts the real tModLoader client on ARM Linux with stand-in pictures, sounds and
+#             fonts (terraria-scout/client), to rehearse the title screen without a phone
 
 on:
   workflow_dispatch:
     inputs:
       what:
         type: choice
-        options: [phonetest, fnalibs, audit]
+        options: [phonetest, fnalibs, audit, client]
         default: phonetest
 
 env:
@@ -57,6 +59,33 @@ jobs:
         run: bash terraria-scout/prepare.sh "$RUNNER_TEMP/w" vanilla
       - name: Audit
         run: dotnet run --project terraria-scout/audit -c Release -- "$RUNNER_TEMP/w/tml"
+
+  client:
+    if: inputs.what == 'client'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            8.0.x
+            9.0.x
+      - name: Get what the test needs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb imagemagick libgl1-mesa-dri libegl1 libgles2 libgl1 fonts-dejavu-core python3-pil >/dev/null
+          bash terraria-scout/prepare.sh "$RUNNER_TEMP/w" vanilla
+          dotnet build terraria-scout/tmlpatch/tmlpatch.csproj -c Release -o "$RUNNER_TEMP/w/tmlpatch" --nologo -v q
+      - name: Start the client on normal .NET
+        run: bash terraria-scout/client/run_client.sh "$RUNNER_TEMP/w" dotnet 180 out-client
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: client-pictures
+          path: out-client/
+          retention-days: 7
 
   phonetest-desktop:
     if: inputs.what == 'phonetest'
