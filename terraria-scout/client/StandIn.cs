@@ -138,7 +138,7 @@ public static class StandIn
 
     private static byte[] Picture(string name)
     {
-        int size = name.EndsWith("MagicPixel") ? 1 : 64;
+        int size = name.EndsWith("MagicPixel") ? 1 : name.Contains("Mount") ? 80 : 64;   // the drill mount has to be 80 x 80
         uint hash = 2166136261;
         foreach (char c in name)
             hash = (hash ^ c) * 16777619;
