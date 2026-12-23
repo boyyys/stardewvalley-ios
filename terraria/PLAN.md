@@ -1,6 +1,6 @@
 # tModLoader + Calamity on an iPhone: results and plan
 
-Written December 22, 2026 for tModLoader v2026.10.3.1, Calamity 2.2.4, More Accessory Slots 1.5.1.
+Written December 22-23, 2026 for tModLoader v2026.10.3.1, Calamity 2.2.4, More Accessory Slots 1.5.1.
 The Stardew app in this repo is the model. The tests are in `terraria-scout/`, started with the
 "Terraria scout 2" workflow (branch `terraria`; machines: `linux`, `arm`, `mac`).
 
@@ -34,8 +34,8 @@ Every run marked Calamity was checked for Calamity's own blocks in the saved wor
 - More Accessory Slots loads and registers its 50 slots.
 - No errors in about 35,000 frames covering Calamity's 48 boss parts and 258 other enemies.
 
-**Not tested:** drawing, lighting, sound, touch, memory use, anything on an iPhone. The gameplay
-test runs without a screen, and each boss only got 8 seconds, so not every attack was seen.
+**Not covered by these server tests:** drawing, lighting, sound, touch, memory use. They run without
+a screen, and each boss only got 8 seconds, so not every attack was seen. For the rest see "Steps".
 
 ## What had to be solved
 
@@ -65,11 +65,12 @@ test runs without a screen, and each boss only got 8 seconds, so not every attac
 | Part | From | State |
 |---|---|---|
 | .NET runtime | Stardew's iOS Mono build + `patch_mono_terraria.py` | runs on a real iPhone |
-| Precompiled code | CoreLib, System.*, tModLoader, FNA, ReLogic, Calamity, More Accessory Slots, linked into the app | works on ARM Linux; CoreLib and some of System.* also in the simulated iPhone |
+| Precompiled code | CoreLib and System.* in the kit; tModLoader, FNA, ReLogic and the mods added by `pack.py` as `Frameworks/lib<name>.dylib` | works on ARM Linux; all but the mods also in the simulated iPhone |
 | Hooks | `interphooks` | works, also in the simulated iPhone |
-| Graphics, sound, video | SDL2, FNA3D, FAudio, Theorafile | built for iOS, never run |
-| App shell, files, crash log | Stardew's `native/bridge.m` | to adapt |
-| Touch controls | Stardew's overlay and joystick | to adapt |
+| Graphics, sound, video | SDL2, FNA3D, FAudio, Theorafile | draws in the simulated iPhone, sound device opens; never run on a phone |
+| App shell, files, logs | `terraria/app/native/main.m`, `terraria/app/Host` | runs in the simulated iPhone |
+| Touch controls | `terraria/app/native/controls.m` | shown in the simulated iPhone, never touched by hand |
+| Packing on the owner's Mac | `terraria/app/pack.py` | works on GitHub's Macs, with stand-ins for Terraria's files |
 
 ### Steps, each with a pass mark
 
@@ -88,8 +89,8 @@ test runs without a screen, and each boss only got 8 seconds, so not every attac
    So the phone is somewhat faster than the machine behind the ARM numbers above. iOS gave the app
    3.5 GB before it would be closed for using too much memory. The server with Calamity used 1.4 GB
    without any pictures, so memory is the number to watch from here on.
-2. **Title screen, no mods.** *Rehearsed on ARM Linux; the iPhone app exists and is being tested in
-   the simulated iPhone.* Workflow "Terraria iOS":
+2. **Title screen, no mods.** *Reached in the simulated iPhone on 2026-12-23, with stand-in pictures.
+   Next: a real iPhone.* Workflow "Terraria iOS":
    - `client` starts the real tModLoader client with OpenGL ES 3 and stand-ins for Terraria's
      pictures and fonts (`terraria-scout/client`; no game files), on normal .NET and the iPhone way.
    - `app` builds the iPhone app without any game code (`terraria/app/build_shell.sh`, the "kit"),
@@ -103,6 +104,8 @@ test runs without a screen, and each boss only got 8 seconds, so not every attac
    *Pass: menu visible on the phone with sound, 60 fps.*
 3. **Play without mods** using a virtual gamepad. *Rehearsed on ARM Linux:* the test makes a character
    and a medium world (88 s), enters it, walks, jumps and uses a tool through an SDL virtual controller.
+   In the simulated iPhone it makes a small world (84-88 s) and enters it. That runs at about 4 fps,
+   because a GitHub Mac draws without a graphics chip; it says nothing about the phone's speed.
    *Pass: 20 minutes in a new world, save, reopen.*
 4. **Calamity + More Accessory Slots.** *Rehearsed on ARM Linux* (`client-mods`): both load, medium
    world in 179 s, the Desert Scourge appears, 40 s of play. `pack.py --mods` adds them.

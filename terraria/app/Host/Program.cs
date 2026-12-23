@@ -38,6 +38,8 @@ public static class TerrariaHost
     /// <summary>Called at the start of every frame (Main.DoDraw): shows the touch controls while playing.</summary>
     public static void Frame()
     {
+        if (frame == 0)
+            InterfaceSize();
         if (frame++ % 6 != 0)
             return;
         bool typing = Environment.TickCount64 - lastTyping < 400;
@@ -49,6 +51,19 @@ public static class TerrariaHost
         inMenu ??= Flag("gameMenu");
         windows ??= new[] { Flag("playerInventory"), Flag("mapFullscreen"), Flag("ingameOptionsWindow"), Flag("inFancyUI"), Flag("drawingPlayerChat") };
         app_frame((bool)inMenu.GetValue(null)! ? 0 : Array.Exists(windows, w => (bool)w.GetValue(null)!) ? 2 : 1);
+    }
+
+    /// <summary>The game picks its first interface size from the height of the display. iOS gives that
+    /// in points, about 400, so the game takes it for a tiny monitor and draws the hotbar, the text and
+    /// the map at half size. Full size suits the 720 lines it draws here; the game's own setting for it
+    /// still works, except for that smallest value.</summary>
+    private static void InterfaceSize()
+    {
+        PropertyInfo scale = Assembly.GetEntryAssembly()!.GetType("Terraria.Main")!.GetProperty("UIScale")!;
+        float before = (float)scale.GetValue(null)!;
+        if (before < 0.55f)
+            scale.SetValue(null, 1f);
+        Console.WriteLine($"[host] interface size {before} -> {scale.GetValue(null)}");
     }
 
     /// <summary>Called before the game reads its settings. It starts with its smallest size, 800 x
