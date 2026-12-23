@@ -64,7 +64,7 @@ test runs without a screen, and each boss only got 8 seconds, so not every attac
 
 | Part | From | State |
 |---|---|---|
-| .NET runtime | Stardew's iOS Mono build + `patch_mono_terraria.py` | built for iPhone; runs in the simulated iPhone |
+| .NET runtime | Stardew's iOS Mono build + `patch_mono_terraria.py` | runs on a real iPhone |
 | Precompiled code | CoreLib, System.*, tModLoader, FNA, ReLogic, Calamity, More Accessory Slots, linked into the app | works on ARM Linux; CoreLib and some of System.* also in the simulated iPhone |
 | Hooks | `interphooks` | works, also in the simulated iPhone |
 | Graphics, sound, video | SDL2, FNA3D, FAudio, Theorafile | built for iOS, never run |
@@ -88,31 +88,40 @@ test runs without a screen, and each boss only got 8 seconds, so not every attac
    So the phone is somewhat faster than the machine behind the ARM numbers above. iOS gave the app
    3.5 GB before it would be closed for using too much memory. The server with Calamity used 1.4 GB
    without any pictures, so memory is the number to watch from here on.
-2. **Title screen, no mods.** *Rehearsed on ARM Linux, not yet in an iPhone app.* Workflow
-   "Terraria iOS", `client`, starts the real tModLoader client with OpenGL ES 3 and stand-ins for
-   Terraria's pictures and fonts (`terraria-scout/client`; no game files). It reaches the main menu
-   and takes clicks, on normal .NET and the iPhone way (`terraria/scripts/patch_tml.sh`).
-   About 900 MB of memory at the menu with blank 64 x 64 pictures, so more with the real ones.
-   Frame rates there say nothing, as the processor does the drawing. Sound isn't covered.
+2. **Title screen, no mods.** *Rehearsed on ARM Linux; the iPhone app exists and is being tested in
+   the simulated iPhone.* Workflow "Terraria iOS":
+   - `client` starts the real tModLoader client with OpenGL ES 3 and stand-ins for Terraria's
+     pictures and fonts (`terraria-scout/client`; no game files), on normal .NET and the iPhone way.
+   - `app` builds the iPhone app without any game code (`terraria/app/build_shell.sh`, the "kit"),
+     runs the packing tool on it as the owner's Mac will, and starts the result in the simulated
+     iPhone with the same stand-ins.
 
-   Still to do:
-   - An app around it with the real SDL2, FNA3D, FAudio and Theorafile (built, never run).
-   - tModLoader on iOS: its launch code and `InstallVerifier` stop on an unknown system. Everything
-     else that asks for the system (`audit`, about 15 places) falls back to its Linux path.
-   - Steam: without `steam_api`, only the mod browser is lost.
-   - **Ownership check stays.** Without Steam, tModLoader compares the Terraria program file with
-     known copies (`CheckGoG`, which also accepts the Steam copy). So the packed app has to contain
-     the owner's own Terraria program file, and that check has to pass on the phone.
-   - Packing on the owner's computer: precompile, assemble, link, add Content. Mac first (our
-     compiler already runs there; Apple's Command Line Tools should be enough, without Xcode).
-
+   **Ownership check stays.** Without Steam, tModLoader compares the Terraria program file with
+   known copies (`CheckGoG`, which also accepts the Steam copy). `pack.py` makes the same check
+   first and packs the owner's own program file, so tModLoader's check passes on the phone. Only the
+   test library in `terraria-scout/client`, which never goes into the real app, answers differently.
    *Pass: menu visible on the phone with sound, 60 fps.*
-3. **Play without mods** using a virtual gamepad. PC Terraria already has full controller support.
+3. **Play without mods** using a virtual gamepad. *Rehearsed on ARM Linux:* the test makes a character
+   and a medium world (88 s), enters it, walks, jumps and uses a tool through an SDL virtual controller.
    *Pass: 20 minutes in a new world, save, reopen.*
-4. **Calamity + More Accessory Slots.** *Pass: a boss fight at 60 fps (30 at worst), memory steady
-   for 30 minutes, save reopens.*
-5. **Touch.** Move stick on the left, aim and use on the right, tap for inventory, in the style of
-   the Stardew controls.
+4. **Calamity + More Accessory Slots.** *Rehearsed on ARM Linux* (`client-mods`): both load, medium
+   world in 179 s, the Desert Scourge appears, 40 s of play. `pack.py --mods` adds them.
+   *Pass: a boss fight at 60 fps (30 at worst), memory steady for 30 minutes, save reopens.*
+5. **Touch.** `terraria/app/native/controls.m`: sticks and buttons that drive the virtual controller,
+   shown only while playing; elsewhere a tap is a mouse click. Not tried by hand yet.
+
+### Memory
+
+iOS closes the app at about 3.5 GB. Measured on ARM Linux, blank stand-ins for Terraria's own art:
+
+| | At the menu | In a world |
+|---|---|---|
+| No mods | 0.9 GB | 1.2 GB |
+| Calamity | 3.6 GB | - |
+| Calamity, pixel art kept at half size | 2.7 GB | 2.5 GB |
+
+`terraria/scripts/patch_fna3d.py` stores a picture at half size when every 2 x 2 block has one colour,
+which is how Terraria's art is drawn: 96% of 10,000 pictures. It looks the same.
 
 Step 1 and 2 decide whether the project works. Allow for several builds per step.
 
@@ -126,6 +135,7 @@ Step 1 and 2 decide whether the project works. Allow for several builds per step
   the phone would run interpreted (slower), and one that hooks a method not on the list wouldn't
   work properly.
 - A free Apple ID means reinstalling every 7 days, as with Stardew.
+- The client needs a free Mac on GitHub to be tested as an app; at busy hours that takes a while.
 - One Calamity world generation step ("Irradiating one of the oceans") is about 10x slower than on
   a PC, 52-68 s. Cause not found; it only matters when making a world.
 - Small worlds crash in Calamity's ShimmerShrine step. Use medium or large.

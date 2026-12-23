@@ -18,7 +18,8 @@ printf '%s\t%s\t%s\t%s\n' tModLoader Terraria.Social.SocialAPI Initialize mode \
     FNA Microsoft.Xna.Framework.Content.ContentManager OpenStream assetName > "$W/keep.txt"
 RT=System.Runtime.InteropServices.RuntimeInformation
 export DEVELOPER_DIR=/Library/Developer/CommandLineTools   # only what the owner's Mac will have
-python3 "$KIT/pack.py" --test-content "$W/Terraria" --test-tml "$TML" --test-library "$W/standin/standin.dll" \
+/usr/bin/python3 --version
+/usr/bin/python3 "$KIT/pack.py" --test-content "$W/Terraria" --test-tml "$TML" --test-library "$W/standin/standin.dll" \
     --test-keep "$W/keep.txt" --out "$W/tModLoader.app" \
     --test-edit "call:Terraria.Program::RunGame=TESTLIB|StandIn::Early" \
     --test-edit "call:Terraria.Main::InitTMLContentManager=TESTLIB|StandIn::Run" \
