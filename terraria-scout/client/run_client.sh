@@ -24,7 +24,7 @@ fi
 mkdir -p "$W/Terraria/Content/Images"
 python3 "$HERE/make_fonts.py" "$W/Terraria/Content"
 
-export DISPLAY=:77 STANDIN_DIR="$W/Terraria/Content" SDL_AUDIODRIVER=dummy
+export DISPLAY=:77 STANDIN_DIR="$W/Terraria/Content" SDL_AUDIODRIVER=dummy STANDIN_CLOSE_MESSAGES=1
 export FNA3D_FORCE_DRIVER=OpenGL FNA3D_OPENGL_FORCE_ES3=1 LIBGL_ALWAYS_SOFTWARE=1 DOTNET_ROLL_FORWARD=Major
 Xvfb :77 -screen 0 1280x720x24 >/dev/null 2>&1 & XPID=$!
 sleep 2

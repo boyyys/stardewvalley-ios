@@ -98,7 +98,8 @@ public static class StandIn
         lastFrame = now;
         if (Main.menuMode != lastMenu)
             menuSince = now;
-        if (closeMessages && Main.menuMode == 888 && now - menuSince > 6)
+        // 1212: the choice of language at the first start; 888: a message
+        if (closeMessages && Main.menuMode is (888 or 1212) && now - menuSince > 6)
         {
             // Nobody can tap in the simulated iPhone: go on to the main menu, as "Continue" does.
             Say("closing the message");
