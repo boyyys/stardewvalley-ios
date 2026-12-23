@@ -107,9 +107,17 @@ public static class StandIn
             return;
         Say($"frame {frames}, menu {Main.menuMode}, in menu {Main.gameMenu}, splash {Main.showSplash}, " +
             $"{(frames - lastFrames) / Math.Max(0.001, now - lastReport):0} fps, slowest {slowest * 1000:0} ms, " +
+            $"game's own work {(Cpu() - lastCpu) * 1000 / Math.Max(1, frames - lastFrames):0.0} ms per frame, " +
             $"{Process.GetCurrentProcess().WorkingSet64 / 1048576} MB, stand-ins: {string.Join(", ", made.Select(k => $"{k.Value} {k.Key}"))}");
-        (lastMenu, lastReport, lastFrames, slowest) = (Main.menuMode, now, frames, 0);
+        (lastMenu, lastReport, lastFrames, slowest, lastCpu) = (Main.menuMode, now, frames, 0, Cpu());
     }
+
+    // Processor time of the main thread. Leaves out waiting, and the worker threads that stand in
+    // for a graphics chip on a test machine; still includes some of that work.
+    [StructLayout(LayoutKind.Sequential)] private struct TimeSpec { public long Seconds, Nanoseconds; }
+    [DllImport("libc")] private static extern int clock_gettime(int clock, out TimeSpec time);
+    private static double lastCpu;
+    private static double Cpu() => OperatingSystem.IsLinux() && clock_gettime(3, out TimeSpec t) == 0 ? t.Seconds + t.Nanoseconds / 1e9 : 0;
 
     private static bool Make(string name)
     {

@@ -24,7 +24,6 @@ public static class AutoPlay
     [DllImport("SDL2")] private static extern int SDL_JoystickAttachVirtual(int type, int axes, int buttons, int hats);
     [DllImport("SDL2")] private static extern IntPtr SDL_JoystickOpen(int index);
     [DllImport("SDL2")] private static extern int SDL_JoystickSetVirtualAxis(IntPtr joystick, int axis, short value);
-    [DllImport("SDL2")] private static extern int SDL_JoystickSetVirtualButton(IntPtr joystick, int button, byte value);
     [DllImport("SDL2")] private static extern int SDL_IsGameController(int index);
 
     private static void Next(double now) { stage++; since = now; }
@@ -54,6 +53,8 @@ public static class AutoPlay
                 if (Main.PlayerList.Count == 0)
                 {
                     var player = new Player { name = "Tester" };
+                    player.inventory[0].SetDefaults(Terraria.ID.ItemID.CopperPickaxe);
+                    player.inventory[1].SetDefaults(Terraria.ID.ItemID.CopperBroadsword);
                     PlayerFileData.CreateAndSave(player);
                     Main.LoadPlayers();
                 }
@@ -110,9 +111,9 @@ public static class AutoPlay
                 return;
             case 6:
                 Track();
-                Button(0, t % 2 > 1.5);                                 // A now and then: jump
+                Axis(4, t % 2 > 1.5 ? 1 : -1);                          // left trigger now and then: jump
                 if (t < 12) return;
-                Axis(0, 0); Button(0, false);
+                Axis(0, 0); Axis(4, -1);
                 say($"[play] walked {(farthest - startX) / 16:0} blocks, jumped {(startY - highest) / 16:0.0} blocks high; controller seen by the game: {GamePad.GetState(0).IsConnected}");
                 Axis(5, 1);                                             // right trigger: use the item in hand
                 Next(now);
@@ -138,9 +139,11 @@ public static class AutoPlay
             case 9:
                 if (Main.LocalPlayer.statLife < 250) Main.LocalPlayer.statLife = 500;
                 Axis(0, t % 6 < 3 ? 1 : -1);
-                Button(0, t % 2 > 1.5);
+                Axis(4, t % 2 > 1.5 ? 1 : -1);
+                Axis(5, 1);
                 if (t < 40) return;
-                Axis(0, 0); Button(0, false);
+                Axis(0, 0); Axis(4, -1); Axis(5, -1);
+                say($"[play] enemies hit so far: {Main.LocalPlayer.statLife} of {Main.LocalPlayer.statLifeMax2} health left");
                 say("[play] finished");
                 Next(now);
                 return;
@@ -154,5 +157,4 @@ public static class AutoPlay
     }
 
     private static void Axis(int axis, float value) => SDL_JoystickSetVirtualAxis(pad, axis, (short)(value * 32767));
-    private static void Button(int button, bool down) => SDL_JoystickSetVirtualButton(pad, button, down ? (byte)1 : (byte)0);
 }
