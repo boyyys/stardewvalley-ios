@@ -1,5 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- Build with -p:TML=<tModLoader dir> -p:FNA=<its FNA.dll> -->
+  <!-- Build with -p:TML=<tModLoader dir> -p:FNA=<its FNA.dll> -p:Detour=<its MonoMod.RuntimeDetour.dll> -->
   <PropertyGroup>
     <TargetFramework>net8.0</TargetFramework>
     <Nullable>enable</Nullable>
@@ -11,5 +11,6 @@
   <ItemGroup>
     <Reference Include="tModLoader"><HintPath>$(TML)/tModLoader.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="FNA"><HintPath>$(FNA)</HintPath><Private>false</Private></Reference>
+    <Reference Include="MonoMod.RuntimeDetour"><HintPath>$(Detour)</HintPath><Private>false</Private></Reference>
   </ItemGroup>
 </Project>

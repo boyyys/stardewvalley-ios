@@ -12,6 +12,7 @@ using System.Diagnostics;
 using System.Linq;
 using System.Reflection;
 using Microsoft.Xna.Framework;
+using MonoMod.RuntimeDetour;
 using Terraria;
 using Terraria.DataStructures;
 using Terraria.ID;
@@ -62,6 +63,13 @@ public static class SimTest
             player.armor[3 + worn++].SetDefaults(item.Type);
         }
 
+        // Do hooks run when the game's own (precompiled) code calls the hooked method? Player.Update
+        // is one Calamity rewrites; the game's update loop calls it once per tick.
+        int hookRuns = 0;
+        using (new Hook(typeof(Player).GetMethod("Update", new[] { typeof(int) })!,
+            (Action<Player, int> orig, Player self, int i) => { hookRuns++; orig(self, i); }))
+            Phase("quiet world, first 200 ticks", 200, () => { });
+        Console.WriteLine($"[sim] a hook on Player.Update ran {hookRuns} times in 200 ticks");
         Phase("quiet world", 900, () => { });
 
         var calamity = ModContent.GetContent<ModNPC>().Where(n => n.Mod.Name == "CalamityMod").ToList();

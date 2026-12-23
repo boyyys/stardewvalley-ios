@@ -23,9 +23,9 @@ on:
   workflow_dispatch:
     inputs:
       platform:
-        description: Test machines. linux starts right away; mac (Intel) can queue for long. Both run the same Intel version of Mono.
+        description: Test machines. arm (Linux) has the iPhone's kind of processor; linux (Intel); mac (Intel) can queue for long.
         type: choice
-        options: [linux, mac]
+        options: [linux, arm, mac]
         default: linux
       matrix:
         description: Which runs (JSON list); empty runs all
@@ -34,11 +34,11 @@ on:
 
 env:
   DOTNET_VERSION: 9.0.22
-  RID: ${{ inputs.platform == 'mac' && 'osx-x64' || 'linux-x64' }}
+  RID: ${{ inputs.platform == 'mac' && 'osx-x64' || inputs.platform == 'arm' && 'linux-arm64' || 'linux-x64' }}
 
 jobs:
   build-mono:
-    runs-on: ${{ inputs.platform == 'mac' && 'macos-15-intel' || 'ubuntu-latest' }}
+    runs-on: ${{ inputs.platform == 'mac' && 'macos-15-intel' || inputs.platform == 'arm' && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}
     timeout-minutes: 170
     steps:
       - uses: actions/checkout@v4
@@ -46,13 +46,13 @@ jobs:
         uses: actions/cache@v4
         with:
           path: out-mono
-          key: mono-${{ env.RID }}-scout-${{ hashFiles('mono/patch-mono.ps1', 'terraria-scout/build_mono_x64.sh', 'terraria-scout/patch_mono_terraria.py') }}
+          key: mono-${{ env.RID }}-scout-${{ hashFiles('mono/patch-mono.ps1', 'terraria-scout/build_mono_desktop.sh', 'terraria-scout/patch_mono_terraria.py') }}
       - name: Build patched Mono
         if: steps.cache.outputs.cache-hit != 'true'
-        run: bash terraria-scout/build_mono_x64.sh out-mono
+        run: bash terraria-scout/build_mono_desktop.sh out-mono
       - uses: actions/upload-artifact@v4
         with:
-          name: mono-x64
+          name: mono-desktop
           path: out-mono/
 
   prepare:
@@ -98,7 +98,7 @@ jobs:
   scout:
     name: ${{ matrix.runtime }} / ${{ matrix.mods }} ${{ matrix.dmd }}${{ matrix.aotmods && ' aotmods' || '' }}${{ matrix.sim && ' sim' || '' }}${{ matrix.resolve && ' resolve' || '' }} ${{ matrix.env }}
     needs: [build-mono, prepare]
-    runs-on: ${{ inputs.platform == 'mac' && 'macos-15-intel' || 'ubuntu-latest' }}
+    runs-on: ${{ inputs.platform == 'mac' && 'macos-15-intel' || inputs.platform == 'arm' && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}
     timeout-minutes: 170
     strategy:
       fail-fast: false
@@ -117,7 +117,7 @@ jobs:
           dotnet-version: 8.0.x
       - uses: actions/download-artifact@v4
         with:
-          name: mono-x64
+          name: mono-desktop
           path: ${{ runner.temp }}/w/mono
       - uses: actions/download-artifact@v4
         with:
