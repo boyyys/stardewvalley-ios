@@ -2,7 +2,9 @@
 """Makes the iPhone app from your own copy of Terraria. Runs on a Mac, on your own computer only:
 the finished file holds your game, so don't share it.
 
-    python3 pack.py
+    python3 pack.py            Terraria with tModLoader
+    python3 pack.py --mods     the same with Calamity and More Accessory Slots, once you have
+                               subscribed to them in tModLoader on this Mac
 
 Needs Apple's Command Line Tools (xcode-select --install) and Terraria installed through Steam.
 What it does: checks your Terraria, downloads tModLoader from its public GitHub releases, prepares
@@ -15,11 +17,13 @@ import json
 import os
 import re
 import shutil
+import struct
 import subprocess
 import sys
 import time
 import urllib.request
 import zipfile
+import zlib
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -102,6 +106,61 @@ def assemblies(tml):
     return found
 
 
+# Steam Workshop numbers: Calamity, its music (Calamity needs it), More Accessory Slots
+WORKSHOP = {"CalamityMod": 2824688072, "CalamityModMusic": 2824688266, "MoreAccessories": 2825583251}
+
+
+def find_mods(kit):
+    """name -> .tmod file, the newest build of each mod that fits this tModLoader."""
+    wanted = tuple(int(n) for n in re.findall(r"\d+", kit["tmodloader"])[:2])
+    found = {}
+    for name, number in WORKSHOP.items():
+        builds = []
+        for f in (STEAM.parent / "workshop/content/1281930" / str(number)).rglob("*.tmod"):
+            v = re.match(r"(\d+)\.(\d+)", f.parent.name)
+            builds.append(((int(v[1]), int(v[2])) if v else (0, 0), f))
+        fits = [b for b in builds if b[0] <= wanted]
+        own = Path.home() / "Library/Application Support/Terraria/tModLoader/Mods" / f"{name}.tmod"
+        if fits:
+            found[name] = max(fits)[1]
+        elif own.is_file():
+            found[name] = own
+        else:
+            stop(f"I can't find the mod {name} on this Mac. In Steam, open tModLoader's Workshop, subscribe to\n"
+                 "Calamity Mod, Calamity Mod Music and More Accessory Slots, let them download, and run this again.")
+    return found
+
+
+def mod_library(tmod, name):
+    """The mod's own .NET library, out of its .tmod file (tModLoader's TmodFile.cs)."""
+    with open(tmod, "rb") as f:
+        def text():
+            n = shift = 0
+            while True:
+                b = f.read(1)[0]
+                n |= (b & 0x7F) << shift
+                if b < 0x80:
+                    return f.read(n).decode("utf-8")
+                shift += 7
+
+        def number():
+            return struct.unpack("<i", f.read(4))[0]
+
+        if f.read(4) != b"TMOD":
+            stop(f"{tmod} isn't a tModLoader mod.")
+        text(), f.read(20 + 256), number()
+        version = (text(), text())[1]
+        files = [(text(), number(), number()) for _ in range(number())]
+        place = f.tell()
+        for entry, length, stored in files:
+            if entry == f"{name}.dll":
+                f.seek(place)
+                data = f.read(stored)
+                return version, data if stored == length else zlib.decompress(data, -15)
+            place += stored
+    return version, None
+
+
 # What gets precompiled besides tModLoader itself; anything else runs in the interpreter.
 PRECOMPILE = re.compile(r"^(tModLoader|FNA|ReLogic|TerrariaHost|MonoMod\..*|Mono\.Cecil|Newtonsoft\.Json|log4net|Ionic.*|DotNetZip|NVorbis|MP3Sharp|Hjson)$")
 
@@ -125,12 +184,12 @@ EDITS = {
 }
 
 
-def precompile(name, app, work, kit, tools):
+def precompile(name, app, work, kit, tools, library=None):
     """One .NET library -> machine code -> Frameworks/lib<name>.dylib"""
     began = time.time()
     asm, obj, lib = work / f"{name}.s", work / f"{name}.o", app / "Frameworks" / f"lib{name}.dylib"
     out = run([tools / "mono-aot-cross", f"--aot=static,asmonly,full,interp,{kit['triple']}{kit['trampolines']},outfile={asm}",
-               app / "dotnet" / f"{name}.dll"], log=work / f"{name}.log", env={"MONO_PATH": str(app / "dotnet")})
+               library or app / "dotnet" / f"{name}.dll"], log=work / f"{name}.log", env={"MONO_PATH": str(app / "dotnet")})
     simulator = kit["target"].startswith("iossimulator")
     target = f"{kit['cpu']}-apple-ios{kit['min_ios']}" + ("-simulator" if simulator else "")
     run(["clang", "-target", target, "-c", asm, "-o", obj])
@@ -148,6 +207,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--terraria", help="where Terraria is, if it isn't in the usual Steam folder")
     ap.add_argument("--out", default=str(Path.home() / "Downloads" / "tModLoader-personal.ipa"))
+    ap.add_argument("--mods", action="store_true", help="add Calamity and More Accessory Slots")
     # For the test on GitHub, which has no Terraria: placeholder content and a helper library.
     ap.add_argument("--test-content", help=argparse.SUPPRESS)
     ap.add_argument("--test-tml", help=argparse.SUPPRESS)
@@ -174,6 +234,10 @@ def main():
         terraria = find_terraria(a.terraria, kit)
         program = check_terraria(terraria, kit)
         say(f"    {terraria}\n    version {kit['terraria']}, matches")
+
+    mods = find_mods(kit) if a.mods else {}
+    for name, f in mods.items():
+        say(f"    mod: {name} ({f.stat().st_size / 1e6:.0f} MB)")
 
     work = HERE / "work"
     shutil.rmtree(work, ignore_errors=True)
@@ -234,6 +298,11 @@ def main():
     memory = int(subprocess.run(["sysctl", "-n", "hw.memsize"], capture_output=True, text=True).stdout or 8e9) / 1e9
     with concurrent.futures.ThreadPoolExecutor(max_workers=3 if memory > 12 else 2) as pool:
         jobs = {pool.submit(precompile, n, app, work, kit, tools): n for n in names}
+        for name, f in mods.items():
+            version, data = mod_library(f, name)
+            if data:
+                (work / f"{name}.dll").write_bytes(data)
+                jobs[pool.submit(precompile, name, app, work, kit, tools, work / f"{name}.dll")] = name
         for job in concurrent.futures.as_completed(jobs):
             try:
                 say(job.result())
@@ -245,6 +314,11 @@ def main():
     step("Adding the game's content")
     shutil.copytree(tml / "Content", app / "game" / "Content")
     shutil.copytree(terraria / "Content", app / "game" / "Terraria" / "Content")
+    if mods:
+        (app / "game" / "Mods").mkdir()
+        for name, f in mods.items():
+            shutil.copyfile(f, app / "game" / "Mods" / f"{name}.tmod")
+        (app / "game" / "Mods" / "enabled.json").write_text(json.dumps(list(mods)))
     # A Mac doesn't care about capital letters in file names, an iPhone does. tModLoader corrects
     # these seven at its first start, but can't inside an app.
     images = app / "game" / "Terraria" / "Content" / "Images"

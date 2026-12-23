@@ -11,14 +11,15 @@ name: Terraria iOS (tModLoader port, work in progress)
 #             Runs the same checks on ARM Linux first, in the mode an iPhone uses.
 #  audit      lists what in tModLoader depends on the operating system (names only)
 #  client     starts the real tModLoader client on ARM Linux with stand-in pictures, sounds and
-#             fonts (terraria-scout/client), to rehearse the title screen without a phone
+#             fonts (terraria-scout/client), to rehearse the title screen without a phone;
+#             client-mods does the same with Calamity and More Accessory Slots
 
 on:
   workflow_dispatch:
     inputs:
       what:
         type: choice
-        options: [phonetest, audit, client, app]
+        options: [phonetest, audit, client, client-mods, app]
         default: phonetest
 
 env:
@@ -110,8 +111,25 @@ jobs:
       - name: Audit
         run: dotnet run --project terraria-scout/audit -c Release -- "$RUNNER_TEMP/w/tml"
 
+  client-get-mods:
+    if: inputs.what == 'client-mods'
+    runs-on: ubuntu-latest      # Steam's download tool only runs on Intel
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash terraria-scout/prepare.sh "$RUNNER_TEMP/w" calamity
+      - uses: actions/upload-artifact@v4
+        with:
+          name: client-mods
+          path: ${{ runner.temp }}/w/save/Mods/
+          compression-level: 0
+          retention-days: 1
+
   client:
-    if: inputs.what == 'client'
+    needs: client-get-mods
+    if: ${{ always() && (inputs.what == 'client' || (inputs.what == 'client-mods' && needs.client-get-mods.result == 'success')) }}
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 45
     steps:
@@ -128,9 +146,14 @@ jobs:
           sudo apt-get update -qq && sudo apt-get install -y -qq xvfb xdotool imagemagick libgl1-mesa-dri libegl1 libgles2 libgl1 fonts-dejavu-core python3-pil >/dev/null
           bash terraria-scout/prepare.sh "$RUNNER_TEMP/w" vanilla
           dotnet build terraria-scout/tmlpatch/tmlpatch.csproj -c Release -o "$RUNNER_TEMP/w/tmlpatch" --nologo -v q
+      - uses: actions/download-artifact@v4
+        if: inputs.what == 'client-mods'
+        with:
+          name: client-mods
+          path: ${{ runner.temp }}/w/save/Mods
       - name: Start the client on normal .NET
         continue-on-error: true
-        run: bash terraria-scout/client/run_client.sh "$RUNNER_TEMP/w" dotnet 90 out-client/1-normal
+        run: bash terraria-scout/client/run_client.sh "$RUNNER_TEMP/w" dotnet ${{ inputs.what == 'client-mods' && 200 || 90 }} out-client/1-normal
       - id: cache
         uses: actions/cache@v4
         with:
@@ -149,6 +172,7 @@ jobs:
           printf '%s\t%s\t%s\t%s\n' tModLoader Terraria.Social.SocialAPI Initialize mode \
             ReLogic ReLogic.Content.Sources.ContentSource GetExtension assetName \
             FNA Microsoft.Xna.Framework.Content.ContentManager OpenStream assetName > "$W/keep.txt"
+          cat terraria/app/hook-list.txt >> "$W/keep.txt"
           for dll in "$W/tml/tModLoader.dll" $(find "$W/tml/Libraries" -name ReLogic.dll) $(find "$W/tml/Libraries" -name FNA.dll); do
             dotnet "$W/tmlpatch/tmlpatch.dll" "$dll" "$W/marked.dll" "interp:$W/keep.txt" && mv "$W/marked.dll" "$dll"
           done
@@ -157,11 +181,17 @@ jobs:
           bash terraria-scout/aot.sh "$PWD/out-mono" "$FW" "$SEARCH" "$FW/System.Private.CoreLib.dll" "$W/tml/tModLoader.dll" \
             $(find "$W/tml/Libraries" -name FNA.dll) $(find "$W/tml/Libraries" -name ReLogic.dll) \
             $(sed "s|^|$FW/|" terraria/phonetest/precompile-libraries.txt)
+          mkdir -p "$W/modsaot"
+          for mod in CalamityMod CalamityModMusic MoreAccessories; do
+            [ -f "$W/save/Mods/$mod.tmod" ] || continue
+            python3 terraria-scout/untmod.py "$W/save/Mods/$mod.tmod" "$mod.dll" "$W/modsaot/$mod.dll"
+            bash terraria-scout/aot.sh "$PWD/out-mono" "$FW" "$SEARCH:$W/modsaot" "$W/modsaot/$mod.dll"
+          done
       - name: Start the client the iPhone way
         run: |
           W="$RUNNER_TEMP/w"
-          export MONO_ENV_OPTIONS=--full-aot-interp MONOMOD_DMDType=dynamicmethod
-          bash terraria-scout/client/run_client.sh "$W" "$W/dotnet-mono/dotnet" 120 out-client/2-iphone-way
+          export MONO_ENV_OPTIONS=--full-aot-interp MONOMOD_DMDType=dynamicmethod TERRARIA_AOT_MODS="$W/modsaot"
+          bash terraria-scout/client/run_client.sh "$W" "$W/dotnet-mono/dotnet" ${{ inputs.what == 'client-mods' && 300 || 120 }} out-client/2-iphone-way
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -90,6 +90,13 @@ static void prepare_folders(void) {
     link_to([g_run stringByAppendingPathComponent:@"Content"], [game stringByAppendingPathComponent:@"Content"]);
     link_to([g_run stringByAppendingPathComponent:@"tModLoader-Logs"], g_logs);
     link_to([support stringByAppendingPathComponent:@"Terraria"], [game stringByAppendingPathComponent:@"Terraria"]);
+    // Mods packed into the app are linked into the Mods folder, and enabled at the first start.
+    NSString *packed = [game stringByAppendingPathComponent:@"Mods"], *mods = [g_saves stringByAppendingPathComponent:@"Mods"];
+    [fm createDirectoryAtPath:mods withIntermediateDirectories:YES attributes:nil error:nil];
+    for (NSString *f in [fm contentsOfDirectoryAtPath:packed error:nil])
+        if ([f.pathExtension isEqualToString:@"tmod"])
+            link_to([mods stringByAppendingPathComponent:f], [packed stringByAppendingPathComponent:f]);
+    [fm copyItemAtPath:[packed stringByAppendingPathComponent:@"enabled.json"] toPath:[mods stringByAppendingPathComponent:@"enabled.json"] error:nil];
     chdir(g_run.fileSystemRepresentation);
 }
 
