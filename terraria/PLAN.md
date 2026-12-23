@@ -17,8 +17,8 @@ Every run marked Calamity was checked for Calamity's own blocks in the saved wor
 |---|---|---|
 | PC .NET, no mods | 32 s | 26 s |
 | iPhone way, no mods | 67 s | 79 s |
-| PC .NET, Calamity | 53-55 s | 46 s |
-| iPhone way, Calamity precompiled | 140-182 s | 169 s |
+| PC .NET, Calamity | 53-55 s | 45-46 s |
+| iPhone way, Calamity precompiled | 140-182 s | 169-173 s |
 | iPhone way, Calamity only interpreted | 495 s | not run |
 
 | Game logic per frame (60 fps allows 16.7 ms) | bosses, average | 60 enemies at once, average | frames over 16.7 ms, of 600 |
@@ -26,8 +26,8 @@ Every run marked Calamity was checked for Calamity's own blocks in the saved wor
 | PC .NET, Intel | 0.74 ms | 2.1 ms | 0 |
 | iPhone way, Intel | 1.5-1.75 ms | 6.1-7.3 ms | 0-1 |
 | iPhone way, Intel, Calamity only interpreted | 2.8 ms | 14.4 ms | 178 |
-| PC .NET, ARM | 1.1 ms | 3.3 ms | 1 |
-| iPhone way, ARM | 2.3 ms | 10.5 ms | 3 |
+| PC .NET, ARM | 1.1 ms | 3.1-3.3 ms | 1 |
+| iPhone way, ARM | 2.3-2.4 ms | 10.5-12.1 ms | 3 and 79 (two runs) |
 
 - All 155 of Calamity's hooks go in, with no failures. A hook on a method that precompiled code
   calls ran 200 times in 200 frames.
