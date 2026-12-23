@@ -79,7 +79,7 @@ LC_ALL=C sort -u "$W/syms-all.txt" > "$W/syms.txt"
 echo "native functions: $(sed -E 's/^(SDL|FNA3D|FAudio|FACT|[A-Za-z0-9]+Native|Brotli|[A-Za-z0-9]+).*/\1/' "$W/syms.txt" | sort | uniq -c | sort -rn | head -14 | awk '{printf "%s %s, ", $2, $1}')"
 
 # ---- link ------------------------------------------------------------------------------------------
-"${CC[@]}" -O2 -Wno-builtin-declaration-mismatch -Wno-incompatible-library-redeclaration -c "$W/syms.c" -o "$W/syms.o"
+"${CC[@]}" -O2 -Wno-incompatible-library-redeclaration -c "$W/syms.c" -o "$W/syms.o"
 "${CC[@]}" -O2 -fobjc-arc -Wall -DAPP_RID="\"$OS-$ARCH\"" -I"$NATIVE/include/mono-2.0" -c "$HERE/native/main.m" -o "$W/main.o"
 EXTRA=(); for f in "$NATIVE"/libbrotli*.a "$NATIVE"/libz.a; do [ -f "$f" ] && EXTRA+=("$f"); done
 "${CC[@]}" -o "$APP/ModLoaderApp" "$W/main.o" "$W/syms.o" "$W"/aot/*.o \

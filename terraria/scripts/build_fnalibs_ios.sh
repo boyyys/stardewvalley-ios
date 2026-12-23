@@ -52,6 +52,10 @@ echo "::endgroup::"
 
 echo "::group::FAudio $FNA_TAG"
 clone https://github.com/FNA-XNA/FAudio.git "$FNA_TAG" "$WORK/faudio"
+# Three tables with pointers in them are packed without alignment, which Apple's linker refuses.
+sed -i '' -E 's/^([[:space:]]*)static F3DAUDIO_DISTANCE_CURVE (.*=)/\1static __attribute__((aligned(8))) F3DAUDIO_DISTANCE_CURVE \2/' \
+    "$WORK/faudio/src/F3DAudio.c" "$WORK/faudio/src/FACT3D.c"
+[ "$(cat "$WORK"/faudio/src/F*3D*.c | grep -c 'aligned(8)')" = 3 ]
 cmake -S "$WORK/faudio" -B "$WORK/faudio-build" "${IOS_CMAKE[@]}" "${SDL_ARGS[@]}" \
     -DBUILD_SDL3=OFF -DBUILD_UTILS=OFF -DBUILD_TESTS=OFF
 cmake --build "$WORK/faudio-build" --parallel

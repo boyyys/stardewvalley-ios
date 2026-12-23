@@ -13,7 +13,9 @@ public static class TerrariaHost
         {
             StartupHook.Initialize();           // MonoMod's hooks through the interpreter
             string saves = Environment.GetEnvironmentVariable("TERRARIA_SAVES") ?? throw new InvalidOperationException("TERRARIA_SAVES");
-            MethodInfo main = Assembly.Load("tModLoader").EntryPoint ?? throw new MissingMethodException("tModLoader has no entry point");
+            Assembly game = Assembly.Load("tModLoader");
+            Assembly.SetEntryAssembly(game);
+            MethodInfo main = game.EntryPoint ?? throw new MissingMethodException("tModLoader has no entry point");
             main.Invoke(null, new object[] { new[] { "-console", "-tmlsavedirectory", saves } });
             return 0;
         }
