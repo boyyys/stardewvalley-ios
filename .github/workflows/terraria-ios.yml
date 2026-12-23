@@ -81,3 +81,49 @@ jobs:
           export MONOMOD_DMDType=dynamicmethod MONO_ENV_OPTIONS=--full-aot-interp TERRARIA_AOT_MODS="$W/phonetest/mods" PHONETEST_MOD_PRECOMPILED=1
           timeout 600 "$W/dotnet-mono/dotnet" "$W/phonetest/PhoneTest.dll" | tee "$W/out.txt"
           grep -q "RESULT: ALL" "$W/out.txt"
+
+  phonetest-app:
+    if: inputs.what == 'phonetest'
+    name: phonetest-${{ matrix.os }}
+    runs-on: macos-15
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [iossimulator, ios]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            8.0.x
+            9.0.x
+      - id: cache
+        uses: actions/cache@v4
+        with:
+          path: out-mono
+          key: mono-${{ matrix.os }}-arm64-terraria-${{ hashFiles('mono/patch-mono.ps1', 'terraria/scripts/build_mono_ios.sh', 'terraria-scout/patch_mono_terraria.py') }}
+      - name: Build patched Mono
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: bash terraria/scripts/build_mono_ios.sh ${{ matrix.os }} out-mono
+      # Saved right away, so a problem in a later step doesn't cost the long build.
+      - uses: actions/cache/save@v4
+        if: steps.cache.outputs.cache-hit != 'true'
+        with:
+          path: out-mono
+          key: ${{ steps.cache.outputs.cache-primary-key }}
+      - name: Build the app
+        run: bash terraria/scripts/build_phonetest_ios.sh ${{ matrix.os }} out-mono "$RUNNER_TEMP/w" out
+      - name: Run it in a simulated iPhone
+        if: matrix.os == 'iossimulator'
+        run: bash terraria/scripts/run_phonetest_simulator.sh out/PhoneTest.app out-shots
+      - uses: actions/upload-artifact@v4
+        if: always() && matrix.os == 'iossimulator'
+        with:
+          name: phonetest-simulator-pictures
+          path: out-shots/
+      - uses: actions/upload-artifact@v4
+        if: matrix.os == 'ios'
+        with:
+          name: PhoneTest-iPhone
+          path: out/PhoneTest-unsigned.ipa
