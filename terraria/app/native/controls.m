@@ -111,7 +111,7 @@ static UIImageView *disc_view(CGFloat diameter, CGFloat light, CGFloat alpha) {
     set_axis(_axis, x);
     set_axis(_axis + 1, y);
 }
-- (void)release {
+- (void)letGo {
     CGFloat r = self.bounds.size.width / 2;
     _knob.center = CGPointMake(r, r);
     set_axis(_axis, 0);
@@ -120,8 +120,8 @@ static UIImageView *disc_view(CGFloat diameter, CGFloat light, CGFloat alpha) {
 }
 - (void)touchesBegan:(NSSet *)t withEvent:(UIEvent *)e { [self move:t.anyObject]; if (_trigger >= 0) set_axis(_trigger, 1); }
 - (void)touchesMoved:(NSSet *)t withEvent:(UIEvent *)e { [self move:t.anyObject]; }
-- (void)touchesEnded:(NSSet *)t withEvent:(UIEvent *)e { [self release]; }
-- (void)touchesCancelled:(NSSet *)t withEvent:(UIEvent *)e { [self release]; }
+- (void)touchesEnded:(NSSet *)t withEvent:(UIEvent *)e { [self letGo]; }
+- (void)touchesCancelled:(NSSet *)t withEvent:(UIEvent *)e { [self letGo]; }
 @end
 
 // ---- everything together --------------------------------------------------------------------------------
