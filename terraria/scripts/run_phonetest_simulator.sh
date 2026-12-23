@@ -14,16 +14,27 @@ xcrun simctl install "$DEV" "$APP" || exit 1
 DATA=$(xcrun simctl get_app_container "$DEV" $ID data)
 wait_result() { for i in $(seq 1 "$1"); do grep -q "RESULT:" "$DATA/Documents/results.txt" 2>/dev/null && return 0; sleep 2; done; return 1; }
 
+pid() { xcrun simctl spawn "$DEV" launchctl list | awk -v id="$ID" 'index($3, id) { print $1; exit }'; }
+picture() { xcrun simctl io "$DEV" screenshot "$OUT/$1.png" 2>/dev/null; echo "picture $1, app process: $(pid)"; }
+
+sleep 20   # a freshly started simulator can cover the app with the home screen
 xcrun simctl launch "$DEV" $ID
+sleep 8; picture 0-running
 wait_result 90; ok=$?
-sleep 3; xcrun simctl io "$DEV" screenshot "$OUT/1-finished.png"
+sleep 3; before=$(pid)
+xcrun simctl launch "$DEV" $ID; sleep 2; picture 1-finished   # brings the running app to the front
+[ -n "$before" ] && [ "$before" = "$(pid)" ] || { echo "the app closed after the checks"; ok=1; }
 echo "===== results"; cat "$DATA/Documents/results.txt"
 echo "===== console"; tail -60 "$DATA/Documents/console.txt"
 cp "$DATA/Documents/results.txt" "$OUT/"
 [ $ok = 0 ] && grep -q "RESULT: ALL" "$OUT/results.txt" && pass=0 || pass=1
 
-xcrun simctl terminate "$DEV" $ID
-SIMCTL_CHILD_PHONETEST_CRASH=1 xcrun simctl launch "$DEV" $ID; sleep 15
-xcrun simctl launch "$DEV" $ID; sleep 5
-xcrun simctl io "$DEV" screenshot "$OUT/2-after-a-crash.png"
+echo "===== crash on purpose"
+xcrun simctl terminate "$DEV" $ID; sleep 2
+SIMCTL_CHILD_PHONETEST_CRASH=1 xcrun simctl launch "$DEV" $ID
+for i in $(seq 1 60); do sleep 2; [ -z "$(pid)" ] && break; done
+tail -2 "$DATA/Documents/results.txt"
+grep -q "RESULT:" "$DATA/Documents/results.txt" && { echo "it did not crash"; pass=1; }
+xcrun simctl launch "$DEV" $ID; sleep 6; picture 2-after-a-crash
+ls ~/Library/Logs/DiagnosticReports 2>/dev/null | grep -i phonetest
 exit $pass

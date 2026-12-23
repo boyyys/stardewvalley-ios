@@ -74,6 +74,8 @@ echo "$(wc -l < "$W/syms.txt") system functions"
     "$MONO/lib/libmono-component-diagnostics_tracing-stub-static.a" "$NATIVE/libSystem.Native.a" \
     -framework Foundation -framework UIKit -framework Security -framework SystemConfiguration \
     -framework CoreFoundation -lc++ -lz -liconv
+# Where do_jit_call keeps its LMF entry; see "Another bug in the unwinder" in patch_mono_terraria.py.
+xcrun otool -tV -p _do_jit_call "$APP/PhoneTest" 2>/dev/null | head -400 | grep -m1 -B4 "_mono_push_lmf" || true
 cp "$ROOT/terraria/phonetest/native/Info.plist" "$APP/Info.plist"
 printf 'APPL????' > "$APP/PkgInfo"
 codesign --force --sign - "$APP" || true

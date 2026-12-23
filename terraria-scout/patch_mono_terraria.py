@@ -36,6 +36,20 @@ edit("src/mono/mono/mini/interp/interp.c", [
     ("lmf = (MonoLMF *)(((gsize) lmf->previous_lmf) & ~3);", "lmf = (MonoLMF *)(((gsize) lmf->previous_lmf) & ~7);"),
 ])
 
+# Another bug in the unwinder: after each frame it drops the saved "LMF" entry when the stack
+# pointer is at or past it ("unused lmf"). An entry exactly AT the stack pointer belongs to the
+# function being returned to and is still needed; an entry of the frame just left is always
+# below. When the C compiler puts do_jit_call's entry at the very bottom of its stack frame,
+# exceptions thrown by precompiled code skip the interpreted methods that called it, catch
+# blocks included. That is so in the Intel iPhone simulator build; in the arm64 iPhone build the
+# entry happens to sit 0x80 higher.
+edit("src/mono/mono/mini/mini-exceptions.c", [
+    ("if (*lmf && ((*lmf) != jit_tls->first_lmf) && ((gpointer)MONO_CONTEXT_GET_SP (new_ctx) >= (gpointer)(*lmf))) {",
+     "if (*lmf && ((*lmf) != jit_tls->first_lmf) && ((gpointer)MONO_CONTEXT_GET_SP (new_ctx) > (gpointer)(*lmf))) {"),
+    ("if (not_i2m && *lmf && ((*lmf) != jit_tls->first_lmf) && ((gpointer)MONO_CONTEXT_GET_SP (new_ctx) >= (gpointer)(*lmf))) {",
+     "if (not_i2m && *lmf && ((*lmf) != jit_tls->first_lmf) && ((gpointer)MONO_CONTEXT_GET_SP (new_ctx) > (gpointer)(*lmf))) {"),
+])
+
 # Terraria's world generator recurses deeply (WorldGen.nextCount) and overflowed the
 # interpreter's 1 MB stack.
 edit("src/mono/mono/mini/interp/interp-internals.h", [

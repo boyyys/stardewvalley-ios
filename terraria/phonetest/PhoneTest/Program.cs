@@ -101,7 +101,7 @@ internal static class Checks
         Check("Hook runs when the game calls", SimpleHook);
         Check("Hook with many kinds of arguments", MixedHook);
         if (Environment.GetEnvironmentVariable("PHONETEST_CRASH") == "1")
-            Check("Crash on purpose", () => { Marshal.WriteInt32((IntPtr)16, 1); return ""; });
+            Check("Crash on purpose", () => { Environment.FailFast("crash on purpose"); return ""; });
         Check("Code edit (IL hook)", CodeEdit);
         Check("Three hooks and an edit on one method", Stacked);
         Check("Mod loaded from memory", LoadMod);
