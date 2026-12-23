@@ -198,8 +198,8 @@ jobs:
       - name: Start the client the iPhone way
         run: |
           W="$RUNNER_TEMP/w"
-          export MONO_ENV_OPTIONS=--full-aot-interp MONOMOD_DMDType=dynamicmethod TERRARIA_AOT_MODS="$W/modsaot"
-          bash terraria-scout/client/run_client.sh "$W" "$W/dotnet-mono/dotnet" ${{ inputs.what == 'client-mods' && 300 || 120 }} out-client/2-iphone-way
+          export MONO_ENV_OPTIONS=--full-aot-interp MONOMOD_DMDType=dynamicmethod TERRARIA_AOT_MODS="$W/modsaot" STANDIN_PLAY=1 CLIENT_LINES=150
+          bash terraria-scout/client/run_client.sh "$W" "$W/dotnet-mono/dotnet" ${{ inputs.what == 'client-mods' && 900 || 600 }} out-client/2-iphone-way
       - uses: actions/upload-artifact@v4
         if: always()
         with:

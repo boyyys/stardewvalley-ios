@@ -101,6 +101,8 @@ public static class StandIn
             Say("closing the message");
             Main.menuMode = 0;
         }
+        if (AutoPlay.Wanted)
+            AutoPlay.Frame(now, Say);
         if (Main.menuMode == lastMenu && now - lastReport <= 5)
             return;
         Say($"frame {frames}, menu {Main.menuMode}, in menu {Main.gameMenu}, splash {Main.showSplash}, " +

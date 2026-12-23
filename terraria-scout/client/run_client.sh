@@ -37,11 +37,12 @@ for i in $(seq 1 $((SECONDS_MAX / 10))); do
         xdotool mousemove 560 624 sleep 0.3 mousedown 1 sleep 0.2 mouseup 1
     fi
     import -window root "$SHOTS/$(printf %03d $((i * 10)))s.png" 2>/dev/null
+    grep -q "\[play\] \(finished\|stopped\)" "$W/client.out" && break
     kill -0 $PID 2>/dev/null || { echo "the client ended by itself after about $((i * 10)) s"; break; }
 done
 kill $PID 2>/dev/null; sleep 2; kill -9 $PID 2>/dev/null; kill $XPID 2>/dev/null
 LOG="$TML/tModLoader-Logs/client.log"
-echo "===== client output"; grep "\[client\]" "$W/client.out" | tail -40
+echo "===== client output"; grep "\[client\]" "$W/client.out" | tail -${CLIENT_LINES:-40}
 grep -h "Pictures kept at half size" "$LOG" "$W/client.out" 2>/dev/null | sed 's/.*\(Pictures\)/\1/' | sort -u | tail -3
 echo "===== client.log, $(wc -l < "$LOG") lines; kinds of errors"
 grep -E "^[A-Za-z.]+(Exception|Error)\b" "$LOG" | cut -c1-200 | sort | uniq -c | sort -rn | head -12
