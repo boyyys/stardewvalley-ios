@@ -70,6 +70,13 @@ public static class TerrariaHost
 
     /// <summary>iOS has no text colours; the exception would keep tModLoader's error box from showing.</summary>
     public static void SetColor(ConsoleColor color) { }
+    public static void ResetColor() { }
+
+    /// <summary>.NET can't tell how much memory a process uses on iOS; asking is an exception, which
+    /// would stop tModLoader when it has loaded the mods. This is what iOS counts for its limit.</summary>
+    public static long Memory(System.Diagnostics.Process process) => app_memory();
+    public static System.Diagnostics.Process[] NoProcesses() => Array.Empty<System.Diagnostics.Process>();
+    [DllImport("libcoreclr")] private static extern long app_memory();
 
     /// <summary>tModLoader opens links by starting the browser, which an app can't do on iOS.</summary>
     public static System.Diagnostics.Process? Open(string program, string arguments)

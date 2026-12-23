@@ -8,6 +8,7 @@
 #import <UIKit/UIKit.h>
 #include <dlfcn.h>
 #include <fcntl.h>
+#include <mach/mach.h>
 #include <os/proc.h>
 #include <sys/sysctl.h>
 #include <unistd.h>
@@ -68,6 +69,13 @@ static void register_game_code(void) {
     }
 }
 
+// The memory iOS counts for this app; it closes the app when that passes the limit.
+long long app_memory(void) {
+    task_vm_info_data_t info;
+    mach_msg_type_number_t count = TASK_VM_INFO_COUNT;
+    return task_info(mach_task_self(), TASK_VM_INFO, (task_info_t)&info, &count) == KERN_SUCCESS ? (long long)info.phys_footprint : 0;
+}
+
 static void link_to(NSString *path, NSString *target) {
     NSFileManager *fm = NSFileManager.defaultManager;
     if (![fm fileExistsAtPath:target])
@@ -121,6 +129,7 @@ static int game_main(int argc, char *argv[]) {
         setenv("XDG_DATA_HOME", g_saves.stringByDeletingLastPathComponent.fileSystemRepresentation, 1);
         setenv("FNA3D_FORCE_DRIVER", "OpenGL", 1);
         setenv("FNA_GRAPHICS_ENABLE_HIGHDPI", "1", 0);
+        setenv("SDL_ACCELEROMETER_AS_JOYSTICK", "0", 1);
         setenv("SDL_IOS_ORIENTATIONS", "LandscapeLeft LandscapeRight", 1);
         setenv("SDL_IOS_HIDE_HOME_INDICATOR", "2", 1);
 

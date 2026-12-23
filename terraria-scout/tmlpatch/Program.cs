@@ -5,7 +5,8 @@
 //   call:Type::Method=<dll>|Type::Method   calls another assembly's static method first
 //   swap:Type::Method[@Type::Method]=<dll>|Type::Method
 //                                          calls to a (library) method go to another assembly's
-//                                          static method with the same parameters; with @, only
+//                                          static method with the same parameters (for a method of
+//                                          an object, the object comes first); with @, only
 //                                          the calls inside that one method
 //   str:Type::Method=old|new               changes a text constant used in a method
 //   forward:Type::Method=Type::Other       a static method only passes its first arguments on to
@@ -146,7 +147,8 @@ foreach (string spec in args.Skip(2))
             foreach (var m in only != null ? new[] { only } : asm.MainModule.GetTypes().SelectMany(t => t.Methods).Where(m => m.HasBody))
                 foreach (Instruction i in m.Body.Instructions)
                     if (i.Operand is MethodReference r && r.Name == old[1] && r.DeclaringType.FullName == old[0]
-                        && r.Parameters.Select(x => x.ParameterType.FullName).SequenceEqual(target.Parameters.Select(x => x.ParameterType.FullName)))
+                        && (r.HasThis && r.Name != ".ctor" ? new[] { old[0] } : Array.Empty<string>())
+                            .Concat(r.Parameters.Select(x => x.ParameterType.FullName)).SequenceEqual(target.Parameters.Select(x => x.ParameterType.FullName)))
                     {
                         i.OpCode = OpCodes.Call;
                         i.Operand = reference;
