@@ -24,7 +24,7 @@ NATIVE="$W/pack/runtimes/$OS-arm64/native"; LIB="$W/pack/runtimes/$OS-arm64/lib/
 APP="$W/Payload/PhoneTest.app"
 rm -rf "$W/Payload" "$W/aot"; mkdir -p "$APP/dotnet/pretend-mod" "$W/aot"
 cp "$LIB"/*.dll "$NATIVE/System.Private.CoreLib.dll" "$APP/dotnet/"
-for f in $(cat "$ROOT/terraria/phonetest/precompile-app.txt"); do cp "$W/phonetest/$f" "$APP/dotnet/"; done
+cp "$W/phonetest"/*.dll "$APP/dotnet/"
 cp "$W/phonetest/mods/MiniMod.dll" "$APP/dotnet/pretend-mod/"
 
 # ---- precompile -------------------------------------------------------------------------
