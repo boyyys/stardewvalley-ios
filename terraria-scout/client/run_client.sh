@@ -31,9 +31,10 @@ cd "$TML"
 "$DOTNET" tModLoader.dll -nosteam -console -tmlsavedirectory "$W/save" > "$W/client.out" 2>&1 & PID=$!
 for i in $(seq 1 $((SECONDS_MAX / 10))); do
     sleep 10
-    # "Continue" on the message about the missing sound device; also shows that clicks arrive.
-    if [ $((i % 3)) = 0 ] && tail -n 3 "$W/client.out" | grep -q "menu 888"; then
-        xdotool mousemove 473 626 sleep 0.3 mousedown 1 sleep 0.2 mouseup 1
+    # "Continue" on the message about the missing sound device, then "OK" on tModLoader's welcome;
+    # also shows that clicks arrive.
+    if [ $i -ge 3 ] && tail -n 3 "$W/client.out" | grep -q "menu 888"; then
+        xdotool mousemove 560 624 sleep 0.3 mousedown 1 sleep 0.2 mouseup 1
     fi
     import -window root "$SHOTS/$(printf %03d $((i * 10)))s.png" 2>/dev/null
     kill -0 $PID 2>/dev/null || { echo "the client ended by itself after about $((i * 10)) s"; break; }

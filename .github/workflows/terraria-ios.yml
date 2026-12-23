@@ -79,6 +79,7 @@ jobs:
           bash terraria-scout/prepare.sh "$RUNNER_TEMP/w" vanilla
           dotnet build terraria-scout/tmlpatch/tmlpatch.csproj -c Release -o "$RUNNER_TEMP/w/tmlpatch" --nologo -v q
       - name: Start the client on normal .NET
+        continue-on-error: true
         run: bash terraria-scout/client/run_client.sh "$RUNNER_TEMP/w" dotnet 90 out-client/1-normal
       - id: cache
         uses: actions/cache@v4
