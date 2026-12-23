@@ -28,4 +28,4 @@ export DEVELOPER_DIR=/Library/Developer/CommandLineTools   # only what the owner
     --test-edit "swap:Terraria.Audio.LegacyAudioSystem::.ctor@Terraria.Main::LoadContent=TESTLIB|StandIn::NoMusic" \
     --test-edit "swap:$RT::IsOSPlatform@Terraria.ModLoader.Engine.InstallVerifier::.cctor=TESTLIB|StandIn::IsOSPlatform" \
     --test-edit "swap:$RT::get_ProcessArchitecture@Terraria.ModLoader.Engine.InstallVerifier::.cctor=TESTLIB|StandIn::ProcessArchitecture"
-find "$W/tModLoader.app" -maxdepth 2 | head -40
+ls "$W/tModLoader.app" "$W/tModLoader.app/game" "$W/tModLoader.app/Frameworks"
