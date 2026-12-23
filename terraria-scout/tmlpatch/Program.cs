@@ -9,6 +9,7 @@
 //   first:Type::Method                     a method only returns its first argument
 //   empty:Type::Method                     a method only returns a blank object of its return type
 //   done:Type::Method                      a method that returns a Task does nothing
+//   true:Type::Method                      a method that returns a bool only returns true
 //   nohook:Type::Method                    leaves out the MonoMod hooks created in a method
 //   interp:<list>                          keeps the methods in the list (lines of assembly, type,
 //                                          method, parameter types, separated by tabs; interphooks'
@@ -120,6 +121,21 @@ foreach (string spec in args.Skip(2))
         }
         il.Emit(OpCodes.Ret);
         Console.WriteLine($"{(first ? "returns its argument" : "returns a blank object")}: {method.FullName}");
+        continue;
+    }
+    if (spec.StartsWith("true:"))
+    {
+        MethodDefinition? m = FindMethod(spec.Substring(5));
+        if (m == null || m.ReturnType.MetadataType != MetadataType.Boolean)
+        {
+            Console.Error.WriteLine($"not found: {spec}");
+            failed++;
+            continue;
+        }
+        m.Body = new MethodBody(m);
+        m.Body.GetILProcessor().Emit(OpCodes.Ldc_I4_1);
+        m.Body.GetILProcessor().Emit(OpCodes.Ret);
+        Console.WriteLine($"returns true: {m.FullName}");
         continue;
     }
     if (spec.StartsWith("done:"))

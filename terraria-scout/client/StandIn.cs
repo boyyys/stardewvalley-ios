@@ -3,8 +3,9 @@
 // (a plain coloured square, silence, a generated font) and hands that over. Nothing of Terraria's
 // is used or needed, and none of this goes into the iPhone app.
 //
-// run_client.sh makes Main.InitTMLContentManager, the first thing that touches the content
-// folder, call Run. STANDIN_DIR is the folder tModLoader takes for Terraria's own Content.
+// run_client.sh makes Program.RunGame call Early, and Main.InitTMLContentManager, the first thing
+// that touches the content folder, call Run. STANDIN_DIR is the folder tModLoader takes for
+// Terraria's own Content.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -17,6 +18,7 @@ using Microsoft.Xna.Framework.Content;
 using MonoMod.RuntimeDetour;
 using ReLogic.Content.Sources;
 using Terraria;
+using Terraria.Social;
 
 public static class StandIn
 {
@@ -29,6 +31,15 @@ public static class StandIn
     private static double lastReport;
 
     private static void Say(string text) => Console.WriteLine($"[client] {clock.Elapsed.TotalSeconds,6:0.0} {text}");
+
+    // There is no Steam for ARM Linux (tModLoader itself knows that), so start in the mode without
+    // it. The iPhone app gets to this mode by tModLoader's own check of the owner's Terraria program.
+    public static void Early()
+    {
+        if (Dir != "")
+            hooks.Add(new Hook(typeof(SocialAPI).GetMethod(nameof(SocialAPI.Initialize))!,
+                (Action<SocialMode?> orig, SocialMode? mode) => orig(SocialMode.None)));
+    }
 
     public static void Run()
     {

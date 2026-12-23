@@ -12,7 +12,9 @@ if [ ! -f "$TML/standin.dll" ]; then
     cp "$W/standin/standin.dll" "$TML/"
     python3 "$HERE/../add_to_deps.py" "$TML/tModLoader.deps.json" standin
     dotnet "$W/tmlpatch/tmlpatch.dll" "$TML/tModLoader.dll" "$W/tModLoader.patched.dll" \
-        "call:Terraria.Main::InitTMLContentManager=$W/standin/standin.dll|StandIn::Run" || exit 1
+        "call:Terraria.Program::RunGame=$W/standin/standin.dll|StandIn::Early" \
+        "call:Terraria.Main::InitTMLContentManager=$W/standin/standin.dll|StandIn::Run" \
+        "true:Terraria.Social.Steam.SteamedWraps::TryInitViaGameServer" || exit 1
     mv "$W/tModLoader.patched.dll" "$TML/tModLoader.dll"
 fi
 mkdir -p "$W/Terraria/Content/Images"
@@ -30,8 +32,8 @@ for i in $(seq 1 $((SECONDS_MAX / 10))); do
     kill -0 $PID 2>/dev/null || { echo "the client ended by itself after about $((i * 10)) s"; break; }
 done
 kill $PID 2>/dev/null; sleep 2; kill -9 $PID 2>/dev/null; kill $XPID 2>/dev/null
-echo "===== client output"; tail -c 9000 "$W/client.out"
+echo "===== client output"; grep "\[client\]" "$W/client.out" | tail -40; echo ...; tail -c 3500 "$W/client.out"
 echo "===== client.log"; LOG="$TML/tModLoader-Logs/client.log"; wc -l "$LOG"
-grep -v "DEBUG" "$LOG" | cut -c1-260 | head -60; echo ...; tail -60 "$LOG" | cut -c1-260
+grep -v "DEBUG" "$LOG" | cut -c1-260 | head -40; echo ...; tail -70 "$LOG" | cut -c1-260
 cp "$LOG" "$W/client.out" "$SHOTS/" 2>/dev/null
 grep -q "\[client\].*menu 0, in menu True, splash False" "$W/client.out" && echo "TITLE SCREEN REACHED" || { echo "title screen not reached"; exit 1; }
