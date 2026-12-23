@@ -73,14 +73,21 @@ test runs without a screen, and each boss only got 8 seconds, so not every attac
 
 ### Steps, each with a pass mark
 
-1. **Start on the phone, no game.** *Ready to install, not yet run on a real iPhone.* The app
-   "Phone Test" (`terraria/phonetest`) runs 12 checks: precompiled and interpreted code together,
-   hooks, code edits, a pretend mod loaded from memory, threads with memory cleanup, and speed.
-   *Pass: the screen says all checks passed.* All 12 pass on ARM Linux and in a simulated iPhone
-   (iOS 26.2). The simulator uses an Intel processor and is less strict than a phone, so only the
-   phone can settle this step. One known risk: `scripts/build_ios.sh` notes crashes when more than
-   CoreLib was precompiled for Stardew.
-   Build: workflow "Terraria iOS", `phonetest`; download `PhoneTest-iPhone`.
+1. **Start on the phone, no game.** *Done: all 12 checks passed on an iPhone 17 Pro Max (iPhone18,2,
+   iOS 27.4) on 2026-12-22.* The app "Phone Test" (`terraria/phonetest`) checks precompiled and
+   interpreted code together, hooks, code edits, a pretend mod loaded from memory, threads with
+   memory cleanup, and speed. Build: workflow "Terraria iOS", `phonetest`.
+
+   | | ARM Linux | iPhone |
+   |---|---|---|
+   | Precompiled loop | 98.7 ms | 85.8 ms |
+   | Interpreted loop | 625 ms | 522 ms |
+   | 1000 moving things, per frame | 0.164 ms | 0.111 ms (worst 0.18) |
+   | Threads + hooks + memory cleanup | 1,024,769 rounds, 401 cleanups | 1,814,236 rounds, 531 cleanups |
+
+   So the phone is somewhat faster than the machine behind the ARM numbers above. iOS gave the app
+   3.5 GB before it would be closed for using too much memory. The server with Calamity used 1.4 GB
+   without any pictures, so memory is the number to watch from here on.
 2. **Title screen, no mods.** FNA on OpenGL ES (as Stardew does), then the game's own Content.
    *Pass: menu visible with sound, 60 fps.*
 3. **Play without mods** using a virtual gamepad. PC Terraria already has full controller support.
