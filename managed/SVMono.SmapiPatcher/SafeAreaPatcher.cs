@@ -7,12 +7,13 @@ namespace SVMono.SmapiPatcher;
 public static class SafeAreaPatcher
 {
     /// <summary>
-    /// Makes the game's GetTitleSafeArea(Viewport) extension (StardewValley.Extensions) pass the
-    /// rectangle it returns through SafeArea.Adjust(ref x, ref y, ref width, ref height), so the mine
-    /// level number and other edge HUD stay clear of the Dynamic Island. Returns the number of methods
-    /// patched.
+    /// Makes the mine and volcano level number stay clear of the Dynamic Island: wherever MineShaft or
+    /// VolcanoDungeon calls the game's GetTitleSafeArea(Viewport), the rectangle it gets back goes through
+    /// SafeArea.Adjust(ref x, ref y, ref width, ref height). Only those call sites change; the rest of
+    /// the HUD (clock, journal button) keeps the game's own safe area, so where it's drawn and where it
+    /// takes taps always match. Returns the number of call sites patched.
     /// </summary>
-    public static int PatchTitleSafeArea(ModuleDefinition game, TypeDefinition safeAreaType)
+    public static int PatchEdgeTextCallers(ModuleDefinition game, TypeDefinition safeAreaType)
     {
         MethodDefinition? adjust = safeAreaType.Methods.FirstOrDefault(m => m.Name == "Adjust" && m.Parameters.Count == 4);
         if (adjust == null)
@@ -20,24 +21,27 @@ public static class SafeAreaPatcher
         MethodReference adjustRef = game.ImportReference(adjust);
 
         int patched = 0;
-        foreach (TypeDefinition type in game.GetTypes().Where(t => t.Namespace == "StardewValley.Extensions" || t.Namespace == "StardewValley"))
+        foreach (TypeDefinition type in game.GetTypes().Where(t =>
+            t.Namespace == "StardewValley.Locations" && (t.Name == "MineShaft" || t.Name == "VolcanoDungeon")))
         {
-            foreach (MethodDefinition method in type.Methods.Where(m =>
-                m.Name == "GetTitleSafeArea" && m.IsStatic && m.HasBody && m.Parameters.Count == 1 &&
-                m.Parameters[0].ParameterType.Name == "Viewport" && m.ReturnType.Name == "Rectangle"))
+            foreach (MethodDefinition method in type.Methods.Where(m => m.HasBody))
             {
-                TypeReference rect = method.ReturnType;
-                FieldReference Field(string name) => new(name, game.TypeSystem.Int32, rect);
+                List<Instruction> calls = method.Body.Instructions.Where(i =>
+                    (i.OpCode == OpCodes.Call || i.OpCode == OpCodes.Callvirt) && i.Operand is MethodReference mr &&
+                    mr.Name == "GetTitleSafeArea" && mr.Parameters.Count == 1 &&
+                    mr.Parameters[0].ParameterType.Name == "Viewport" && mr.ReturnType.Name == "Rectangle").ToList();
+                if (calls.Count == 0)
+                    continue;
+
                 method.Body.SimplifyMacros();
+                TypeReference rect = ((MethodReference)calls[0].Operand).ReturnType;
+                FieldReference Field(string name) => new(name, game.TypeSystem.Int32, rect);
                 var result = new VariableDefinition(rect);
                 method.Body.Variables.Add(result);
                 ILProcessor il = method.Body.GetILProcessor();
-                foreach (Instruction ret in method.Body.Instructions.Where(i => i.OpCode == OpCodes.Ret).ToList())
+                foreach (Instruction call in calls)
                 {
-                    // Turn the return itself into the first new instruction, so jumps to it still land here.
-                    ret.OpCode = OpCodes.Stloc;
-                    ret.Operand = result;
-                    var added = new List<Instruction>();
+                    var added = new List<Instruction> { il.Create(OpCodes.Stloc, result) };
                     foreach (string f in new[] { "X", "Y", "Width", "Height" })
                     {
                         added.Add(il.Create(OpCodes.Ldloca, result));
@@ -45,16 +49,15 @@ public static class SafeAreaPatcher
                     }
                     added.Add(il.Create(OpCodes.Call, adjustRef));
                     added.Add(il.Create(OpCodes.Ldloc, result));
-                    added.Add(il.Create(OpCodes.Ret));
-                    Instruction after = ret;
+                    Instruction after = call;
                     foreach (Instruction ins in added)
                     {
                         il.InsertAfter(after, ins);
                         after = ins;
                     }
+                    patched++;
                 }
                 method.Body.OptimizeMacros();
-                patched++;
             }
         }
         return patched;

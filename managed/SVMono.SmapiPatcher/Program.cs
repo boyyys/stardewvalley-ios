@@ -825,12 +825,14 @@ static int PatchGame(string pcGameDir, string fixesPath, string outDir)
             ? "  Stardew Valley.dll: GameMenu/ItemGrabMenu.draw -> MobileTouchController.OnMenuDrawn"
             : $"  WARNING: Stardew Valley.dll: only {menuDraws} of 2 menu draw methods found; dragged items won't be shown everywhere");
 
-        // GetTitleSafeArea -> SafeArea.Adjust (mine level number and edge HUD clear of the Dynamic Island)
+        // MineShaft/VolcanoDungeon's GetTitleSafeArea -> SafeArea.Adjust (level number clear of the Dynamic Island).
+        // Only those call sites: narrowing the safe area everywhere moved the clock box while its taps
+        // were still checked at the old spot, so the journal button stopped working.
         TypeDefinition? safeAreaType = fixes.MainModule.GetType("SVMono.GameFixes.SafeArea");
-        int safeAreas = safeAreaType == null ? 0 : SafeAreaPatcher.PatchTitleSafeArea(mod, safeAreaType);
+        int safeAreas = safeAreaType == null ? 0 : SafeAreaPatcher.PatchEdgeTextCallers(mod, safeAreaType);
         Console.WriteLine(safeAreas > 0
-            ? $"  Stardew Valley.dll: GetTitleSafeArea -> SafeArea.Adjust ({safeAreas} method)"
-            : "  WARNING: Stardew Valley.dll GetTitleSafeArea not found; the mine level may sit under the Dynamic Island");
+            ? $"  Stardew Valley.dll: mine level number -> SafeArea.Adjust ({safeAreas} place(s))"
+            : "  WARNING: Stardew Valley.dll mine level drawing not found; the mine level may sit under the Dynamic Island");
 
         // DesktopClipboard.GetText/SetText -> native iOS UIPasteboard (eliminates TextCopy AppKit / pbpaste crashes)
         TypeDefinition? desktopClip = mod.GetType("StardewValley.DesktopClipboard");

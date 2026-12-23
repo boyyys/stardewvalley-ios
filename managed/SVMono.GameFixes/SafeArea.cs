@@ -3,11 +3,11 @@ using System.Runtime.InteropServices;
 namespace SVMono.GameFixes;
 
 /// <summary>
-/// Keeps text the game places by its "title safe area" (the mine and Skull Cavern level number in the
-/// top-left corner, and other screen-edge HUD) clear of the Dynamic Island and the rounded corners.
-/// On PC that area is the whole screen; the patcher (SafeAreaPatcher) makes the game's
-/// GetTitleSafeArea pass its result through <see cref="Adjust"/>, which narrows it by the iPhone's
-/// unsafe left and right edges.
+/// Keeps the mine, Skull Cavern and volcano level number (top-left corner, placed by the game's "title
+/// safe area") clear of the Dynamic Island and the rounded corners. On PC that area is the whole screen;
+/// the patcher (SafeAreaPatcher) passes the safe area that MineShaft and VolcanoDungeon get through
+/// <see cref="Adjust"/>, which narrows it by the iPhone's unsafe left and right edges. The rest of the
+/// HUD is left alone, so the clock box and journal button take taps where they're drawn.
 /// </summary>
 public static class SafeArea
 {

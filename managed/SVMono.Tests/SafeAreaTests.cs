@@ -83,9 +83,26 @@ internal static class SafeAreaTests
         il.Emit(OpCodes.Ldloc, r);
         il.Emit(OpCodes.Ret);
 
+        // A mine that draws its level number from the safe area, and some other HUD that does the same.
+        TypeDefinition Caller(string ns, string name)
+        {
+            var t = new TypeDefinition(ns, name, TypeAttributes.Public | TypeAttributes.Abstract | TypeAttributes.Sealed | TypeAttributes.Class, mod.TypeSystem.Object);
+            mod.Types.Add(t);
+            var m = new MethodDefinition("LevelTextArea", MethodAttributes.Public | MethodAttributes.Static | MethodAttributes.HideBySig, rect);
+            m.Parameters.Add(new ParameterDefinition("vp", ParameterAttributes.None, viewport));
+            t.Methods.Add(m);
+            ILProcessor cil = m.Body.GetILProcessor();
+            cil.Emit(OpCodes.Ldarg_0);
+            cil.Emit(OpCodes.Call, get);
+            cil.Emit(OpCodes.Ret);
+            return t;
+        }
+        Caller("StardewValley.Locations", "MineShaft");
+        Caller("StardewValley.Menus", "DayTimeMoneyBox");
+
         using var fixesAsm = AssemblyDefinition.ReadAssembly(fixesPath);
-        int patched = SafeAreaPatcher.PatchTitleSafeArea(mod, fixesAsm.MainModule.GetType("SVMono.GameFixes.SafeArea"));
-        assert(patched == 1, $"SafeAreaPatcher finds GetTitleSafeArea (patched {patched})");
+        int patched = SafeAreaPatcher.PatchEdgeTextCallers(mod, fixesAsm.MainModule.GetType("SVMono.GameFixes.SafeArea"));
+        assert(patched == 1, $"SafeAreaPatcher finds the mine's level-number safe area (patched {patched})");
 
         using var output = new MemoryStream();
         asm.Write(output);
@@ -94,9 +111,16 @@ internal static class SafeAreaTests
         object vp = Activator.CreateInstance(vpType)!;
         vpType.GetField("Width")!.SetValue(vp, 1912);
         SafeArea.EdgeSource = () => (62f / 956f, 62f / 956f);
-        object result = loaded.GetType("StardewValley.Extensions.ViewportExtensions")!.GetMethod("GetTitleSafeArea")!.Invoke(null, new[] { vp })!;
-        int Get(string f) => (int)result.GetType().GetField(f)!.GetValue(result)!;
-        assert(Get("X") == 124 && Get("Width") == 1664 && Get("Y") == 0 && Get("Height") == 880,
-            $"SafeAreaPatcher: the game's safe area now skips the Dynamic Island side edges (x={Get("X")}, w={Get("Width")})");
+        (int x, int w) Area(string typeName)
+        {
+            object result = loaded.GetType(typeName)!.GetMethod("LevelTextArea")!.Invoke(null, new[] { vp })!;
+            return ((int)result.GetType().GetField("X")!.GetValue(result)!, (int)result.GetType().GetField("Width")!.GetValue(result)!);
+        }
+        var mine = Area("StardewValley.Locations.MineShaft");
+        assert(mine.x == 124 && mine.w == 1664,
+            $"SafeAreaPatcher: the mine level number skips the Dynamic Island side edges (x={mine.x}, w={mine.w})");
+        var clock = Area("StardewValley.Menus.DayTimeMoneyBox");
+        assert(clock.x == 0 && clock.w == 1912,
+            $"SafeAreaPatcher: the clock box and journal button keep the game's own safe area (x={clock.x}, w={clock.w})");
     }
 }
