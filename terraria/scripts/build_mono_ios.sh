@@ -27,5 +27,14 @@ CROSS="$BIN/cross/$OS-$ARCH/mono-aot-cross"; [ -f "$CROSS" ] || CROSS="$OBJ/cros
 mkdir -p "$OUT/lib" "$OUT/cross"
 cp "$(dirname "$LIB")"/*.a "$OUT/lib/"
 cp "$CROSS" "$OUT/cross/mono-aot-cross" || find "$BIN" "$OBJ" -name 'mono-aot-cross*'
+# The owner's Mac has an Apple chip: the same compiler again, to run there natively.
+if [ "$OS" = ios ]; then
+    rm -rf "$OBJ/cross" "$BIN/cross"
+    (cd "$SRC" && ./build.sh mono.runtime -os "$OS" -arch $ARCH -c Release /p:MonoEnableLLVM=false \
+        /p:MonoAOTEnableLLVM=false /p:AotHostOS=osx /p:AotHostArchitecture=arm64)
+    [ -f "$CROSS" ] || CROSS="$OBJ/cross/out/bin/mono-aot-cross"
+    cp "$CROSS" "$OUT/cross/mono-aot-cross-apple-silicon"
+    file "$OUT"/cross/*
+fi
 echo "$TAG + mono/patch-mono.ps1 + patch_mono_terraria.py ($OS $ARCH)" > "$OUT/SOURCE.txt"
 ls -la "$OUT/lib" "$OUT/cross"

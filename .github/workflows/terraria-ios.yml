@@ -2,7 +2,9 @@ name: Terraria iOS (tModLoader port, work in progress)
 
 # Builds the pieces of the tModLoader iPhone port that don't involve game files. Separate from
 # the Stardew build (build.yml); nothing here changes the Stardew app.
-#  fnalibs    FNA's native libraries for iOS
+#  app        the iPhone app: the kit that terraria/app/pack.py turns into the finished app on the
+#             owner's Mac (no game code in it), and a test of all of that in the simulated iPhone
+#             with placeholder content
 #  phonetest  a small app that checks, on a real iPhone, everything the port relies on:
 #             precompiled and interpreted code together, MonoMod hooks, a mod loaded from memory,
 #             threads and memory cleanup, and speed (terraria/phonetest, no game or mod files).
@@ -16,7 +18,7 @@ on:
     inputs:
       what:
         type: choice
-        options: [phonetest, fnalibs, audit, client]
+        options: [phonetest, audit, client, app]
         default: phonetest
 
 env:
@@ -25,24 +27,71 @@ env:
   DOTNET_CLI_TELEMETRY_OPTOUT: 1
 
 jobs:
-  fnalibs:
-    if: inputs.what == 'fnalibs'
+  app:
+    if: inputs.what == 'app'
+    name: app-${{ matrix.os }}-${{ matrix.arch }}
     runs-on: macos-15-intel
-    timeout-minutes: 60
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ios, arch: arm64 }
+          - { os: iossimulator, arch: x64 }
     steps:
       - uses: actions/checkout@v4
-      - id: cache
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            8.0.x
+            9.0.x
+      - id: mono
+        uses: actions/cache@v4
+        with:
+          path: out-mono
+          key: mono-${{ matrix.os }}-${{ matrix.arch }}-on-${{ runner.arch }}-terraria-${{ hashFiles('mono/patch-mono.ps1', 'terraria/scripts/build_mono_ios.sh', 'terraria-scout/patch_mono_terraria.py') }}
+      - name: Build patched Mono
+        if: steps.mono.outputs.cache-hit != 'true'
+        run: bash terraria/scripts/build_mono_ios.sh ${{ matrix.os }} ${{ matrix.arch }} out-mono
+      - uses: actions/cache/save@v4
+        if: steps.mono.outputs.cache-hit != 'true'
+        with:
+          path: out-mono
+          key: ${{ steps.mono.outputs.cache-primary-key }}
+      - id: fna
         uses: actions/cache@v4
         with:
           path: out-fnalibs
-          key: fnalibs-ios-${{ hashFiles('terraria/scripts/build_fnalibs_ios.sh') }}
-      - name: Build SDL2, FNA3D, FAudio, Theorafile for iOS
-        if: steps.cache.outputs.cache-hit != 'true'
-        run: bash terraria/scripts/build_fnalibs_ios.sh out-fnalibs
-      - uses: actions/upload-artifact@v4
+          key: fnalibs-${{ matrix.os }}-${{ matrix.arch }}-${{ hashFiles('terraria/scripts/build_fnalibs_ios.sh') }}
+      - name: Build SDL2, FNA3D, FAudio, Theorafile
+        if: steps.fna.outputs.cache-hit != 'true'
+        run: bash terraria/scripts/build_fnalibs_ios.sh ${{ matrix.os }} ${{ matrix.arch }} out-fnalibs
+      - uses: actions/cache/save@v4
+        if: steps.fna.outputs.cache-hit != 'true'
         with:
-          name: fnalibs-ios
-          path: out-fnalibs/
+          path: out-fnalibs
+          key: ${{ steps.fna.outputs.cache-primary-key }}
+      - name: Build the kit
+        run: bash terraria/app/build_shell.sh ${{ matrix.os }} ${{ matrix.arch }} out-mono out-fnalibs "$RUNNER_TEMP/shell" "$RUNNER_TEMP/tModLoader-iPhone-kit"
+      - uses: actions/upload-artifact@v4
+        if: matrix.os == 'ios'
+        with:
+          name: tModLoader-iPhone-kit
+          path: ${{ runner.temp }}/tModLoader-iPhone-kit/
+      - name: Pack it with placeholder content
+        if: matrix.os == 'iossimulator'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash terraria/app/test_pack.sh "$RUNNER_TEMP/tModLoader-iPhone-kit" "$RUNNER_TEMP/w"
+      - name: Start it in the simulated iPhone
+        if: matrix.os == 'iossimulator'
+        run: bash terraria/app/run_simulator.sh "$RUNNER_TEMP/w/tModLoader.app" 420 out-app
+      - uses: actions/upload-artifact@v4
+        if: always() && matrix.os == 'iossimulator'
+        with:
+          name: app-pictures
+          path: out-app/
+          retention-days: 7
 
   audit:
     if: inputs.what == 'audit'

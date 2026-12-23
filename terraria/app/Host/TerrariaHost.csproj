@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net9.0</TargetFramework>
+    <AssemblyName>TerrariaHost</AssemblyName>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Same version as tModLoader ships; at run time its own copy is used. -->
+    <PackageReference Include="MonoMod.RuntimeDetour" Version="25.3.2" />
+    <Compile Include="../../../terraria-scout/interphooks/StartupHook.cs" Link="StartupHook.cs" />
+  </ItemGroup>
+</Project>

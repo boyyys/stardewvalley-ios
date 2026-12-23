@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Writes stand-ins for Terraria's fonts, drawn from the free DejaVu font, in the format of
+"""Writes stand-ins for Terraria's fonts, drawn from a font of the test machine, in the format of
 ReLogic's DynamicSpriteFont. For the client test only.
 Usage: make_fonts.py <Content dir>"""
 import struct
@@ -9,6 +9,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 out = Path(sys.argv[1]) / "Fonts"
 out.mkdir(parents=True, exist_ok=True)
+FONTS = ["/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", "/System/Library/Fonts/Supplemental/Arial Bold.ttf"]
 XNA = ", Version=4.0.0.0, Culture=neutral, PublicKeyToken=842cf8be1de50553"
 
 
@@ -39,7 +40,7 @@ READERS = [
 
 
 def font(name, size):
-    face = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", size)
+    face = ImageFont.truetype(next(f for f in FONTS if Path(f).exists()), size)
     chars = [chr(c) for c in range(32, 127)] + [chr(c) for c in range(0xA1, 0x100)]
     height = sum(face.getmetrics())
     cell = size + 6

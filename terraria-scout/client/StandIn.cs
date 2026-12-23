@@ -12,6 +12,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Text;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Content;
@@ -22,13 +23,16 @@ using Terraria.Social;
 
 public static class StandIn
 {
-    private static readonly string Dir = Environment.GetEnvironmentVariable("STANDIN_DIR") ?? "";
+    private static readonly string Dir = Environment.GetEnvironmentVariable("STANDIN_DIR") is "auto"
+        ? Path.GetFullPath("../Terraria/Content")      // in the iPhone app
+        : Environment.GetEnvironmentVariable("STANDIN_DIR") ?? "";
+    private static readonly bool closeMessages = Environment.GetEnvironmentVariable("STANDIN_CLOSE_MESSAGES") == "1";
     private static readonly List<Hook> hooks = new();
     private static readonly Stopwatch clock = Stopwatch.StartNew();
     private static readonly Dictionary<string, int> made = new();
     private static byte[] effect = Array.Empty<byte>();
     private static int frames, lastFrames, lastMenu = -1;
-    private static double lastReport, lastFrame, slowest;
+    private static double lastReport, lastFrame, slowest, menuSince;
 
     private static void Say(string text) => Console.WriteLine($"[client] {clock.Elapsed.TotalSeconds,6:0.0} {text}");
 
@@ -40,6 +44,11 @@ public static class StandIn
             hooks.Add(new Hook(typeof(SocialAPI).GetMethod(nameof(SocialAPI.Initialize))!,
                 (Action<SocialMode?> orig, SocialMode? mode) => orig(SocialMode.None)));
     }
+
+    /// <summary>For the simulated iPhone, where this answers instead of the app's own launcher: the
+    /// same system as in the ARM Linux test. Only in this test library, never in the real app.</summary>
+    public static bool IsOSPlatform(OSPlatform platform) => platform == OSPlatform.Linux;
+    public static Architecture ProcessArchitecture() => Architecture.Arm64;
 
     public static void Run()
     {
@@ -84,6 +93,14 @@ public static class StandIn
         double now = clock.Elapsed.TotalSeconds;
         slowest = Math.Max(slowest, now - lastFrame);
         lastFrame = now;
+        if (Main.menuMode != lastMenu)
+            menuSince = now;
+        if (closeMessages && Main.menuMode == 888 && now - menuSince > 6)
+        {
+            // Nobody can tap in the simulated iPhone: go on to the main menu, as "Continue" does.
+            Say("closing the message");
+            Main.menuMode = 0;
+        }
         if (Main.menuMode == lastMenu && now - lastReport <= 5)
             return;
         Say($"frame {frames}, menu {Main.menuMode}, in menu {Main.gameMenu}, splash {Main.showSplash}, " +

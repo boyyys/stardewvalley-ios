@@ -3,6 +3,10 @@
 //   Namespace.Type::Method                 makes a void method do nothing (e.g. startup code that
 //                                          only works on Microsoft's CoreCLR runtime)
 //   call:Type::Method=<dll>|Type::Method   calls another assembly's static method first
+//   swap:Type::Method[@Type::Method]=<dll>|Type::Method
+//                                          calls to a (library) method go to another assembly's
+//                                          static method with the same parameters; with @, only
+//                                          the calls inside that one method
 //   str:Type::Method=old|new               changes a text constant used in a method
 //   forward:Type::Method=Type::Other       a static method only passes its first arguments on to
 //                                          another static method of the assembly
@@ -123,6 +127,34 @@ foreach (string spec in args.Skip(2))
         }
         il.Emit(OpCodes.Ret);
         Console.WriteLine($"{(first ? "returns its argument" : "returns a blank object")}: {method.FullName}");
+        continue;
+    }
+    if (spec.StartsWith("swap:"))
+    {
+        string[] halves = spec.Substring(5).Split('=');
+        string[] from = halves[0].Split('@');
+        string[] old = from[0].Split("::");
+        string[] what = halves[1].Split('|');
+        string[] callee = what[1].Split("::");
+        using var other = AssemblyDefinition.ReadAssembly(what[0]);
+        var target = other.MainModule.GetType(callee[0])?.Methods.FirstOrDefault(m => m.Name == callee[1] && m.IsStatic);
+        MethodDefinition? only = from.Length > 1 ? FindMethod(from[1]) : null;
+        int swapped = 0;
+        if (target != null && (from.Length == 1 || only != null))
+        {
+            var reference = asm.MainModule.ImportReference(target);
+            foreach (var m in only != null ? new[] { only } : asm.MainModule.GetTypes().SelectMany(t => t.Methods).Where(m => m.HasBody))
+                foreach (Instruction i in m.Body.Instructions)
+                    if (i.Operand is MethodReference r && r.Name == old[1] && r.DeclaringType.FullName == old[0] && r.Parameters.Count == target.Parameters.Count)
+                    {
+                        i.OpCode = OpCodes.Call;
+                        i.Operand = reference;
+                        swapped++;
+                    }
+        }
+        Console.WriteLine($"{swapped} calls to {from[0]} now go to {what[1]}{(only != null ? " in " + only.FullName : "")}");
+        if (swapped == 0)
+            failed++;
         continue;
     }
     if (spec.StartsWith("true:"))

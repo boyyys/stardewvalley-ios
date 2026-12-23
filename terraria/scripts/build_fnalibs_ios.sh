@@ -1,21 +1,23 @@
 #!/usr/bin/env bash
-# Builds FNA's native libraries as static iOS arm64 libraries, for running tModLoader's
+# Builds FNA's native libraries as static iOS (or iPhone simulator) libraries, for running tModLoader's
 # FNA on iPhone: SDL2 (platform layer), FNA3D (graphics, OpenGL ES 3 driver), FAudio (audio)
-# and Theorafile (video). tModLoader's desktop builds use SDL2 2.28 and FNA3D/FAudio 2x.xx;
-# these are the last SDL2-based releases.
-# Usage: terraria/scripts/build_fnalibs_ios.sh <output dir>
+# and Theorafile (video). FNA3D and FAudio have the version of tModLoader's FNA (23.10), so that
+# every structure passed between them matches.
+# Usage: terraria/scripts/build_fnalibs_ios.sh <ios|iossimulator> <arm64|x64> <output dir>
 set -euo pipefail
-OUT="$(mkdir -p "$1" && cd "$1" && pwd)"
+case "$1" in ios) SDKNAME=iphoneos; MINFLAG=-miphoneos-version-min ;; iossimulator) SDKNAME=iphonesimulator; MINFLAG=-mios-simulator-version-min ;; esac
+case "$2" in arm64) CPU=arm64 ;; x64) CPU=x86_64 ;; esac
+OUT="$(mkdir -p "$3" && cd "$3" && pwd)"
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 MIN_IOS="${MIN_IOS:-16.0}"
-SDK="$(xcrun --sdk iphoneos --show-sdk-path)"
+SDK="$(xcrun --sdk $SDKNAME --show-sdk-path)"
 SDL_TAG="${SDL_TAG:-release-2.30.11}"
-FNA_TAG="${FNA_TAG:-24.12}"
+FNA_TAG="${FNA_TAG:-23.10}"
 export CMAKE_POLICY_VERSION_MINIMUM=3.5
 mkdir -p "$OUT/lib" "$OUT/include/SDL2"
 
-IOS_CMAKE=(-G Ninja -DCMAKE_SYSTEM_NAME=iOS -DCMAKE_OSX_SYSROOT="$SDK" -DCMAKE_OSX_ARCHITECTURES=arm64
+IOS_CMAKE=(-G Ninja -DCMAKE_SYSTEM_NAME=iOS -DCMAKE_OSX_SYSROOT="$SDK" -DCMAKE_OSX_ARCHITECTURES=$CPU
     -DCMAKE_OSX_DEPLOYMENT_TARGET="$MIN_IOS" -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF)
 
 clone() { # <url> <tag> <dir>
@@ -61,8 +63,8 @@ clone https://github.com/FNA-XNA/Theorafile.git master "$WORK/theorafile"
 # Theorafile is a single static library from a handful of C files; its Makefile targets
 # desktop, so compile it directly.
 TF="$WORK/theorafile"
-CC="$(xcrun --sdk iphoneos -f clang)"
-CFLAGS=(-isysroot "$SDK" -arch arm64 -miphoneos-version-min="$MIN_IOS" -O2 -I"$TF" -I"$TF/lib" -I"$TF/lib/ogg" -I"$TF/lib/vorbis" -I"$TF/lib/theora")
+CC="$(xcrun --sdk $SDKNAME -f clang)"
+CFLAGS=(-isysroot "$SDK" -arch $CPU $MINFLAG="$MIN_IOS" -O2 -I"$TF" -I"$TF/lib" -I"$TF/lib/ogg" -I"$TF/lib/vorbis" -I"$TF/lib/theora")
 mkdir -p "$WORK/tf-obj"
 # Source list from Theorafile's Makefile (generic C only; its ARM intrinsics need NEON flags
 # that don't matter for video playback speed here).
@@ -74,7 +76,7 @@ for f in apiwrapper bitpack decapiwrapper decinfo decode dequant fragment huffde
 for c in $TFSRC; do
     "$CC" "${CFLAGS[@]}" -c "$TF/$c" -o "$WORK/tf-obj/$(echo "$c" | tr '/' '_').o"
 done
-xcrun --sdk iphoneos ar rcs "$OUT/lib/libtheorafile.a" "$WORK"/tf-obj/*.o
+xcrun --sdk $SDKNAME ar rcs "$OUT/lib/libtheorafile.a" "$WORK"/tf-obj/*.o
 echo "::endgroup::"
 
 echo "SDL2 $SDL_TAG, FNA3D/FAudio $FNA_TAG, Theorafile master" > "$OUT/SOURCE.txt"
