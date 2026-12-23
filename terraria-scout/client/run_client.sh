@@ -15,6 +15,7 @@ if [ ! -f "$TML/standin.dll" ]; then
     dotnet "$W/tmlpatch/tmlpatch.dll" "$TML/tModLoader.dll" "$W/tModLoader.patched.dll" \
         "call:Terraria.Program::RunGame=$W/standin/standin.dll|StandIn::Early" \
         "call:Terraria.Main::InitTMLContentManager=$W/standin/standin.dll|StandIn::Run" \
+        "nothrow:Terraria.Mount::Initialize" \
         "true:Terraria.Social.Steam.SteamedWraps::TryInitViaGameServer" || exit 1
     mv "$W/tModLoader.patched.dll" "$TML/tModLoader.dll"
 fi

@@ -10,6 +10,8 @@
 //   empty:Type::Method                     a method only returns a blank object of its return type
 //   done:Type::Method                      a method that returns a Task does nothing
 //   true:Type::Method                      a method that returns a bool only returns true
+//   nothrow:Type::Method                   a method carries on where it would throw (for its checks
+//                                          of picture sizes, in the test with stand-in pictures)
 //   nohook:Type::Method                    leaves out the MonoMod hooks created in a method
 //   interp:<list>                          keeps the methods in the list (lines of assembly, type,
 //                                          method, parameter types, separated by tabs; interphooks'
@@ -136,6 +138,21 @@ foreach (string spec in args.Skip(2))
         m.Body.GetILProcessor().Emit(OpCodes.Ldc_I4_1);
         m.Body.GetILProcessor().Emit(OpCodes.Ret);
         Console.WriteLine($"returns true: {m.FullName}");
+        continue;
+    }
+    if (spec.StartsWith("nothrow:"))
+    {
+        MethodDefinition? m = FindMethod(spec.Substring(8));
+        var throws = m?.Body.Instructions.Where(i => i.OpCode == OpCodes.Throw).ToList();
+        if (throws == null || throws.Count == 0)
+        {
+            Console.Error.WriteLine($"not found: {spec}");
+            failed++;
+            continue;
+        }
+        foreach (Instruction i in throws)
+            i.OpCode = OpCodes.Pop;
+        Console.WriteLine($"no longer throws ({throws.Count} places): {m!.FullName}");
         continue;
     }
     if (spec.StartsWith("done:"))
