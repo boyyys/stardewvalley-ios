@@ -92,6 +92,11 @@ jobs:
         with:
           name: tModLoader-iPhone-kit
           path: ${{ runner.temp }}/tModLoader-iPhone-kit/
+      - name: Pack the iPhone version with placeholder content
+        if: matrix.os == 'ios' && runner.arch == 'ARM64'      # the kit's tools are for Apple-chip Macs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash terraria/app/test_pack.sh "$RUNNER_TEMP/tModLoader-iPhone-kit" "$RUNNER_TEMP/w" ipa
       - name: Pack it with placeholder content
         if: matrix.os == 'iossimulator'
         env:
