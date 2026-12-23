@@ -1,0 +1,8 @@
+MiniGame.dll
+PhoneTest.dll
+MonoMod.Core.dll
+MonoMod.Utils.dll
+MonoMod.RuntimeDetour.dll
+MonoMod.ILHelpers.dll
+MonoMod.Backports.dll
+Mono.Cecil.dll

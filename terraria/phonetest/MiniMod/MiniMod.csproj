@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Stands in for a tModLoader mod: only refers to the game and MonoMod, loaded from memory. -->
+  <PropertyGroup>
+    <TargetFramework>net9.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../MiniGame/MiniGame.csproj" />
+    <PackageReference Include="MonoMod.RuntimeDetour" Version="25.3.2" />
+  </ItemGroup>
+</Project>

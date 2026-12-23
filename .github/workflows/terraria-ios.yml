@@ -2,12 +2,28 @@ name: Terraria iOS (tModLoader port, work in progress)
 
 # Builds the pieces of the tModLoader iPhone port that don't involve game files. Separate from
 # the Stardew build (build.yml); nothing here changes the Stardew app.
+#  fnalibs    FNA's native libraries for iOS
+#  phonetest  a small app that checks, on a real iPhone, everything the port relies on:
+#             precompiled and interpreted code together, MonoMod hooks, a mod loaded from memory,
+#             threads and memory cleanup, and speed (terraria/phonetest, no game or mod files).
+#             Runs the same checks on ARM Linux first, in the mode an iPhone uses.
 
 on:
   workflow_dispatch:
+    inputs:
+      what:
+        type: choice
+        options: [phonetest, fnalibs]
+        default: phonetest
+
+env:
+  DOTNET_VERSION: 9.0.22
+  DOTNET_NOLOGO: 1
+  DOTNET_CLI_TELEMETRY_OPTOUT: 1
 
 jobs:
   fnalibs:
+    if: inputs.what == 'fnalibs'
     runs-on: macos-15-intel
     timeout-minutes: 60
     steps:
@@ -24,3 +40,44 @@ jobs:
         with:
           name: fnalibs-ios
           path: out-fnalibs/
+
+  phonetest-desktop:
+    if: inputs.what == 'phonetest'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            8.0.x
+            9.0.x
+      - id: cache
+        uses: actions/cache@v4
+        with:
+          path: out-mono
+          key: mono-linux-arm64-scout-${{ hashFiles('mono/patch-mono.ps1', 'terraria-scout/build_mono_desktop.sh', 'terraria-scout/patch_mono_terraria.py') }}
+      - name: Build patched Mono
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: bash terraria-scout/build_mono_desktop.sh out-mono
+      - name: Build the test
+        run: bash terraria/scripts/build_phonetest.sh "$RUNNER_TEMP/w"
+      - name: Set up the runtimes
+        run: bash terraria-scout/make_mono_dotnet2.sh "$RUNNER_TEMP/w" linux-arm64 "$DOTNET_VERSION" "$PWD/out-mono"
+      - name: Precompile
+        run: |
+          W="$RUNNER_TEMP/w"; FW=$(cat "$W/mono-fw.txt"); T="$W/phonetest"
+          chmod +x out-mono/cross/*
+          bash terraria-scout/aot.sh "$PWD/out-mono" "$FW" "$T" "$FW/System.Private.CoreLib.dll" \
+            $(sed "s|^|$FW/|" terraria/phonetest/precompile-libraries.txt) \
+            $(sed "s|^|$T/|" terraria/phonetest/precompile-app.txt)
+          bash terraria-scout/aot.sh "$PWD/out-mono" "$FW" "$T" "$T/mods/MiniMod.dll"
+      - name: Interpreter only
+        run: |
+          W="$RUNNER_TEMP/w"; MONOMOD_DMDType=dynamicmethod MONO_ENV_OPTIONS=--interpreter timeout 600 "$W/dotnet-mono/dotnet" "$W/phonetest/PhoneTest.dll" | tail -40 || true
+      - name: Run it the iPhone way
+        run: |
+          W="$RUNNER_TEMP/w"
+          export MONOMOD_DMDType=dynamicmethod MONO_ENV_OPTIONS=--full-aot-interp TERRARIA_AOT_MODS="$W/phonetest/mods" PHONETEST_MOD_PRECOMPILED=1
+          timeout 600 "$W/dotnet-mono/dotnet" "$W/phonetest/PhoneTest.dll" | tee "$W/out.txt"
+          grep -q "RESULT: ALL" "$W/out.txt"

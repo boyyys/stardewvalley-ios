@@ -6,6 +6,8 @@
 //   str:Type::Method=old|new               changes a text constant used in a method
 //   forward:Type::Method=Type::Other       a static method only passes its first arguments on to
 //                                          another static method of the assembly
+//   first:Type::Method                     a method only returns its first argument
+//   empty:Type::Method                     a method only returns a blank object of its return type
 //   done:Type::Method                      a method that returns a Task does nothing
 //   nohook:Type::Method                    leaves out the MonoMod hooks created in a method
 //   interp:<list>                          keeps the methods in the list (lines of assembly, type,
@@ -82,6 +84,42 @@ foreach (string spec in args.Skip(2))
         il.Emit(OpCodes.Call, to);
         il.Emit(OpCodes.Ret);
         Console.WriteLine($"{from.FullName} -> {to.FullName}");
+        continue;
+    }
+    if (spec.StartsWith("first:") || spec.StartsWith("empty:"))
+    {
+        MethodDefinition? method = FindMethod(spec.Substring(6));
+        bool first = spec.StartsWith("first:");
+        if (method == null || (first && (method.Parameters.Count == 0 || method.Parameters[0].ParameterType.FullName != method.ReturnType.FullName)))
+        {
+            Console.Error.WriteLine($"not found or types differ: {spec}");
+            failed++;
+            continue;
+        }
+        method.Body.Instructions.Clear();
+        method.Body.ExceptionHandlers.Clear();
+        method.Body.Variables.Clear();
+        var il = method.Body.GetILProcessor();
+        if (first)
+            il.Emit(OpCodes.Ldarg, method.Parameters[0]);
+        else
+        {
+            var module = asm.MainModule;
+            var core = module.TypeSystem.CoreLibrary;
+            var typeRef = new TypeReference("System", "Type", module, core);
+            var handle = new TypeReference("System", "RuntimeTypeHandle", module, core) { IsValueType = true };
+            var fromHandle = new MethodReference("GetTypeFromHandle", typeRef, typeRef);
+            fromHandle.Parameters.Add(new ParameterDefinition(handle));
+            var blank = new MethodReference("GetUninitializedObject", module.TypeSystem.Object,
+                new TypeReference("System.Runtime.CompilerServices", "RuntimeHelpers", module, core));
+            blank.Parameters.Add(new ParameterDefinition(typeRef));
+            il.Emit(OpCodes.Ldtoken, method.ReturnType);
+            il.Emit(OpCodes.Call, fromHandle);
+            il.Emit(OpCodes.Call, blank);
+            il.Emit(OpCodes.Castclass, method.ReturnType);
+        }
+        il.Emit(OpCodes.Ret);
+        Console.WriteLine($"{(first ? "returns its argument" : "returns a blank object")}: {method.FullName}");
         continue;
     }
     if (spec.StartsWith("done:"))
