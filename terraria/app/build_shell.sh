@@ -68,7 +68,7 @@ for lib in "${NETLIBS[@]}" "${GAMELIBS[@]}"; do
     xcrun nm -gU "$lib" 2>/dev/null | awk '$2 == "T" { print $3 }' | sed 's/^_//'
 done | grep -E '^(SystemNative_|CompressionNative_|Brotli(Encoder|Decoder)|AppleCryptoNative_|NetSecurityNative_|SDL_|FNA3D_|FAudio|FACT|F3DAudio|FAPO|XNA_|stb_vorbis_|tf_)' \
     > "$W/syms-all.txt"
-echo mono_interp_redirect_method >> "$W/syms-all.txt"
+printf 'mono_interp_redirect_method\napp_frame\n' >> "$W/syms-all.txt"
 LC_ALL=C sort -u "$W/syms-all.txt" > "$W/syms.txt"
 {
     echo '#include <stddef.h>'
@@ -82,8 +82,9 @@ echo "native functions: $(sed -E 's/^(SDL|FNA3D|FAudio|FACT|[A-Za-z0-9]+Native|B
 # ---- link ------------------------------------------------------------------------------------------
 "${CC[@]}" -O2 -Wno-incompatible-library-redeclaration -c "$W/syms.c" -o "$W/syms.o"
 "${CC[@]}" -O2 -fobjc-arc -Wall -DAPP_RID="\"$OS-$ARCH\"" -I"$NATIVE/include/mono-2.0" -c "$HERE/native/main.m" -o "$W/main.o"
+"${CC[@]}" -O2 -fobjc-arc -Wall -Wno-deprecated-declarations -c "$HERE/native/controls.m" -o "$W/controls.o"
 EXTRA=(); for f in "$NATIVE"/libbrotli*.a "$NATIVE"/libz.a; do [ -f "$f" ] && EXTRA+=("$f"); done
-"${CC[@]}" -o "$APP/ModLoaderApp" "$W/main.o" "$W/syms.o" "$W"/aot/*.o \
+"${CC[@]}" -o "$APP/ModLoaderApp" "$W/main.o" "$W/controls.o" "$W/syms.o" "$W"/aot/*.o \
     "$MONO/lib/libmonosgen-2.0.a" "$MONO/lib/libmono-component-marshal-ilgen-static.a" \
     "$MONO/lib/libmono-component-hot_reload-stub-static.a" "$MONO/lib/libmono-component-debugger-stub-static.a" \
     "$MONO/lib/libmono-component-diagnostics_tracing-stub-static.a" "${NETLIBS[@]}" ${EXTRA[@]+"${EXTRA[@]}"} "${GAMELIBS[@]}" \

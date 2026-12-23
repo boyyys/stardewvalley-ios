@@ -35,6 +35,24 @@ public static class TerrariaHost
     /// tModLoader expects its own folder, as on a computer (main.m makes it the current one).</summary>
     public static string BasePath() => Environment.CurrentDirectory + "/";
 
+    /// <summary>Called at the start of every frame (Main.DoDraw): shows the touch controls while playing.</summary>
+    public static void Frame()
+    {
+        if (frame++ % 6 != 0)
+            return;
+        inMenu ??= Flag("gameMenu");
+        windows ??= new[] { Flag("playerInventory"), Flag("mapFullscreen"), Flag("ingameOptionsWindow"), Flag("inFancyUI"), Flag("drawingPlayerChat") };
+        app_frame((bool)inMenu.GetValue(null)! ? 0 : Array.Exists(windows, w => (bool)w.GetValue(null)!) ? 2 : 1);
+    }
+
+    private static int frame;
+    private static FieldInfo? inMenu;
+    private static FieldInfo[]? windows;
+    private static FieldInfo Flag(string name) => Assembly.GetEntryAssembly()!.GetType("Terraria.Main")!
+        .GetField(name, BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static) ?? throw new MissingFieldException(name);
+
+    [DllImport("libcoreclr")] private static extern void app_frame(int playing);
+
     /// <summary>iOS has no text colours; the exception would keep tModLoader's error box from showing.</summary>
     public static void SetColor(ConsoleColor color) { }
 

@@ -173,6 +173,7 @@ EDITS = {
         "done:Terraria.ModLoader.ModContent::JITModsAsync",
         "true:Terraria.Social.Steam.SteamedWraps::TryInitViaGameServer",
         f"swap:{IOS}::IsOSPlatform=HOST|TerrariaHost::IsOSPlatform",
+        "call:Terraria.Main::DoDraw=HOST|TerrariaHost::Frame",
         "swap:System.Console::set_ForegroundColor=HOST|TerrariaHost::SetColor",
         "swap:System.Diagnostics.Process::Start=HOST|TerrariaHost::Open",
     ],
