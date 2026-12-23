@@ -45,12 +45,6 @@ public static class StandIn
     {
         if (Dir == "")
             return;
-        if (Environment.GetEnvironmentVariable("STANDIN_FILES") == "ready")
-        {
-            // Second run, in the iPhone's mode: everything was written by the first one.
-            Say($"using the stand-ins from before, graphics: {Main.graphics.GraphicsDevice.Adapter.Description}");
-            return;
-        }
         const BindingFlags any = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
         using (Stream s = typeof(Game).Assembly.GetManifestResourceStream(
                    typeof(Game).Assembly.GetManifestResourceNames().First(n => n.EndsWith("SpriteEffect.fxb")))!)

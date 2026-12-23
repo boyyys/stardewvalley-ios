@@ -95,9 +95,13 @@ jobs:
           bash terraria-scout/make_mono_dotnet2.sh "$W" linux-arm64 "$DOTNET_VERSION" "$PWD/out-mono"
           FW=$(cat "$W/mono-fw.txt")
           bash terraria/scripts/patch_tml.sh "$W" "$FW"
-          # The test itself replaces this one method.
-          printf 'tModLoader\tTerraria.Social.SocialAPI\tInitialize\tmode\n' > "$W/keep.txt"
-          dotnet "$W/tmlpatch/tmlpatch.dll" "$W/tml/tModLoader.dll" "$W/marked.dll" "interp:$W/keep.txt" && mv "$W/marked.dll" "$W/tml/tModLoader.dll"
+          # The test itself hooks these three; hooked methods have to stay out of the precompiled code.
+          printf '%s\t%s\t%s\t%s\n' tModLoader Terraria.Social.SocialAPI Initialize mode \
+            ReLogic ReLogic.Content.Sources.ContentSource GetExtension assetName \
+            FNA Microsoft.Xna.Framework.Content.ContentManager OpenStream assetName > "$W/keep.txt"
+          for dll in "$W/tml/tModLoader.dll" $(find "$W/tml/Libraries" -name ReLogic.dll) $(find "$W/tml/Libraries" -name FNA.dll); do
+            dotnet "$W/tmlpatch/tmlpatch.dll" "$dll" "$W/marked.dll" "interp:$W/keep.txt" && mv "$W/marked.dll" "$dll"
+          done
           SEARCH="$W/tml"
           for d in $(find "$W/tml/Libraries" -name '*.dll' -exec dirname {} \; | sort -u); do SEARCH="$SEARCH:$d"; done
           bash terraria-scout/aot.sh "$PWD/out-mono" "$FW" "$SEARCH" "$FW/System.Private.CoreLib.dll" "$W/tml/tModLoader.dll" \
@@ -106,7 +110,7 @@ jobs:
       - name: Start the client the iPhone way
         run: |
           W="$RUNNER_TEMP/w"
-          export MONO_ENV_OPTIONS=--full-aot-interp MONOMOD_DMDType=dynamicmethod STANDIN_FILES=ready
+          export MONO_ENV_OPTIONS=--full-aot-interp MONOMOD_DMDType=dynamicmethod
           bash terraria-scout/client/run_client.sh "$W" "$W/dotnet-mono/dotnet" 120 out-client/2-iphone-way
       - uses: actions/upload-artifact@v4
         if: always()
