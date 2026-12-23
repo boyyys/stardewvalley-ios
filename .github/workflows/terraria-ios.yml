@@ -7,13 +7,14 @@ name: Terraria iOS (tModLoader port, work in progress)
 #             precompiled and interpreted code together, MonoMod hooks, a mod loaded from memory,
 #             threads and memory cleanup, and speed (terraria/phonetest, no game or mod files).
 #             Runs the same checks on ARM Linux first, in the mode an iPhone uses.
+#  audit      lists what in tModLoader depends on the operating system (names only)
 
 on:
   workflow_dispatch:
     inputs:
       what:
         type: choice
-        options: [phonetest, fnalibs]
+        options: [phonetest, fnalibs, audit]
         default: phonetest
 
 env:
@@ -40,6 +41,22 @@ jobs:
         with:
           name: fnalibs-ios
           path: out-fnalibs/
+
+  audit:
+    if: inputs.what == 'audit'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Download tModLoader
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash terraria-scout/prepare.sh "$RUNNER_TEMP/w" vanilla
+      - name: Audit
+        run: dotnet run --project terraria-scout/audit -c Release -- "$RUNNER_TEMP/w/tml"
 
   phonetest-desktop:
     if: inputs.what == 'phonetest'
