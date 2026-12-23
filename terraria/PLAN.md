@@ -88,8 +88,25 @@ test runs without a screen, and each boss only got 8 seconds, so not every attac
    So the phone is somewhat faster than the machine behind the ARM numbers above. iOS gave the app
    3.5 GB before it would be closed for using too much memory. The server with Calamity used 1.4 GB
    without any pictures, so memory is the number to watch from here on.
-2. **Title screen, no mods.** FNA on OpenGL ES (as Stardew does), then the game's own Content.
-   *Pass: menu visible with sound, 60 fps.*
+2. **Title screen, no mods.** *Rehearsed on ARM Linux, not yet in an iPhone app.* Workflow
+   "Terraria iOS", `client`, starts the real tModLoader client with OpenGL ES 3 and stand-ins for
+   Terraria's pictures and fonts (`terraria-scout/client`; no game files). It reaches the main menu
+   and takes clicks, on normal .NET and the iPhone way (`terraria/scripts/patch_tml.sh`).
+   About 900 MB of memory at the menu with blank 64 x 64 pictures, so more with the real ones.
+   Frame rates there say nothing, as the processor does the drawing. Sound isn't covered.
+
+   Still to do:
+   - An app around it with the real SDL2, FNA3D, FAudio and Theorafile (built, never run).
+   - tModLoader on iOS: its launch code and `InstallVerifier` stop on an unknown system. Everything
+     else that asks for the system (`audit`, about 15 places) falls back to its Linux path.
+   - Steam: without `steam_api`, only the mod browser is lost.
+   - **Ownership check stays.** Without Steam, tModLoader compares the Terraria program file with
+     known copies (`CheckGoG`, which also accepts the Steam copy). So the packed app has to contain
+     the owner's own Terraria program file, and that check has to pass on the phone.
+   - Packing on the owner's computer: precompile, assemble, link, add Content. Mac first (our
+     compiler already runs there; Apple's Command Line Tools should be enough, without Xcode).
+
+   *Pass: menu visible on the phone with sound, 60 fps.*
 3. **Play without mods** using a virtual gamepad. PC Terraria already has full controller support.
    *Pass: 20 minutes in a new world, save, reopen.*
 4. **Calamity + More Accessory Slots.** *Pass: a boss fight at 60 fps (30 at worst), memory steady
@@ -103,11 +120,8 @@ Step 1 and 2 decide whether the project works. Allow for several builds per step
 
 - **Precompiled code contains tModLoader's and Calamity's code**, so it must never be uploaded or
   shared, and this repository is public. GitHub can build the parts without game code; precompiling
-  and packing happen on the owner's Mac (needs Apple's free Xcode), as `package_ipa.py` does for
+  and packing happen on the owner's computer, as `package_ipa.py` does for
   Stardew's game files.
-- **Ownership check.** tModLoader asks Steam at start whether you own Terraria. A phone has no
-  Steam. The packing script should do that check on the Mac, against the owner's Steam copy, not
-  drop it. To be worked out in step 2.
 - **Mods are fixed when the app is packed.** Updating Calamity means packing again. A mod added on
   the phone would run interpreted (slower), and one that hooks a method not on the list wouldn't
   work properly.
