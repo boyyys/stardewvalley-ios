@@ -250,5 +250,6 @@ jobs:
             ${{ runner.temp }}/w/run.out
             ${{ runner.temp }}/w/run.summary
             ${{ runner.temp }}/w/hook-targets.txt
+            ${{ runner.temp }}/w/not-precompiled.txt
             ${{ runner.temp }}/w/tml/tModLoader-Logs/server.log
             ${{ runner.temp }}/w/save/Worlds/Bench.twld

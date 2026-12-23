@@ -12,6 +12,14 @@ if [ -f "$W/hook-targets.txt" ]; then
 fi
 echo "===== interp-hooks"
 grep -h "\[interp-hooks\]" "$W/run.out" 2>/dev/null | awk '{ line = $0; sub(/^\[ *[0-9.]+\] /, "", line); if (!seen[line]++) print }' | head -60
+# With MONO_LOG_LEVEL=debug MONO_LOG_MASK=aot: which methods had no precompiled code and so ran in
+# the interpreter.
+if grep -q "NOT FOUND: " "$W/run.out" 2>/dev/null; then
+    grep -oE "NOT FOUND: .*" "$W/run.out" | sed -E 's/^NOT FOUND: //' | sort | uniq -c | sort -rn > "$W/not-precompiled.txt"
+    sed -i.bak -E '/Mono: AOT|NOT FOUND: |AOT: /d' "$W/run.out"
+    echo "===== methods without precompiled code: $(wc -l < "$W/not-precompiled.txt")"
+    head -40 "$W/not-precompiled.txt" | cut -c1-240
+fi
 if grep -q "\[sim\]" "$W/run.out" 2>/dev/null; then
     echo "===== gameplay test"
     grep -h "\[sim\]" "$W/run.out"
