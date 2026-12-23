@@ -13,6 +13,7 @@ name: Terraria scout 2 (precompiled code + interpreter hooks)
 #   hooks    who applies the mods' hooks: '' (MonoMod itself), native (same, with the adapter
 #            loaded), interp (interpreter redirect), log (native + list of hooked methods)
 #   dmd      how MonoMod makes its helper methods on Mono: dm (DynamicMethod) or cecil
+#   aotmods  true: precompile the mods' own code too (runtime aot)
 #   resolve  true: the adapter hands out loaded mod assemblies by name
 #   env      extra environment variables, separated by spaces
 # Uses no game files: tModLoader is a public GitHub download, mods come from the Workshop.
@@ -88,7 +89,7 @@ jobs:
           retention-days: 1
 
   scout:
-    name: ${{ matrix.runtime }} / ${{ matrix.mods }} ${{ matrix.dmd }} ${{ matrix.resolve && 'resolve' || '' }} ${{ matrix.env }}
+    name: ${{ matrix.runtime }} / ${{ matrix.mods }} ${{ matrix.dmd }}${{ matrix.aotmods && ' aotmods' || '' }}${{ matrix.resolve && ' resolve' || '' }} ${{ matrix.env }}
     needs: [build-mono, prepare]
     runs-on: macos-15-intel
     timeout-minutes: 170
@@ -131,8 +132,10 @@ jobs:
           dotnet build terraria-scout/tmlpatch/tmlpatch.csproj -c Release -o "$W/tmlpatch" --nologo -v q
           dotnet "$W/tmlpatch/tmlpatch.dll" "$W/tml/tModLoader.dll" "$W/tModLoader.patched.dll" \
             "Terraria.ModLoader.Engine.LoggingHooks::Init" \
-            "nohook:Terraria.ModLoader.Core.AssemblyManager/AssemblyRedirects::.cctor"
+            "nohook:Terraria.ModLoader.Core.AssemblyManager/AssemblyRedirects::.cctor" \
+            "done:Terraria.ModLoader.ModContent::JITModsAsync"
           mv "$W/tModLoader.patched.dll" "$W/tml/tModLoader.dll"
+          # (JITModsAsync only compiles all mod code ahead of its first use; no use without a JIT.)
           # The hook left out above makes the class library accept a mod library under another name
           # than the one asked for (Ionic.Zip.Reduced is called DotNetZip now). The class library is
           # precompiled on a phone, where it can't be hooked, so change its check directly.
@@ -168,6 +171,15 @@ jobs:
           fi
           bash terraria-scout/aot.sh "$W/mono" "$FW" "$SEARCH" \
             "$FW/System.Private.CoreLib.dll" "$W/tml/tModLoader.dll" ${FNA:+"$FNA"} ${RELOGIC:+"$RELOGIC"}
+          grep -c "Left to the interpreter" "$W/tml/tModLoader.dll.aot.log" || true
+          if [ "${{ matrix.aotmods }}" = true ]; then
+            mkdir -p "$W/modsaot"
+            for mod in CalamityMod MoreAccessories; do
+              python3 terraria-scout/untmod.py "$W/save/Mods/$mod.tmod" "$mod.dll" "$W/modsaot/$mod.dll"
+              bash terraria-scout/aot.sh "$W/mono" "$FW" "$SEARCH:$W/modsaot" "$W/modsaot/$mod.dll"
+              tail -5 "$W/modsaot/$mod.dll.aot.log"
+            done
+          fi
       - name: Runtime check
         run: |
           W="$RUNNER_TEMP/w"
@@ -198,6 +210,7 @@ jobs:
             dm) export MONOMOD_DMDType=dynamicmethod ;;
             cecil) export MONOMOD_DMDType=cecil ;;
           esac
+          if [ "${{ matrix.aotmods }}" = true ]; then export TERRARIA_AOT_MODS="$W/modsaot"; fi
           # Extra environment for this run, e.g. MONOMOD_DMDType=dynamicmethod
           for kv in ${{ matrix.env || '' }}; do export "$kv"; echo "env: $kv"; done
           cd "$W/tml"

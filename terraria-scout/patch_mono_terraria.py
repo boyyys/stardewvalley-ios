@@ -63,3 +63,29 @@ edit("src/mono/mono/mini/aot-compiler.c", [
 	wrapped = mono_marshal_method_from_wrapper (method);
 	if (wrapped &&"""),
 ])
+
+# Precompiled code for mods. tModLoader loads mods from memory, so there is no file name to find
+# their precompiled code by. In an iPhone app, code linked into the app is found by assembly name
+# (mono_aot_register_module); do the same here, in the folder TERRARIA_AOT_MODS.
+edit("src/mono/mono/mini/aot-runtime.c", [
+    ("""		g_free (aot_name);
+		if (!sofile) {
+			GList *l;
+""", """		g_free (aot_name);
+		char *mods_dir = g_getenv ("TERRARIA_AOT_MODS");
+		if (!sofile && mods_dir) {
+			ERROR_DECL (mod_error);
+			aot_name = g_strdup_printf ("%s/%s.dll%s", mods_dir, assembly->aname.name, MONO_SOLIB_EXT);
+			sofile = mono_dl_open (aot_name, MONO_DL_LAZY, mod_error);
+			if (sofile) {
+				found_aot_name = g_strdup (aot_name);
+				printf ("[terraria] precompiled code for %s\\n", assembly->aname.name);
+			}
+			mono_error_cleanup (mod_error);
+			g_free (aot_name);
+		}
+		g_free (mods_dir);
+		if (!sofile) {
+			GList *l;
+"""),
+])

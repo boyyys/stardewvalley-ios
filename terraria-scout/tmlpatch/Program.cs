@@ -6,6 +6,7 @@
 //   str:Type::Method=old|new               changes a text constant used in a method
 //   forward:Type::Method=Type::Other       a static method only passes its first arguments on to
 //                                          another static method of the assembly
+//   done:Type::Method                      a method that returns a Task does nothing
 //   nohook:Type::Method                    leaves out the MonoMod hooks created in a method
 //   interp:<list>                          keeps the methods in the list (lines of assembly, type,
 //                                          method, parameter types, separated by tabs; interphooks'
@@ -27,6 +28,10 @@ var resolver = new LenientResolver();
 // tModLoader keeps its dependencies under Libraries/<package>/<version>/lib/..., so search
 // every folder next to it that holds assemblies.
 string root = Path.GetDirectoryName(Path.GetFullPath(args[0]))!;
+// ... also when the assembly itself is one of those dependencies.
+int libraries = root.IndexOf(Path.DirectorySeparatorChar + "Libraries" + Path.DirectorySeparatorChar, StringComparison.Ordinal);
+if (libraries > 0)
+    root = root[..libraries];
 resolver.AddSearchDirectory(root);
 foreach (string dir in Directory.EnumerateDirectories(root, "*", SearchOption.AllDirectories))
     if (Directory.EnumerateFiles(dir, "*.dll").Any())
@@ -77,6 +82,25 @@ foreach (string spec in args.Skip(2))
         il.Emit(OpCodes.Call, to);
         il.Emit(OpCodes.Ret);
         Console.WriteLine($"{from.FullName} -> {to.FullName}");
+        continue;
+    }
+    if (spec.StartsWith("done:"))
+    {
+        MethodDefinition? method = FindMethod(spec.Substring(5));
+        if (method == null || method.ReturnType.FullName != "System.Threading.Tasks.Task")
+        {
+            Console.Error.WriteLine($"not found or no Task: {spec}");
+            failed++;
+            continue;
+        }
+        method.Body.Instructions.Clear();
+        method.Body.ExceptionHandlers.Clear();
+        method.Body.Variables.Clear();
+        var completed = new MethodReference("get_CompletedTask", method.ReturnType, method.ReturnType) { HasThis = false };
+        var il = method.Body.GetILProcessor();
+        il.Emit(OpCodes.Call, completed);
+        il.Emit(OpCodes.Ret);
+        Console.WriteLine($"does nothing: {method.FullName}");
         continue;
     }
     if (spec.StartsWith("nohook:"))
