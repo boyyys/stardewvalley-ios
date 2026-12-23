@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Starts the packed test app (placeholder content) in a simulated iPhone, takes pictures and shows
-# what it printed. Passes when the main menu is reached.
+# what it printed. Passes when the main menu is reached; then goes on into a small world by itself.
 # Usage: run_simulator.sh <tModLoader.app> <seconds> <out dir>
 set -uo pipefail
 APP="$1"; LIMIT="$2"; OUT="$(mkdir -p "$3" && cd "$3" && pwd)"; ID=cv.o.modport.tmodloader
@@ -14,7 +14,8 @@ print(phones[-1][1]["udid"]); print(phones[-1][0], phones[-1][1]["name"], file=s
 xcrun simctl boot "$DEV"; xcrun simctl bootstatus "$DEV" -b | tail -1; sleep 20
 xcrun simctl install "$DEV" "$APP" || exit 1
 echo "app installed"; LOGS="$(xcrun simctl get_app_container "$DEV" $ID data)/Documents/Logs"
-export SIMCTL_CHILD_STANDIN_DIR=auto SIMCTL_CHILD_STANDIN_CLOSE_MESSAGES=1 SIMCTL_CHILD_SDL_AUDIODRIVER=none SIMCTL_CHILD_FNA_GRAPHICS_ENABLE_HIGHDPI=0
+export SIMCTL_CHILD_STANDIN_DIR=auto SIMCTL_CHILD_STANDIN_CLOSE_MESSAGES=1 SIMCTL_CHILD_SDL_AUDIODRIVER=none SIMCTL_CHILD_FNA_GRAPHICS_ENABLE_HIGHDPI=0 \
+    SIMCTL_CHILD_STANDIN_PLAY=1 SIMCTL_CHILD_STANDIN_WORLD=small
 xcrun simctl launch "$DEV" $ID
 SECONDS=0
 while [ $SECONDS -lt "$LIMIT" ]; do
@@ -30,10 +31,12 @@ while [ $SECONDS -lt "$LIMIT" ]; do
     for w in 1 2 3 4 5 6 7 8; do kill -0 $SHOT 2>/dev/null || break; sleep 1; done; kill $SHOT 2>/dev/null
     cp "$LOGS/console.txt" "$LOGS/client.log" "$OUT/" 2>/dev/null
     if grep -q "menu 0, in menu True, splash False" "$LOGS/console.txt" 2>/dev/null; then
-        reached=$(( ${reached:-0} + 1 )); [ $reached -ge 4 ] && break
+        reached=1
     fi
+    grep -q "\[play\] \(finished\|stopped\)" "$LOGS/console.txt" 2>/dev/null && break
 done
 xcrun simctl terminate "$DEV" $ID 2>/dev/null
+grep "\[play\]" "$LOGS/console.txt" | cut -c1-220
 echo "===== console.txt"; grep -v "^\[app\] precompiled" "$LOGS/console.txt" | cut -c1-240 | head -30; echo ...; tail -45 "$LOGS/console.txt" | cut -c1-240
 echo "===== client.log"; tail -40 "$LOGS/client.log" | cut -c1-240
 cp "$LOGS/console.txt" "$LOGS/client.log" "$OUT/" 2>/dev/null

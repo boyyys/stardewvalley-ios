@@ -66,15 +66,16 @@ public static class AutoPlay
                 if (t < 3) return;
                 Main.LoadWorlds();
                 if (Main.WorldList.Count > 0) { stage = 3; since = now; return; }
-                Main.maxTilesX = 6400;
-                Main.maxTilesY = 1800;
+                bool small = Environment.GetEnvironmentVariable("STANDIN_WORLD") == "small";
+                Main.maxTilesX = small ? 4200 : 6400;
+                Main.maxTilesY = small ? 1200 : 1800;
                 Main.worldName = "Test";
                 Main.GameMode = 0;
                 Main.ActiveWorldFileData = WorldFile.CreateMetadata("Test", false, 0);
                 Main.ActiveWorldFileData.SetSeed("1234");
                 Main.menuMode = 10;
                 worldTask = WorldGen.CreateNewWorld();
-                say("[play] making a medium world");
+                say($"[play] making a {(small ? "small" : "medium")} world");
                 Next(now);
                 return;
             case 2:

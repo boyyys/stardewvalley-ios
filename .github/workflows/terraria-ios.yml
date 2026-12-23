@@ -93,7 +93,7 @@ jobs:
       - name: Start it in the simulated iPhone
         if: matrix.os == 'iossimulator'
         timeout-minutes: 20
-        run: bash terraria/app/run_simulator.sh "$RUNNER_TEMP/w/tModLoader.app" 360 out-app
+        run: bash terraria/app/run_simulator.sh "$RUNNER_TEMP/w/tModLoader.app" 840 out-app
       - uses: actions/upload-artifact@v4
         if: always() && matrix.os == 'iossimulator'
         with:
