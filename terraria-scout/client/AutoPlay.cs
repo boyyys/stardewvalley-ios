@@ -14,6 +14,7 @@ using Terraria.ModLoader;
 public static class AutoPlay
 {
     public static readonly bool Wanted = Environment.GetEnvironmentVariable("STANDIN_PLAY") == "1";
+    public static bool Started => stage > 0;
     private static int stage;
     private static double since;
     private static Task? worldTask;

@@ -28,7 +28,7 @@ while [ $SECONDS -lt "$LIMIT" ]; do
     [ $MB -gt 7000 ] && { echo "stopped: too much memory"; kill -9 "$PID"; break; }
     timeout_shot="$OUT/$(printf %03d $SECONDS)s.png"
     ( xcrun simctl io "$DEV" screenshot "$timeout_shot" >/dev/null 2>&1 ) & SHOT=$!
-    for w in 1 2 3 4 5 6 7 8; do kill -0 $SHOT 2>/dev/null || break; sleep 1; done; kill $SHOT 2>/dev/null
+    for w in $(seq 1 30); do kill -0 $SHOT 2>/dev/null || break; sleep 1; done; kill $SHOT 2>/dev/null
     cp "$LOGS/console.txt" "$LOGS/client.log" "$OUT/" 2>/dev/null
     grep -q "Fatal Error" "$LOGS/console.txt" && { echo "the game stopped with an error"; break; }
     if grep -q "menu 0, in menu True, splash False" "$LOGS/console.txt" 2>/dev/null; then

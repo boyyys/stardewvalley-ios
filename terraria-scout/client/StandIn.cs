@@ -99,7 +99,8 @@ public static class StandIn
         if (Main.menuMode != lastMenu)
             menuSince = now;
         // 1212: the choice of language at the first start; 888: a message
-        if (closeMessages && Main.menuMode is (888 or 1212) && now - menuSince > 6)
+        // (888 is also the screen while a world is being made, so not once AutoPlay is at work)
+        if (closeMessages && !AutoPlay.Started && Main.menuMode is (888 or 1212) && now - menuSince > 6)
         {
             // Nobody can tap in the simulated iPhone: go on to the main menu, as "Continue" does.
             Say("closing the message");
