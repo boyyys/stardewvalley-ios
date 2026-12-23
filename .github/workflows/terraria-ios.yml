@@ -46,7 +46,7 @@ jobs:
             8.0.x
             9.0.x
       - id: mono
-        uses: actions/cache@v4
+        uses: actions/cache/restore@v4
         with:
           path: out-mono
           key: mono-${{ matrix.os }}-${{ matrix.arch }}-on-${{ runner.arch }}-terraria-${{ hashFiles('mono/patch-mono.ps1', 'terraria/scripts/build_mono_ios.sh', 'terraria-scout/patch_mono_terraria.py') }}
@@ -59,7 +59,7 @@ jobs:
           path: out-mono
           key: ${{ steps.mono.outputs.cache-primary-key }}
       - id: fna
-        uses: actions/cache@v4
+        uses: actions/cache/restore@v4
         with:
           path: out-fnalibs
           key: fnalibs-${{ matrix.os }}-${{ matrix.arch }}-${{ hashFiles('terraria/scripts/build_fnalibs_ios.sh') }}
@@ -230,7 +230,7 @@ jobs:
             8.0.x
             9.0.x
       - id: cache
-        uses: actions/cache@v4
+        uses: actions/cache/restore@v4
         with:
           path: out-mono
           key: mono-${{ matrix.os }}-${{ matrix.arch }}-on-${{ runner.arch }}-terraria-${{ hashFiles('mono/patch-mono.ps1', 'terraria/scripts/build_mono_ios.sh', 'terraria-scout/patch_mono_terraria.py') }}
