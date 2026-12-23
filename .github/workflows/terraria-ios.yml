@@ -84,13 +84,19 @@ jobs:
 
   phonetest-app:
     if: inputs.what == 'phonetest'
-    name: phonetest-${{ matrix.os }}
-    runs-on: macos-15
+    name: phonetest-${{ matrix.os }} (${{ matrix.mac }})
+    # GitHub often has no free Mac and gives up after 15 minutes, so ask for several kinds; one
+    # success of each app is enough. The simulator needs an Apple Silicon Mac.
+    runs-on: ${{ matrix.mac }}
     timeout-minutes: 120
     strategy:
       fail-fast: false
       matrix:
-        os: [iossimulator, ios]
+        include:
+          - { os: iossimulator, mac: macos-26 }
+          - { os: iossimulator, mac: macos-15 }
+          - { os: ios, mac: macos-15-intel }
+          - { os: ios, mac: macos-26 }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
@@ -102,7 +108,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: out-mono
-          key: mono-${{ matrix.os }}-arm64-terraria-${{ hashFiles('mono/patch-mono.ps1', 'terraria/scripts/build_mono_ios.sh', 'terraria-scout/patch_mono_terraria.py') }}
+          key: mono-${{ matrix.os }}-arm64-on-${{ runner.arch }}-terraria-${{ hashFiles('mono/patch-mono.ps1', 'terraria/scripts/build_mono_ios.sh', 'terraria-scout/patch_mono_terraria.py') }}
       - name: Build patched Mono
         if: steps.cache.outputs.cache-hit != 'true'
         run: bash terraria/scripts/build_mono_ios.sh ${{ matrix.os }} out-mono
@@ -120,10 +126,10 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always() && matrix.os == 'iossimulator'
         with:
-          name: phonetest-simulator-pictures
+          name: phonetest-simulator-pictures-${{ matrix.mac }}
           path: out-shots/
       - uses: actions/upload-artifact@v4
         if: matrix.os == 'ios'
         with:
-          name: PhoneTest-iPhone
+          name: PhoneTest-iPhone-${{ matrix.mac }}
           path: out/PhoneTest-unsigned.ipa
