@@ -21,6 +21,11 @@ on:
         type: choice
         options: [phonetest, audit, client, client-mods, app]
         default: phonetest
+      mac:
+        description: Kind of Mac for the app (GitHub is often out of one or the other)
+        type: choice
+        options: [macos-15-intel, macos-15, macos-26]
+        default: macos-15-intel
 
 env:
   DOTNET_VERSION: 9.0.22
@@ -31,14 +36,15 @@ jobs:
   app:
     if: inputs.what == 'app'
     name: app-${{ matrix.os }}-${{ matrix.arch }}
-    runs-on: macos-15-intel
+    runs-on: ${{ inputs.mac }}
     timeout-minutes: 150
     strategy:
       fail-fast: false
       matrix:
         include:
           - { os: ios, arch: arm64 }
-          - { os: iossimulator, arch: x64 }
+          # The simulated iPhone has the Mac's own kind of processor.
+          - { os: iossimulator, arch: "${{ endsWith(inputs.mac, 'intel') && 'x64' || 'arm64' }}" }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
@@ -63,7 +69,7 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: out-fnalibs
-          key: fnalibs-${{ matrix.os }}-${{ matrix.arch }}-${{ hashFiles('terraria/scripts/build_fnalibs_ios.sh', 'terraria/scripts/patch_fna3d.py') }}
+          key: fnalibs-${{ matrix.os }}-${{ matrix.arch }}-on-${{ runner.arch }}-${{ hashFiles('terraria/scripts/build_fnalibs_ios.sh', 'terraria/scripts/patch_fna3d.py') }}
       - name: Build SDL2, FNA3D, FAudio, Theorafile
         if: steps.fna.outputs.cache-hit != 'true'
         run: bash terraria/scripts/build_fnalibs_ios.sh ${{ matrix.os }} ${{ matrix.arch }} out-fnalibs

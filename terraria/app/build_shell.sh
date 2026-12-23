@@ -12,7 +12,8 @@ VER="${DOTNET_VERSION:-9.0.22}"; MIN=16.0
 case "$ARCH" in arm64) CPU=arm64; TRIPLE="mtriple=arm64-ios," ;; x64) CPU=x86_64; TRIPLE="" ;; esac
 case "$OS" in
     ios) SDKNAME=iphoneos; TARGET="$CPU-apple-ios$MIN"; HOSTCPU=arm64; CROSS=mono-aot-cross-apple-silicon ;;
-    iossimulator) SDKNAME=iphonesimulator; TARGET="$CPU-apple-ios$MIN-simulator"; HOSTCPU=x64; CROSS=mono-aot-cross ;;
+    iossimulator) SDKNAME=iphonesimulator; TARGET="$CPU-apple-ios$MIN-simulator"; CROSS=mono-aot-cross
+        case "$(uname -m)" in arm64) HOSTCPU=arm64 ;; *) HOSTCPU=x64 ;; esac ;;
 esac
 SDK="$(xcrun --sdk $SDKNAME --show-sdk-path)"
 CC=(xcrun --sdk $SDKNAME clang -target "$TARGET" -isysroot "$SDK")
