@@ -245,6 +245,15 @@ def main():
     step("Adding the game's content")
     shutil.copytree(tml / "Content", app / "game" / "Content")
     shutil.copytree(terraria / "Content", app / "game" / "Terraria" / "Content")
+    # A Mac doesn't care about capital letters in file names, an iPhone does. tModLoader corrects
+    # these seven at its first start, but can't inside an app.
+    images = app / "game" / "Terraria" / "Content" / "Images"
+    actual = {f.name.lower(): f for f in images.iterdir()}
+    for name in ("NPC_517", "Gore_240", "Projectile_179", "Projectile_189", "Projectile_618", "Tiles_650", "Item_2648"):
+        f = actual.get(f"{name}.xnb".lower())
+        if f and f.name != f"{name}.xnb":
+            f.rename(images / "renaming.tmp")
+            (images / "renaming.tmp").rename(images / f"{name}.xnb")
     if program:
         # tModLoader looks for this name and compares the file with the known versions at every start.
         shutil.copyfile(program, app / "game" / "Terraria" / f"Terraria_v{kit['terraria']}.exe")
