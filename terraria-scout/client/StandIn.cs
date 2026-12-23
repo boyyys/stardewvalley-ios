@@ -19,6 +19,7 @@ using Microsoft.Xna.Framework.Content;
 using MonoMod.RuntimeDetour;
 using ReLogic.Content.Sources;
 using Terraria;
+using Terraria.ModLoader;
 using Terraria.Social;
 
 public static class StandIn
@@ -103,8 +104,9 @@ public static class StandIn
         if (closeMessages && !AutoPlay.Started && Main.menuMode is (888 or 1212) && now - menuSince > 6)
         {
             // Nobody can tap in the simulated iPhone: go on to the main menu, as "Continue" does.
-            Say("closing the message");
-            Main.menuMode = 0;
+            // Both the language choice and the first message lead to loading the mods.
+            Say($"closing screen {Main.menuMode}");
+            Main.menuMode = ModLoader.Mods.Length > 0 ? 0 : 10002;
         }
         if (AutoPlay.Wanted)
             AutoPlay.Frame(now, Say);

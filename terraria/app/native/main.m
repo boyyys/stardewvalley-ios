@@ -76,6 +76,12 @@ long long app_memory(void) {
     return task_info(mach_task_self(), TASK_VM_INFO, (task_info_t)&info, &count) == KERN_SUCCESS ? (long long)info.phys_footprint : 0;
 }
 
+// The width that goes with this height on a screen held sideways, an even number.
+int app_screen_width(int height) {
+    CGSize s = UIScreen.mainScreen.bounds.size;
+    return (int)(height * MAX(s.width, s.height) / MIN(s.width, s.height) / 2 + 0.5) * 2;
+}
+
 static void link_to(NSString *path, NSString *target) {
     NSFileManager *fm = NSFileManager.defaultManager;
     if (![fm fileExistsAtPath:target])
