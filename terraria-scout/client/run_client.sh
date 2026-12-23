@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Starts tModLoader's real client (windowed, software graphics, OpenGL ES 3 as on an iPhone) with
 # stand-in content and takes a picture every 10 seconds.
+# Without a sound device: Terraria's music banks have no stand-in.
 # Usage: run_client.sh <work dir with tml/, save/ and tmlpatch/> <dotnet> <seconds> <pictures dir>
 set -uo pipefail
 W="$1"; DOTNET="$2"; SECONDS_MAX="$3"; SHOTS="$(mkdir -p "$4" && cd "$4" && pwd)"
@@ -20,7 +21,7 @@ fi
 mkdir -p "$W/Terraria/Content/Images"
 python3 "$HERE/make_fonts.py" "$W/Terraria/Content"
 
-export DISPLAY=:77 STANDIN_DIR="$W/Terraria/Content" SDL_AUDIODRIVER=dummy
+export DISPLAY=:77 STANDIN_DIR="$W/Terraria/Content"
 export FNA3D_FORCE_DRIVER=OpenGL FNA3D_OPENGL_FORCE_ES3=1 LIBGL_ALWAYS_SOFTWARE=1 DOTNET_ROLL_FORWARD=Major
 Xvfb :77 -screen 0 1280x720x24 >/dev/null 2>&1 & XPID=$!
 sleep 2
@@ -32,8 +33,11 @@ for i in $(seq 1 $((SECONDS_MAX / 10))); do
     kill -0 $PID 2>/dev/null || { echo "the client ended by itself after about $((i * 10)) s"; break; }
 done
 kill $PID 2>/dev/null; sleep 2; kill -9 $PID 2>/dev/null; kill $XPID 2>/dev/null
-echo "===== client output"; grep "\[client\]" "$W/client.out" | tail -40; echo ...; tail -c 3500 "$W/client.out"
-echo "===== client.log"; LOG="$TML/tModLoader-Logs/client.log"; wc -l "$LOG"
-grep -v "DEBUG" "$LOG" | cut -c1-260 | head -40; echo ...; tail -70 "$LOG" | cut -c1-260
+echo "===== client output"; grep "\[client\]" "$W/client.out" | tail -40
+LOG="$TML/tModLoader-Logs/client.log"
+echo "===== client.log, $(wc -l < "$LOG") lines; kinds of errors"
+grep -E "^[A-Za-z.]+(Exception|Error)\b" "$LOG" | cut -c1-200 | sort | uniq -c | sort -rn | head -12
+echo "--- first one"; grep -m1 -A25 -E "^[A-Za-z.]+Exception\b" "$LOG" | cut -c1-230
+echo "--- end"; tail -45 "$LOG" | cut -c1-230
 cp "$LOG" "$W/client.out" "$SHOTS/" 2>/dev/null
 grep -q "\[client\].*menu 0, in menu True, splash False" "$W/client.out" && echo "TITLE SCREEN REACHED" || { echo "title screen not reached"; exit 1; }
