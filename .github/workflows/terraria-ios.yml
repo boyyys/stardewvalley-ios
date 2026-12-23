@@ -116,6 +116,16 @@ jobs:
         run: bash terraria-scout/prepare.sh "$RUNNER_TEMP/w" vanilla
       - name: Audit
         run: dotnet run --project terraria-scout/audit -c Release -- "$RUNNER_TEMP/w/tml"
+      - name: Terraria versions the packing tool and this tModLoader accept
+        run: |
+          python3 - "$RUNNER_TEMP/w/tml/tModLoader.dll" terraria/app/build_shell.sh <<'P'
+          import re, sys
+          dll = open(sys.argv[1], "rb").read()
+          hashes = re.findall(r'"([0-9a-f]{32})"', open(sys.argv[2]).read())
+          for h in hashes: print(h, "accepted by tModLoader" if h.encode("utf-16-le") in dll else "NOT IN THIS tModLoader")
+          print("1.4.5.8", "named" if "1.4.5.8".encode("utf-16-le") in dll else "NOT NAMED")
+          sys.exit(any(h.encode("utf-16-le") not in dll for h in hashes) or not hashes)
+          P
 
   client-get-mods:
     if: inputs.what == 'client-mods'

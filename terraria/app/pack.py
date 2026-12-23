@@ -268,6 +268,10 @@ def main():
         with zipfile.ZipFile(saved) as z:
             z.extractall(tml)
 
+    listed = (tml / "tModLoader.dll").read_bytes()
+    if not all(h.encode("utf-16-le") in listed for h in kit["terraria_md5"]["mac"]):
+        stop("this tModLoader expects another version of Terraria than this kit. Get a newer kit.")
+
     step("Preparing its code for the iPhone")
     dotnet = app / "dotnet"
     libs = {n: p for n, p in assemblies(tml).items() if not (dotnet / f"{n}.dll").exists()}
