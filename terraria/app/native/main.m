@@ -26,11 +26,18 @@ extern int monovm_create_delegate(const char *assembly, const char *type, const 
 
 static NSString *g_logs, *g_saves, *g_run;
 
+extern short app_pad_axis(void *controller, int axis);              // controls.m
+extern unsigned char app_pad_button(void *controller, int button);
+
 static const void *pinvoke_override(const char *library, const char *name) {
     static const char *linked[] = { "SDL2", "FNA3D", "FAudio", "libtheorafile", "libcoreclr", "libSystem.Native",
         "libSystem.IO.Compression.Native", "libSystem.Security.Cryptography.Native.Apple", "libSystem.Net.Security.Native" };
     if (!library || !name)
         return NULL;
+    if (!strcmp(name, "SDL_GameControllerGetAxis"))
+        return (const void *)app_pad_axis;
+    if (!strcmp(name, "SDL_GameControllerGetButton"))
+        return (const void *)app_pad_button;
     for (size_t i = 0; i < sizeof linked / sizeof *linked; i++) {
         if (strcmp(library, linked[i]))
             continue;

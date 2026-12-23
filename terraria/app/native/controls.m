@@ -17,6 +17,30 @@ enum { PAD_A, PAD_B, PAD_X, PAD_Y, PAD_BACK, PAD_GUIDE, PAD_START, PAD_LEFT_STIC
 
 static void *g_pad;
 
+// Terraria only listens to the first controller it finds, so a real one (or the one the simulator
+// makes up) would switch the touch buttons off. FNA reads controllers through these two instead of
+// SDL's (see pinvoke_override in main.m): every controller also reports what the touch buttons do.
+extern int SDL_JoystickInstanceID(void *joystick);
+extern void *SDL_GameControllerFromInstanceID(int instance);
+extern short SDL_GameControllerGetAxis(void *controller, int axis);
+extern unsigned char SDL_GameControllerGetButton(void *controller, int button);
+
+static void *touch_controller(void *asked) {
+    void *touch = g_pad ? SDL_GameControllerFromInstanceID(SDL_JoystickInstanceID(g_pad)) : NULL;
+    return touch == asked ? NULL : touch;
+}
+
+short app_pad_axis(void *controller, int axis) {
+    void *touch = touch_controller(controller);
+    int a = SDL_GameControllerGetAxis(controller, axis), b = touch ? SDL_GameControllerGetAxis(touch, axis) : 0;
+    return (short)(abs(b) > abs(a) ? b : a);
+}
+
+unsigned char app_pad_button(void *controller, int button) {
+    void *touch = touch_controller(controller);
+    return SDL_GameControllerGetButton(controller, button) || (touch && SDL_GameControllerGetButton(touch, button));
+}
+
 static void set_axis(int axis, CGFloat value) {
     SDL_JoystickSetVirtualAxis(g_pad, axis, (short)(MAX(-1, MIN(1, value)) * 32767));
 }
