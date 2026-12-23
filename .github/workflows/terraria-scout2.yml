@@ -1,6 +1,6 @@
 name: Terraria scout 2 (precompiled code + interpreter hooks)
 
-# Second feasibility test for tModLoader + Calamity on an iPhone, on Intel macOS runners:
+# Second feasibility test for tModLoader + Calamity on an iPhone, on Intel Linux or macOS runners:
 #  - builds the project's patched Mono (interpreter method redirect, bigger interpreter stack)
 #    with its AOT compiler
 #  - runs the same medium-world generation with: the normal runtime, Mono's JIT, Mono's
@@ -21,6 +21,11 @@ name: Terraria scout 2 (precompiled code + interpreter hooks)
 on:
   workflow_dispatch:
     inputs:
+      platform:
+        description: Test machines. linux starts right away; mac (Intel) can queue for long. Both run the same Intel version of Mono.
+        type: choice
+        options: [linux, mac]
+        default: linux
       matrix:
         description: Which runs (JSON list); empty runs all
         required: false
@@ -28,10 +33,11 @@ on:
 
 env:
   DOTNET_VERSION: 9.0.22
+  RID: ${{ inputs.platform == 'mac' && 'osx-x64' || 'linux-x64' }}
 
 jobs:
   build-mono:
-    runs-on: macos-15-intel
+    runs-on: ${{ inputs.platform == 'mac' && 'macos-15-intel' || 'ubuntu-latest' }}
     timeout-minutes: 170
     steps:
       - uses: actions/checkout@v4
@@ -39,13 +45,13 @@ jobs:
         uses: actions/cache@v4
         with:
           path: out-mono
-          key: mono-osx-x64-scout-${{ hashFiles('mono/patch-mono.ps1', 'terraria-scout/build_mono_osx_x64.sh', 'terraria-scout/patch_mono_terraria.py') }}
-      - name: Build patched Mono for Intel macOS
+          key: mono-${{ env.RID }}-scout-${{ hashFiles('mono/patch-mono.ps1', 'terraria-scout/build_mono_x64.sh', 'terraria-scout/patch_mono_terraria.py') }}
+      - name: Build patched Mono
         if: steps.cache.outputs.cache-hit != 'true'
-        run: bash terraria-scout/build_mono_osx_x64.sh out-mono
+        run: bash terraria-scout/build_mono_x64.sh out-mono
       - uses: actions/upload-artifact@v4
         with:
-          name: mono-osx-x64
+          name: mono-x64
           path: out-mono/
 
   prepare:
@@ -91,7 +97,7 @@ jobs:
   scout:
     name: ${{ matrix.runtime }} / ${{ matrix.mods }} ${{ matrix.dmd }}${{ matrix.aotmods && ' aotmods' || '' }}${{ matrix.resolve && ' resolve' || '' }} ${{ matrix.env }}
     needs: [build-mono, prepare]
-    runs-on: macos-15-intel
+    runs-on: ${{ inputs.platform == 'mac' && 'macos-15-intel' || 'ubuntu-latest' }}
     timeout-minutes: 170
     strategy:
       fail-fast: false
@@ -110,7 +116,7 @@ jobs:
           dotnet-version: 8.0.x
       - uses: actions/download-artifact@v4
         with:
-          name: mono-osx-x64
+          name: mono-x64
           path: ${{ runner.temp }}/w/mono
       - uses: actions/download-artifact@v4
         with:
@@ -124,7 +130,7 @@ jobs:
           cat "$W/mono/SOURCE.txt"; ls -la "$W/mono" "$W/mono/cross" || true
           [ "${{ matrix.mods }}" = vanilla ] && echo '[]' > "$W/save/Mods/enabled.json"
           cat "$W/save/Mods/enabled.json"
-          bash terraria-scout/make_mono_dotnet2.sh "$W" osx-x64 "$DOTNET_VERSION" "$W/mono"
+          bash terraria-scout/make_mono_dotnet2.sh "$W" "$RID" "$DOTNET_VERSION" "$W/mono"
       - name: Skip tModLoader startup hooks that only work on Microsoft's runtime (Mono runs)
         if: matrix.runtime != 'clr'
         run: |

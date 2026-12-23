@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
-# Precompiles (AOT) assemblies with the patched Mono's AOT compiler for Intel macOS, in the
+# Precompiles (AOT) assemblies with the patched Mono's AOT compiler for 64-bit Intel, in the
 # mode the iPhone uses: AOT code where there is some, interpreter for everything else
-# (--full-aot-interp at run time). Each X.dll gets X.dll.dylib next to it, where Mono looks.
+# (--full-aot-interp at run time). Each X.dll gets X.dll.dylib (X.dll.so on Linux) next to it, where
+# Mono looks.
 # Usage: aot.sh <mono build dir> <framework dir> <search dirs, colon-separated> <assembly>...
 set -uo pipefail
 MONO="$1"; FW="$2"; SEARCH="$3"; shift 3
 AOT="$MONO/cross/mono-aot-cross"
 [ -x "$AOT" ] || { echo "no AOT compiler at $AOT"; exit 1; }
+case "$(uname -s)" in Darwin) EXT=dylib ;; *) EXT=so ;; esac
 export MONO_PATH="$FW:$SEARCH"
 ok=0; bad=0
 for asm in "$@"; do
@@ -17,9 +19,9 @@ for asm in "$@"; do
     # interface-call (imt) ones.
     TRAMP="ntrampolines=65536,nrgctx-trampolines=65536,nimt-trampolines=65536,ngsharedvt-trampolines=65536"
     TRAMP="$TRAMP,nftnptr-arg-trampolines=16384,nunbox-arbitrary-trampolines=16384"
-    if "$AOT" --aot="full,interp,$TRAMP,outfile=$asm.dylib" "$asm" >"$log" 2>&1 && [ -f "$asm.dylib" ]; then
+    if "$AOT" --aot="full,interp,$TRAMP,outfile=$asm.$EXT" "$asm" >"$log" 2>&1 && [ -f "$asm.$EXT" ]; then
         ok=$((ok+1))
-        echo "AOT ok   $(basename "$asm") in $(( $(date +%s) - start ))s ($(du -h "$asm.dylib" | cut -f1))"
+        echo "AOT ok   $(basename "$asm") in $(( $(date +%s) - start ))s ($(du -h "$asm.$EXT" | cut -f1))"
     else
         bad=$((bad+1))
         echo "AOT FAIL $(basename "$asm") (exit $?), last lines:"

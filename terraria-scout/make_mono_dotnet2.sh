@@ -27,7 +27,7 @@ if [ -z "$CUSTOM" ]; then
 else
     # The project's own Mono: only the runtime and CoreLib differ from CoreCLR's install (as in
     # scripts/test_desktop.sh); the rest of the class library is shared.
-    cp -f "$CUSTOM/libcoreclr.dylib" "$FW/libcoreclr.$EXT"
+    cp -f "$CUSTOM/libcoreclr.$EXT" "$FW/libcoreclr.$EXT"
     cp -f "$CUSTOM/System.Private.CoreLib.dll" "$FW/System.Private.CoreLib.dll"
     echo "patched Mono: $(cat "$CUSTOM/SOURCE.txt" 2>/dev/null)"
 fi
