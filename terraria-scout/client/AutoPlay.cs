@@ -23,6 +23,8 @@ public static class AutoPlay
     private static int startItem;
 
     [DllImport("SDL2")] private static extern int SDL_JoystickAttachVirtual(int type, int axes, int buttons, int hats);
+    [DllImport("SDL2")] private static extern int SDL_NumJoysticks();
+    [DllImport("SDL2")] private static extern int SDL_JoystickIsVirtual(int index);
     [DllImport("SDL2")] private static extern IntPtr SDL_JoystickOpen(int index);
     [DllImport("SDL2")] private static extern int SDL_JoystickSetVirtualAxis(IntPtr joystick, int axis, short value);
     [DllImport("SDL2")] private static extern int SDL_IsGameController(int index);
@@ -97,7 +99,11 @@ public static class AutoPlay
             case 4:
                 if (Main.gameMenu) return;
                 say($"[play] in the world after {t:0} s");
-                int index = SDL_JoystickAttachVirtual(1, 6, 15, 0);     // a game controller: 6 axes, 15 buttons
+                // In the iPhone app, the controller its touch buttons use; else a new one (6 axes, 15 buttons).
+                int index = -1;
+                for (int i = 0; i < SDL_NumJoysticks(); i++)
+                    if (SDL_JoystickIsVirtual(i) == 1) index = i;
+                if (index < 0) index = SDL_JoystickAttachVirtual(1, 6, 15, 0);
                 if (index < 0) throw new InvalidOperationException("no virtual controller");
                 pad = SDL_JoystickOpen(index);
                 Axis(4, -1); Axis(5, -1);                               // triggers released

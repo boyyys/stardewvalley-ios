@@ -51,23 +51,28 @@ public static class TerrariaHost
         app_frame((bool)inMenu.GetValue(null)! ? 0 : Array.Exists(windows, w => (bool)w.GetValue(null)!) ? 2 : 1);
     }
 
-    /// <summary>Called before the game reads its settings. The size it starts with unless one is
-    /// saved: 720 lines, its smallest, which makes everything as large as possible on a phone, and
-    /// as wide as the screen's shape asks for. FNA scales the picture up to the whole screen.</summary>
+    /// <summary>Called before the game reads its settings. It starts with its smallest size, 800 x
+    /// 720, which makes everything as large as possible on a phone; make the smallest width fit the
+    /// screen's shape, or FNA stretches the picture. FNA scales it up to the whole screen.</summary>
     public static void ScreenSize()
     {
-        object graphics = Assembly.GetEntryAssembly()!.GetType("Terraria.Main")!.GetField("graphics")!.GetValue(null)!;
         int width = app_screen_width(720);
-        graphics.GetType().GetProperty("PreferredBackBufferWidth")!.SetValue(graphics, width);
-        graphics.GetType().GetProperty("PreferredBackBufferHeight")!.SetValue(graphics, 720);
+        Assembly.GetEntryAssembly()!.GetType("Terraria.Main")!.GetField("minScreenW")!.SetValue(null, width);
         Console.WriteLine($"[host] screen {width} x 720");
     }
 
     [DllImport("libcoreclr")] private static extern int app_screen_width(int height);
 
-    /// <summary>Called whenever the game handles typing (Main.HandleIME, every frame a text box is
-    /// active). The game never asks for a keyboard, since computers have one; Frame shows iOS's.</summary>
-    public static void Typing() => lastTyping = Environment.TickCount64;
+    /// <summary>Called every frame (Main.HandleIME), after the game has decided whether it takes text.
+    /// It never asks for a keyboard, since computers have one; Frame shows iOS's.</summary>
+    public static void Typing()
+    {
+        writing ??= Assembly.GetEntryAssembly()!.GetType("Terraria.GameInput.PlayerInput")!.GetField("WritingText")!;
+        if ((bool)writing.GetValue(null)!)
+            lastTyping = Environment.TickCount64;
+    }
+
+    private static FieldInfo? writing;
 
     private static long lastTyping = -1000;
     private static bool keyboard;
