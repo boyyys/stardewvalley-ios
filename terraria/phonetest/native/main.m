@@ -70,7 +70,7 @@ static int start_dotnet(void) {
     const char *keys[] = { "TRUSTED_PLATFORM_ASSEMBLIES", "APP_PATHS", "APP_CONTEXT_BASE_DIRECTORY",
         "RUNTIME_IDENTIFIER", "PINVOKE_OVERRIDE", "System.Globalization.Invariant" };
     const char *values[] = { strdup([dlls componentsJoinedByString:@":"].UTF8String), strdup(dir.UTF8String),
-        strdup([dir stringByAppendingString:@"/"].UTF8String), "ios-arm64", strdup(override_ptr), "true" };
+        strdup([dir stringByAppendingString:@"/"].UTF8String), PT_RID, strdup(override_ptr), "true" };
 
     pt_register_precompiled();
     mono_jit_set_aot_mode(MONO_AOT_MODE_INTERP);

@@ -1,25 +1,26 @@
 #!/usr/bin/env bash
-# Builds the phone test app: precompiles its .NET code for arm64, links it with the patched Mono
+# Builds the phone test app: precompiles its .NET code, links it with the patched Mono
 # and packs an unsigned .ipa (device) or an .app (simulator). Contains no game or mod files.
-# Usage: build_phonetest_ios.sh <ios|iossimulator> <mono dir from build_mono_ios.sh> <work dir> <out dir>
+# Usage: build_phonetest_ios.sh <ios|iossimulator> <arm64|x64> <mono dir from build_mono_ios.sh> <work dir> <out dir>
 set -euo pipefail
-OS="$1"; MONO="$(cd "$2" && pwd)"; W="$(mkdir -p "$3" && cd "$3" && pwd)"; OUT="$(mkdir -p "$4" && cd "$4" && pwd)"
+OS="$1"; ARCH="$2"; MONO="$(cd "$3" && pwd)"; W="$(mkdir -p "$4" && cd "$4" && pwd)"; OUT="$(mkdir -p "$5" && cd "$5" && pwd)"
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 VER="${DOTNET_VERSION:-9.0.22}"
 MIN=16.0
+case "$ARCH" in arm64) CPU=arm64; TRIPLE="mtriple=arm64-ios," ;; x64) CPU=x86_64; TRIPLE="" ;; esac
 case "$OS" in
-    ios) SDKNAME=iphoneos; TARGET="arm64-apple-ios$MIN" ;;
-    iossimulator) SDKNAME=iphonesimulator; TARGET="arm64-apple-ios$MIN-simulator" ;;
+    ios) SDKNAME=iphoneos; TARGET="$CPU-apple-ios$MIN" ;;
+    iossimulator) SDKNAME=iphonesimulator; TARGET="$CPU-apple-ios$MIN-simulator" ;;
 esac
 SDK="$(xcrun --sdk $SDKNAME --show-sdk-path)"
 CC=(xcrun --sdk $SDKNAME clang -target "$TARGET" -isysroot "$SDK")
 
 bash "$ROOT/terraria/scripts/build_phonetest.sh" "$W"
 
-PKG="microsoft.netcore.app.runtime.mono.$OS-arm64"
+PKG="microsoft.netcore.app.runtime.mono.$OS-$ARCH"
 curl -fsSL --retry 5 -o "$W/pack.nupkg" "https://api.nuget.org/v3-flatcontainer/$PKG/$VER/$PKG.$VER.nupkg"
 rm -rf "$W/pack"; mkdir "$W/pack"; unzip -q "$W/pack.nupkg" -d "$W/pack"
-NATIVE="$W/pack/runtimes/$OS-arm64/native"; LIB="$W/pack/runtimes/$OS-arm64/lib/net9.0"
+NATIVE="$W/pack/runtimes/$OS-$ARCH/native"; LIB="$W/pack/runtimes/$OS-$ARCH/lib/net9.0"
 
 APP="$W/Payload/PhoneTest.app"
 rm -rf "$W/Payload" "$W/aot"; mkdir -p "$APP/dotnet/pretend-mod" "$W/aot"
@@ -39,7 +40,7 @@ for dll in "$APP/dotnet/System.Private.CoreLib.dll" \
     name="$(basename "$dll" .dll)"
     sym="mono_aot_module_$(echo "$name" | sed 's/[^A-Za-z0-9]/_/g')_info"
     MONO_PATH="$APP/dotnet" "$MONO/cross/mono-aot-cross" \
-        --aot="static,asmonly,direct-icalls,full,interp,mtriple=arm64-ios,$TRAMP,outfile=$W/aot/$name.s" "$dll" > "$W/aot/$name.log" 2>&1 \
+        --aot="static,asmonly,direct-icalls,full,interp,$TRIPLE$TRAMP,outfile=$W/aot/$name.s" "$dll" > "$W/aot/$name.log" 2>&1 \
         || { echo "precompiling $name failed"; tail -20 "$W/aot/$name.log"; exit 1; }
     "${CC[@]}" -c "$W/aot/$name.s" -o "$W/aot/$name.o"
     rm "$W/aot/$name.s"
@@ -66,7 +67,7 @@ echo "$(wc -l < "$W/syms.txt") system functions"
 
 # ---- link -------------------------------------------------------------------------------------
 "${CC[@]}" -O2 -c "$W/syms.c" -o "$W/syms.o"
-"${CC[@]}" -O2 -fobjc-arc -Wall -I"$NATIVE/include/mono-2.0" -c "$ROOT/terraria/phonetest/native/main.m" -o "$W/main.o"
+"${CC[@]}" -O2 -fobjc-arc -Wall -DPT_RID="\"$OS-$ARCH\"" -I"$NATIVE/include/mono-2.0" -c "$ROOT/terraria/phonetest/native/main.m" -o "$W/main.o"
 "${CC[@]}" -o "$APP/PhoneTest" "$W/main.o" "$W/syms.o" "$W"/aot/*.o \
     "$MONO/lib/libmonosgen-2.0.a" "$MONO/lib/libmono-component-marshal-ilgen-static.a" \
     "$MONO/lib/libmono-component-hot_reload-stub-static.a" "$MONO/lib/libmono-component-debugger-stub-static.a" \
