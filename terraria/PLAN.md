@@ -1,0 +1,101 @@
+# tModLoader + Calamity on an iPhone: results and plan
+
+Written December 22, 2026 for tModLoader v2026.10.3.1, Calamity 2.2.4, More Accessory Slots 1.5.1.
+The Stardew app in this repo is the model. The tests are in `terraria-scout/`, started with the
+"Terraria scout 2" workflow (branch `terraria`; machines: `linux`, `arm`, `mac`).
+
+## What the tests show
+
+An iPhone app can't create machine code while it runs. So code is either **precompiled** when the
+app is built, or read line by line by an **interpreter**, which is much slower. "iPhone way" below
+means our Mono (the .NET version phones can use) with precompiled code plus the interpreter.
+
+Every run marked Calamity was checked for Calamity's own blocks in the saved world
+(`check_mods.py`); a run where tModLoader quietly turned Calamity off fails.
+
+| Medium world, time to generate | Intel server | ARM server |
+|---|---|---|
+| PC .NET, no mods | 32 s | 26 s |
+| iPhone way, no mods | 67 s | 79 s |
+| PC .NET, Calamity | 53-55 s | 46 s |
+| iPhone way, Calamity precompiled | 140-182 s | 169 s |
+| iPhone way, Calamity only interpreted | 495 s | not run |
+
+| Game logic per frame (60 fps allows 16.7 ms) | bosses, average | 60 enemies at once, average | frames over 16.7 ms, of 600 |
+|---|---|---|---|
+| PC .NET, Intel | 0.74 ms | 2.1 ms | 0 |
+| iPhone way, Intel | 1.5-1.75 ms | 6.1-7.3 ms | 0-1 |
+| iPhone way, Intel, Calamity only interpreted | 2.8 ms | 14.4 ms | 178 |
+| PC .NET, ARM | 1.1 ms | 3.3 ms | 1 |
+| iPhone way, ARM | 2.3 ms | 10.5 ms | 3 |
+
+- All 155 of Calamity's hooks go in, with no failures. A hook on a method that precompiled code
+  calls ran 200 times in 200 frames.
+- More Accessory Slots loads and registers its 50 slots.
+- No errors in about 35,000 frames covering Calamity's 48 boss parts and 258 other enemies.
+
+**Not tested:** drawing, lighting, sound, touch, memory use, anything on an iPhone. The gameplay
+test runs without a screen, and each boss only got 8 seconds, so not every attack was seen.
+
+## What had to be solved
+
+1. **"Could not find CalamityMod".** On Mono, MonoMod (the library behind hooks) puts each helper
+   method in a small assembly of its own, which can't see a mod's code. Its other way, .NET's
+   DynamicMethod, can, but MonoMod looks for a private field `mhandle` that .NET's Mono calls
+   `_mhandle`. Fix: correct that name in MonoMod.Core.dll and set `MONOMOD_DMDType=dynamicmethod`.
+   (An AssemblyResolve handler also gets past the error, but Calamity then fails on MonoMod's
+   stricter code writer.)
+2. **Crash in memory cleanup.** A Mono bug on Intel only: trampolines tag a pointer with 1+4, the
+   interpreter strips only the low two bits. Fixed in `patch_mono_terraria.py`. ARM doesn't tag it.
+3. **Hooked methods can't be precompiled.** The mods are loaded once on normal .NET to list the
+   hooked methods (148 of tModLoader's); those are marked and stay in the interpreter.
+4. **tModLoader's hook into the class library.** Left out; the class library's check
+   (`ValidateAssemblyNameWithSimpleName`) is changed directly before precompiling.
+5. **Interface-call trampolines ran out** at 4,096; the tests use 65,536.
+
+## The app
+
+| Part | From | State |
+|---|---|---|
+| .NET runtime | Stardew's iOS Mono build + `patch_mono_terraria.py` | patch works on Intel and ARM Linux, not yet built for iOS |
+| Precompiled code | CoreLib, System.*, tModLoader, FNA, ReLogic, Calamity, More Accessory Slots, linked into the app | works on ARM Linux; not yet built for iOS |
+| Hooks | `interphooks` | works; the native call has to point at the app itself, as in Stardew |
+| Graphics, sound, video | SDL2, FNA3D, FAudio, Theorafile | built for iOS, never run |
+| App shell, files, crash log | Stardew's `native/bridge.m` | to adapt |
+| Touch controls | Stardew's overlay and joystick | to adapt |
+
+### Steps, each with a pass mark
+
+1. **Start on the phone, no game.** Runtime, all precompiled code and MonoMod in a bare app that
+   runs a self-test: apply a hook, call it from precompiled code, show the result. *Pass: the
+   screen says all checks passed.* This is the first thing only a phone can tell. Two known risks:
+   MonoMod has no iOS support (`PlatformTriple.CreateCurrentSystem` throws "not implemented"), so
+   that part needs replacing; and `scripts/build_ios.sh` notes crashes when more than CoreLib was
+   precompiled for Stardew. The ARM tests didn't hit that, but they aren't iOS.
+2. **Title screen, no mods.** FNA on OpenGL ES (as Stardew does), then the game's own Content.
+   *Pass: menu visible with sound, 60 fps.*
+3. **Play without mods** using a virtual gamepad. PC Terraria already has full controller support.
+   *Pass: 20 minutes in a new world, save, reopen.*
+4. **Calamity + More Accessory Slots.** *Pass: a boss fight at 60 fps (30 at worst), memory steady
+   for 30 minutes, save reopens.*
+5. **Touch.** Move stick on the left, aim and use on the right, tap for inventory, in the style of
+   the Stardew controls.
+
+Step 1 and 2 decide whether the project works. Allow for several builds per step.
+
+### Rules and limits
+
+- **Precompiled code contains tModLoader's and Calamity's code**, so it must never be uploaded or
+  shared, and this repository is public. GitHub can build the parts without game code; precompiling
+  and packing happen on the owner's Mac (needs Apple's free Xcode), as `package_ipa.py` does for
+  Stardew's game files.
+- **Ownership check.** tModLoader asks Steam at start whether you own Terraria. A phone has no
+  Steam. The packing script should do that check on the Mac, against the owner's Steam copy, not
+  drop it. To be worked out in step 2.
+- **Mods are fixed when the app is packed.** Updating Calamity means packing again. A mod added on
+  the phone would run interpreted (slower), and one that hooks a method not on the list wouldn't
+  work properly.
+- A free Apple ID means reinstalling every 7 days, as with Stardew.
+- One Calamity world generation step ("Irradiating one of the oceans") is about 10x slower than on
+  a PC, 52-68 s. Cause not found; it only matters when making a world.
+- Small worlds crash in Calamity's ShimmerShrine step. Use medium or large.

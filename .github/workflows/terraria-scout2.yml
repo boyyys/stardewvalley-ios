@@ -105,11 +105,9 @@ jobs:
       matrix:
         include: ${{ fromJSON(inputs.matrix != '' && inputs.matrix || '[
           {"runtime":"clr","mods":"vanilla","hooks":"","limit":1500},
-          {"runtime":"clr","mods":"calamity","hooks":"","limit":1500},
-          {"runtime":"jit","mods":"calamity","hooks":"native","dmd":"dm","limit":3000},
-          {"runtime":"interp","mods":"calamity","hooks":"interp","dmd":"dm","limit":9000},
+          {"runtime":"clr","mods":"calamity","hooks":"","sim":true,"limit":3000},
           {"runtime":"aot","mods":"vanilla","hooks":"","limit":3000},
-          {"runtime":"aot","mods":"calamity","hooks":"interp","dmd":"dm","limit":6000}]') }}
+          {"runtime":"aot","mods":"calamity","hooks":"interp","dmd":"dm","aotmods":true,"sim":true,"limit":6000}]') }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
