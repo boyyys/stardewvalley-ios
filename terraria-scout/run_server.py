@@ -67,7 +67,8 @@ def reader():
                 finished.set()
             if DONE.search(line):
                 marks.setdefault("server_started", t)
-                finished.set()
+                if not UNTIL:
+                    finished.set()
     finished.set()
 
 

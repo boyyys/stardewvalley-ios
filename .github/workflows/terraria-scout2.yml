@@ -14,6 +14,7 @@ name: Terraria scout 2 (precompiled code + interpreter hooks)
 #            loaded), interp (interpreter redirect), log (native + list of hooked methods)
 #   dmd      how MonoMod makes its helper methods on Mono: dm (DynamicMethod) or cecil
 #   aotmods  true: precompile the mods' own code too (runtime aot)
+#   sim      true: afterwards, play the game's logic against every Calamity boss (simtest)
 #   resolve  true: the adapter hands out loaded mod assemblies by name
 #   env      extra environment variables, separated by spaces
 # Uses no game files: tModLoader is a public GitHub download, mods come from the Workshop.
@@ -95,7 +96,7 @@ jobs:
           retention-days: 1
 
   scout:
-    name: ${{ matrix.runtime }} / ${{ matrix.mods }} ${{ matrix.dmd }}${{ matrix.aotmods && ' aotmods' || '' }}${{ matrix.resolve && ' resolve' || '' }} ${{ matrix.env }}
+    name: ${{ matrix.runtime }} / ${{ matrix.mods }} ${{ matrix.dmd }}${{ matrix.aotmods && ' aotmods' || '' }}${{ matrix.sim && ' sim' || '' }}${{ matrix.resolve && ' resolve' || '' }} ${{ matrix.env }}
     needs: [build-mono, prepare]
     runs-on: ${{ inputs.platform == 'mac' && 'macos-15-intel' || 'ubuntu-latest' }}
     timeout-minutes: 170
@@ -160,6 +161,12 @@ jobs:
         run: |
           W="$RUNNER_TEMP/w"
           bash terraria-scout/install_adapter.sh "$W" "$W/tml"
+      - name: Build and install the gameplay test
+        if: matrix.sim
+        run: |
+          W="$RUNNER_TEMP/w"
+          [ -d "$W/tmlpatch" ] || dotnet build terraria-scout/tmlpatch/tmlpatch.csproj -c Release -o "$W/tmlpatch" --nologo -v q
+          bash terraria-scout/install_simtest.sh "$W" "$W/tml"
       - name: Precompile (AOT)
         if: matrix.runtime == 'aot'
         run: |
@@ -176,7 +183,9 @@ jobs:
             done
           fi
           bash terraria-scout/aot.sh "$W/mono" "$FW" "$SEARCH" \
-            "$FW/System.Private.CoreLib.dll" "$W/tml/tModLoader.dll" ${FNA:+"$FNA"} ${RELOGIC:+"$RELOGIC"}
+            "$FW/System.Private.CoreLib.dll" "$W/tml/tModLoader.dll" ${FNA:+"$FNA"} ${RELOGIC:+"$RELOGIC"} \
+            "$FW/System.Linq.dll" "$FW/System.Collections.dll" "$FW/System.Collections.Concurrent.dll" \
+            "$FW/System.ObjectModel.dll" "$FW/System.Memory.dll" "$FW/System.Text.RegularExpressions.dll"
           grep -c "Left to the interpreter" "$W/tml/tModLoader.dll.aot.log" || true
           if [ "${{ matrix.aotmods }}" = true ]; then
             mkdir -p "$W/modsaot"
@@ -217,6 +226,7 @@ jobs:
             cecil) export MONOMOD_DMDType=cecil ;;
           esac
           if [ "${{ matrix.aotmods }}" = true ]; then export TERRARIA_AOT_MODS="$W/modsaot"; fi
+          if [ "${{ matrix.sim }}" = true ]; then export SIMTEST=1 RUN_UNTIL='\[sim\] finished'; fi
           # Extra environment for this run, e.g. MONOMOD_DMDType=dynamicmethod
           for kv in ${{ matrix.env || '' }}; do export "$kv"; echo "env: $kv"; done
           cd "$W/tml"

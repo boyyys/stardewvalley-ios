@@ -12,7 +12,11 @@ if [ -f "$W/hook-targets.txt" ]; then
 fi
 echo "===== interp-hooks"
 grep -h "\[interp-hooks\]" "$W/run.out" 2>/dev/null | awk '{ line = $0; sub(/^\[ *[0-9.]+\] /, "", line); if (!seen[line]++) print }' | head -60
-grep -vE '^\[ *[0-9.]+\] ([0-9.]+% - |.*[0-9]+%$|\[interp-hooks\] summary)' "$W/run.out" 2>/dev/null > "$W/console.txt"
+if grep -q "\[sim\]" "$W/run.out" 2>/dev/null; then
+    echo "===== gameplay test"
+    grep -h "\[sim\]" "$W/run.out"
+fi
+grep -vE '\[sim\]|^\[ *[0-9.]+\] ([0-9.]+% - |.*[0-9]+%$|\[interp-hooks\] summary)' "$W/run.out" 2>/dev/null > "$W/console.txt"
 echo "===== console without progress lines ($(wc -l < "$W/console.txt") lines; first 120, last 120)"
 head -120 "$W/console.txt"
 echo "..."
