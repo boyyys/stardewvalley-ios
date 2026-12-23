@@ -70,7 +70,7 @@ a screen, and each boss only got 8 seconds, so not every attack was seen. For th
 | Graphics, sound, video | SDL2, FNA3D, FAudio, Theorafile | draws in the simulated iPhone, sound device opens; never run on a phone |
 | App shell, files, logs | `terraria/app/native/main.m`, `terraria/app/Host` | runs in the simulated iPhone |
 | Touch controls | `terraria/app/native/controls.m` | shown in the simulated iPhone, never touched by hand |
-| Packing on the owner's Mac | `terraria/app/pack.py` | works on GitHub's Macs, with stand-ins for Terraria's files |
+| Packing on the owner's Mac | `terraria/app/pack.py` | writes a complete iPhone file on GitHub's Macs in about a minute, with stand-ins for Terraria's files |
 
 ### Steps, each with a pass mark
 
@@ -104,7 +104,8 @@ a screen, and each boss only got 8 seconds, so not every attack was seen. For th
    *Pass: menu visible on the phone with sound, 60 fps.*
 3. **Play without mods** using a virtual gamepad. *Rehearsed on ARM Linux:* the test makes a character
    and a medium world (88 s), enters it, walks, jumps and uses a tool through an SDL virtual controller.
-   In the simulated iPhone it makes a small world (84-88 s) and enters it. That runs at about 4 fps,
+   In the simulated iPhone it makes a small world (84-237 s), enters it, walks, jumps and uses a
+   tool through the app's own touch controller. That runs at 1-10 fps,
    because a GitHub Mac draws without a graphics chip; it says nothing about the phone's speed.
    *Pass: 20 minutes in a new world, save, reopen.*
 4. **Calamity + More Accessory Slots.** *Rehearsed on ARM Linux* (`client-mods`): both load, medium
