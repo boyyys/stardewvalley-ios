@@ -14,6 +14,11 @@ dotnet build "$CLIENT/standin.csproj" -c Release -o "$W/standin" --nologo -v q -
     -p:FNA="$(one FNA.dll "")" -p:RELOGIC="$(one ReLogic.dll "")" -p:Detour="$(one MonoMod.RuntimeDetour.dll lib)"
 python3 -m pip install -q --break-system-packages pillow 2>&1 | tail -1
 mkdir -p "$W/Terraria/Content/Images"; python3 "$CLIENT/make_fonts.py" "$W/Terraria/Content"
+mkdir "$W/Terraria/Content/MusicTest"
+for f in xgs xsb xwb; do      # free test sounds in the format of Terraria's music
+    curl -fsSL --retry 3 -o "$W/Terraria/Content/MusicTest/Tests.$f" \
+        "https://raw.githubusercontent.com/MonoGame/MonoGame/07aff46878ec906b88ba14b37e97ef1f0d949e7e/Tests/Assets/Audio/Win/Tests.$f"
+done
 printf '%s\t%s\t%s\t%s\n' tModLoader Terraria.Social.SocialAPI Initialize mode \
     ReLogic ReLogic.Content.Sources.ContentSource GetExtension assetName \
     FNA Microsoft.Xna.Framework.Content.ContentManager OpenStream assetName > "$W/keep.txt"

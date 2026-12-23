@@ -15,6 +15,7 @@ using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text;
 using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Audio;
 using Microsoft.Xna.Framework.Content;
 using MonoMod.RuntimeDetour;
 using ReLogic.Content.Sources;
@@ -53,6 +54,49 @@ public static class StandIn
 
     /// <summary>Terraria's music files have no stand-in; sound effects do.</summary>
     public static Terraria.Audio.DisabledAudioSystem NoMusic() => new();
+
+    // Terraria's music system itself, with MonoGame's test sounds (test_pack.sh gets them): opened next
+    // to the sound effects and streamed from the file, as LegacyAudioSystem does.
+    private static AudioEngine? engine;
+    private static SoundBank? cues;
+    private static WaveBank? waves;
+    private static Cue? cue;
+    private static double musicSince = -1;
+    private static void Music(double now)
+    {
+        string dir = Path.Combine(Dir, "MusicTest");
+        if (musicSince == -2 || !File.Exists(Path.Combine(dir, "Tests.xgs")))
+            return;
+        try
+        {
+            if (musicSince == -1)
+            {
+                musicSince = now;
+                new SoundEffect(new byte[8820], 44100, AudioChannels.Mono).Play();
+                engine = new AudioEngine(Path.Combine(dir, "Tests.xgs"));
+                cues = new SoundBank(engine, Path.Combine(dir, "Tests.xsb"));
+                engine.Update();
+                waves = new WaveBank(engine, Path.Combine(dir, "Tests.xwb"), 0, 512);
+                engine.Update();
+                Say("[music] opened next to the sound effects");
+            }
+            engine!.Update();
+            if (cue == null && waves!.IsPrepared)
+            {
+                cue = cues!.GetCue("rock_loop_stereo");
+                cue.Play();
+            }
+            if (now - musicSince < 4)
+                return;
+            Say(cue is { IsPlaying: true } ? "[music] plays" : $"[music] silent, prepared: {waves!.IsPrepared}, stopped: {cue?.IsStopped}");
+            cue?.Stop(AudioStopOptions.Immediate);
+        }
+        catch (Exception e)
+        {
+            Say("[music] failed: " + e.ToString().Replace("\n", " | "));
+        }
+        musicSince = -2;
+    }
 
     public static void Run()
     {
@@ -97,6 +141,7 @@ public static class StandIn
         double now = clock.Elapsed.TotalSeconds;
         slowest = Math.Max(slowest, now - lastFrame);
         lastFrame = now;
+        Music(now);
         if (Main.menuMode != lastMenu)
             menuSince = now;
         // 1212: the choice of language at the first start; 888: a message

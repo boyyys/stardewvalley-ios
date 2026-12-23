@@ -13,6 +13,10 @@ phones.sort(key=lambda p: ([int(x) for x in p[0].split("iOS-")[1].split("-")], a
 print(phones[-1][1]["udid"]); print(phones[-1][0], phones[-1][1]["name"], file=sys.stderr)')
 xcrun simctl boot "$DEV"; xcrun simctl bootstatus "$DEV" -b | tail -1; sleep 20
 xcrun simctl install "$DEV" "$APP" || exit 1
+# On a phone an app can't change its own files; in the simulator it could, which hides mistakes.
+# Only the stand-ins for Terraria's content are made on demand, inside the app.
+INSTALLED="$(xcrun simctl get_app_container "$DEV" $ID app)"
+chmod -R a-w "$INSTALLED"; chmod -R u+w "$INSTALLED/game/Terraria"
 echo "app installed"; LOGS="$(xcrun simctl get_app_container "$DEV" $ID data)/Documents/Logs"
 export SIMCTL_CHILD_STANDIN_DIR=auto SIMCTL_CHILD_STANDIN_CLOSE_MESSAGES=1 SIMCTL_CHILD_FNA_GRAPHICS_ENABLE_HIGHDPI=0 \
     SIMCTL_CHILD_STANDIN_PLAY=1 SIMCTL_CHILD_STANDIN_WORLD=small
@@ -52,4 +56,8 @@ t = d["threads"][d.get("faultingThread", 0)]
 for f in t["frames"][:30]: print("  ", d["usedImages"][f["imageIndex"]].get("name"), f.get("symbol", hex(f["imageOffset"])))
 P
 fi
+echo "refused writes: $(grep -c "is denied" "$LOGS/console.txt"), client.log: $(wc -l < "$LOGS/client.log") lines"
+grep "\[music\]" "$LOGS/console.txt" | cut -c1-200
+grep -q "\[music\] plays" "$LOGS/console.txt" || { echo "music doesn't work"; exit 1; }
+grep -q "is denied" "$LOGS/console.txt" && { echo "it tries to write into the app"; exit 1; }
 [ -n "${reached:-}" ] && echo "MAIN MENU REACHED IN THE SIMULATED IPHONE" || { echo "main menu not reached"; exit 1; }

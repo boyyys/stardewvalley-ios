@@ -64,27 +64,38 @@ def md5(path):
     return h.hexdigest()
 
 
+# Terraria as Steam's own console downloads an older version of it (depot 105603 is the Mac version;
+# this was the current one from August 23 to November 24, 2026).
+OLDER = "download_depot 105600 105603 7648670563869725321"
+
+
+def program_in(folder, kit):
+    return next((folder / n for n in (f"Terraria_v{kit['terraria']}.exe", "Terraria.exe") if (folder / n).is_file()), None)
+
+
 def find_terraria(folder, kit):
-    """The folder that holds Terraria's program and its Content."""
+    """The folder with Terraria's program and its Content, and the program. The same check that
+    tModLoader makes at every start, made here first, so a wrong version shows up now and not on
+    the phone. The installed Terraria may be newer than tModLoader accepts, so an older copy
+    that Steam downloaded next to it counts too."""
+    steam = STEAM.parents[1]
     places = [Path(folder)] if folder else [STEAM / "Terraria", Path("/Applications/Terraria.app")]
-    for place in places:
-        for sub in ("", "Terraria.app/Contents/Resources", "Contents/Resources"):
-            if (place / sub / "Content" / "Images").is_dir():
-                return place / sub
-    stop("I can't find Terraria on this Mac. Install it through Steam first (Library > Terraria > Install), or run\n"
-         "  python3 pack.py --terraria /path/to/Terraria")
-
-
-def check_terraria(folder, kit):
-    """The same check tModLoader makes at every start, made here first, so a wrong version shows
-    up now and not on the phone."""
-    program = next((folder / n for n in (f"Terraria_v{kit['terraria']}.exe", "Terraria.exe") if (folder / n).is_file()), None)
-    if not program:
-        stop(f"There is no Terraria.exe in {folder}.")
-    if md5(program) not in kit["terraria_md5"]["mac"]:
-        stop(f"This Terraria isn't version {kit['terraria']}, the one this tModLoader needs. Update Terraria in Steam\n"
-             "(right-click > Properties > Betas should say None), start it once, and run this again.")
-    return program
+    if not folder:
+        for content in ("steamapps/content", "Steam.AppBundle/Steam/Contents/MacOS/steamapps/content"):
+            places.append(steam / content / "app_105600/depot_105603")
+    found = [place / sub for place in places for sub in ("", "Terraria.app/Contents/Resources", "Contents/Resources")
+             if (place / sub / "Content" / "Images").is_dir() and program_in(place / sub, kit)]
+    if not found:
+        stop("I can't find Terraria on this Mac. Install it through Steam first (Library > Terraria > Install), or run\n"
+             "  python3 pack.py --terraria /path/to/Terraria")
+    for terraria in found:
+        if md5(program_in(terraria, kit)) in kit["terraria_md5"]["mac"]:
+            return terraria, program_in(terraria, kit)
+    stop(f"tModLoader still checks for Terraria {kit['terraria']}, and yours is another version. Keep yours as it is and\n"
+         "let Steam download that version next to it:\n"
+         "  1. In Terminal:  open steam://open/console\n"
+         f"  2. In Steam's Console tab:  {OLDER}\n"
+         "  3. Wait for \"Depot download complete\" (about 600 MB), then run this again.")
 
 
 def assemblies(tml):
@@ -238,8 +249,7 @@ def main():
         terraria, program = Path(a.test_content), None
         say("    placeholder content, for the test")
     else:
-        terraria = find_terraria(a.terraria, kit)
-        program = check_terraria(terraria, kit)
+        terraria, program = find_terraria(a.terraria, kit)
         say(f"    {terraria}\n    version {kit['terraria']}, matches")
 
     mods = find_mods(kit) if a.mods else {}

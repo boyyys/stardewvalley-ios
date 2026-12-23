@@ -150,10 +150,11 @@ static int game_main(int argc, char *argv[]) {
         snprintf(override_ptr, sizeof override_ptr, "%p", (void *)&pinvoke_override);
         const char *keys[] = { "TRUSTED_PLATFORM_ASSEMBLIES", "APP_PATHS", "APP_CONTEXT_BASE_DIRECTORY", "RUNTIME_IDENTIFIER",
             "PINVOKE_OVERRIDE", "System.Globalization.Invariant", "System.Globalization.PredefinedCulturesOnly",
-            // the same settings as tModLoader.runtimeconfig.json
+            // the base directory is where tModLoader's logs go; the app itself can't be written to.
+            // The rest: the same settings as tModLoader.runtimeconfig.json
             "System.Reflection.Metadata.MetadataUpdater.IsSupported", "System.Runtime.Serialization.EnableUnsafeBinaryFormatterSerialization" };
         const char *values[] = { strdup([dlls componentsJoinedByString:@":"].UTF8String), strdup(dir.UTF8String),
-            strdup([dir stringByAppendingString:@"/"].UTF8String), APP_RID, strdup(override_ptr), "true", "false", "false", "false" };
+            strdup([g_run stringByAppendingString:@"/"].UTF8String), APP_RID, strdup(override_ptr), "true", "false", "false", "false" };
         app_register_precompiled();
         register_game_code();
         mono_jit_set_aot_mode(MONO_AOT_MODE_INTERP);

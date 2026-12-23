@@ -31,6 +31,15 @@ clone() { # <url> <tag> <dir>
 
 echo "::group::SDL2 $SDL_TAG"
 clone https://github.com/libsdl-org/SDL.git "$SDL_TAG" "$WORK/sdl"
+# SDL allows one sound output at a time on iOS, though its iOS code and iOS itself handle several.
+# Terraria opens two: one for sound effects, one for its music (FAudio makes one for each).
+AUDIO="$WORK/sdl/src/audio/SDL_audio.c"; ONLY='if ((open_devices[i]) && (!open_devices[i]->iscapture)) {'
+[ "$(grep -cF "$ONLY" "$AUDIO")" = 1 ]
+python3 - "$AUDIO" "$ONLY" <<'P'
+import sys
+text = open(sys.argv[1]).read()
+open(sys.argv[1], "w").write(text.replace(sys.argv[2], "if (0) { /* several outputs are fine */"))
+P
 cmake -S "$WORK/sdl" -B "$WORK/sdl-build" "${IOS_CMAKE[@]}" -DSDL_SHARED=OFF -DSDL_STATIC=ON \
     -DSDL_TEST=OFF -DSDL_TESTS=OFF -DSDL_OPENGLES=ON -DSDL_METAL=ON
 cmake --build "$WORK/sdl-build" --parallel
