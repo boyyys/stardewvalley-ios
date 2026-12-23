@@ -90,7 +90,12 @@ a screen, and each boss only got 8 seconds, so not every attack was seen. For th
    3.5 GB before it would be closed for using too much memory. The server with Calamity used 1.4 GB
    without any pictures, so memory is the number to watch from here on.
 2. **Title screen, no mods.** *Reached in the simulated iPhone on 2026-12-23, with stand-in pictures.
-   Next: a real iPhone.* Workflow "Terraria iOS":
+   First start on the real iPhone the same day: accepts the owner's Terraria, .NET, hooks and the
+   graphics chip (OpenGL ES 3) work, then stopped at the music, because SDL allows one sound output on
+   iOS and Terraria opens two. Fixed in `build_fnalibs_ios.sh`; not tried on the phone yet.*
+   Terraria is at 1.4.6.2 now, but tModLoader still checks for 1.4.5.8: `pack.py` uses the copy that
+   Steam's console downloads (`download_depot 105600 105603 7648670563869725321`).
+   Workflow "Terraria iOS":
    - `client` starts the real tModLoader client with OpenGL ES 3 and stand-ins for Terraria's
      pictures and fonts (`terraria-scout/client`; no game files), on normal .NET and the iPhone way.
    - `app` builds the iPhone app without any game code (`terraria/app/build_shell.sh`, the "kit"),
