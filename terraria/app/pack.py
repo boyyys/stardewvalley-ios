@@ -114,7 +114,10 @@ EDITS = {
         "done:Terraria.ModLoader.ModContent::JITModsAsync",
         "true:Terraria.Social.Steam.SteamedWraps::TryInitViaGameServer",
         f"swap:{IOS}::IsOSPlatform=HOST|TerrariaHost::IsOSPlatform",
+        "swap:System.Console::set_ForegroundColor=HOST|TerrariaHost::SetColor",
+        "swap:System.Diagnostics.Process::Start=HOST|TerrariaHost::Open",
     ],
+    "FNA": ["swap:SDL2.SDL::SDL_GetBasePath=HOST|TerrariaHost::BasePath"],
     "MonoMod.Core": [
         "str:MonoMod.Core.Platforms.Runtimes.MonoRuntime::.cctor=mhandle|_mhandle",
         f"empty:{TRIPLE}::get_Current", f"first:{TRIPLE}::GetIdentifiable", f"{TRIPLE}::Compile",
@@ -210,7 +213,7 @@ def main():
     patcher = tools / "tmlpatch" / "tmlpatch"
     # Methods that mods hook have to stay out of the precompiled code (terraria/PLAN.md).
     keep = [f"interp:{f}" for f in (HERE / "hook-list.txt", Path(a.test_keep or "-")) if f.is_file()]
-    edits_for = {"tModLoader": a.test_edit + EDITS["tModLoader"] + keep, "FNA": keep, "ReLogic": keep, "MonoMod.Core": EDITS["MonoMod.Core"]}
+    edits_for = {"tModLoader": a.test_edit + EDITS["tModLoader"] + keep, "FNA": EDITS["FNA"] + keep, "ReLogic": keep, "MonoMod.Core": EDITS["MonoMod.Core"]}
     for name, edits in edits_for.items():
         if not edits:
             continue

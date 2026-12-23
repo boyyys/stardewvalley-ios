@@ -145,7 +145,8 @@ foreach (string spec in args.Skip(2))
             var reference = asm.MainModule.ImportReference(target);
             foreach (var m in only != null ? new[] { only } : asm.MainModule.GetTypes().SelectMany(t => t.Methods).Where(m => m.HasBody))
                 foreach (Instruction i in m.Body.Instructions)
-                    if (i.Operand is MethodReference r && r.Name == old[1] && r.DeclaringType.FullName == old[0] && r.Parameters.Count == target.Parameters.Count)
+                    if (i.Operand is MethodReference r && r.Name == old[1] && r.DeclaringType.FullName == old[0]
+                        && r.Parameters.Select(x => x.ParameterType.FullName).SequenceEqual(target.Parameters.Select(x => x.ParameterType.FullName)))
                     {
                         i.OpCode = OpCodes.Call;
                         i.Operand = reference;

@@ -30,4 +30,23 @@ public static class TerrariaHost
     /// relative of macOS, so pack.py sends those questions here. The check that the owner has
     /// Terraria (InstallVerifier) stays as it is and compares with the Mac version's program.</summary>
     public static bool IsOSPlatform(OSPlatform platform) => platform == OSPlatform.OSX;
+
+    /// <summary>Where FNA looks for the game's files. On iOS it asks SDL, which names the app itself;
+    /// tModLoader expects its own folder, as on a computer (main.m makes it the current one).</summary>
+    public static string BasePath() => Environment.CurrentDirectory + "/";
+
+    /// <summary>iOS has no text colours; the exception would keep tModLoader's error box from showing.</summary>
+    public static void SetColor(ConsoleColor color) { }
+
+    /// <summary>tModLoader opens links by starting the browser, which an app can't do on iOS.</summary>
+    public static System.Diagnostics.Process? Open(string program, string arguments)
+    {
+        string link = arguments.Trim('"');
+        Console.WriteLine($"[host] open {link}");
+        if (link.StartsWith("https://", StringComparison.Ordinal) || link.StartsWith("http://", StringComparison.Ordinal))
+            SDL_OpenURL(link);
+        return null;
+    }
+
+    [DllImport("SDL2")] private static extern int SDL_OpenURL([MarshalAs(UnmanagedType.LPUTF8Str)] string url);
 }

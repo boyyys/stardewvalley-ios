@@ -11,7 +11,7 @@ phones.sort(key=lambda p: ([int(x) for x in p[0].split("iOS-")[1].split("-")], "
 print(phones[-1][1]["udid"]); print(phones[-1][0], phones[-1][1]["name"], file=sys.stderr)')
 xcrun simctl boot "$DEV"; xcrun simctl bootstatus "$DEV" -b | tail -1; sleep 20
 xcrun simctl install "$DEV" "$APP" || exit 1
-LOGS="$(xcrun simctl get_app_container "$DEV" $ID data)/Documents/Logs"
+echo "app installed"; LOGS="$(xcrun simctl get_app_container "$DEV" $ID data)/Documents/Logs"
 export SIMCTL_CHILD_STANDIN_DIR=auto SIMCTL_CHILD_STANDIN_CLOSE_MESSAGES=1 SIMCTL_CHILD_SDL_AUDIODRIVER=none
 xcrun simctl launch "$DEV" $ID
 for i in $(seq 1 $((LIMIT / 15))); do
