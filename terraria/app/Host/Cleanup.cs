@@ -10,24 +10,28 @@ public static class Cleanup
     private const int Tight = 1200, Growth = 250;       // MB
     private static FieldInfo? loading;
     private static bool wasLoading;
-    private static int floor;
+    private static int floor, rounds;
     private static long last;
 
     /// <summary>Called a few times a second, also while mods load or a world is made (other threads
-    /// do that): clears when the mods have loaded, and when it gets tight and the game has grown by
-    /// enough since the last time to be worth the short stop.</summary>
+    /// do that). Clears when the mods have loaded, and twice more in the seconds after it, when the
+    /// last of the loading lets go of another few hundred MB. After that when it gets tight and the
+    /// game has grown by enough since the last time to be worth the short stop.</summary>
     /// <param name="used">What counts for the limit, in MB.</param>
     /// <param name="left">What iOS still allows, in MB; 0 where nobody knows.</param>
     public static void Check(int used, int left)
     {
         loading ??= Assembly.GetEntryAssembly()!.GetType("Terraria.ModLoader.ModLoader")!
             .GetField("isLoading", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic)!;
-        bool now = (bool)loading.GetValue(null)!, loaded = wasLoading && !now;
+        bool now = (bool)loading.GetValue(null)!;
+        if (wasLoading && !now)
+            rounds = 3;
         wasLoading = now;
         if (left <= 0)
             left = 3500 - used;
         if (floor == 0 || used < floor)
             floor = used;
+        bool loaded = rounds == 3 || (rounds > 0 && Environment.TickCount64 - last > 5000);
         if (!loaded && !(left < Tight && used > floor + Growth && Environment.TickCount64 - last > 4000))
             return;
         var time = Stopwatch.StartNew();
@@ -35,5 +39,7 @@ public static class Cleanup
         Console.WriteLine($"[host] memory cleanup{(loaded ? ", mods loaded" : "")}: {used} MB used, {left} MB left; took {time.ElapsedMilliseconds} ms, {GC.GetTotalMemory(false) / 1048576} MB of objects stay");
         last = Environment.TickCount64;
         floor = 0;                                      // the next look says what is really in use
+        if (loaded)
+            rounds--;
     }
 }
