@@ -47,8 +47,11 @@ a screen, and each boss only got 8 seconds, so not every attack was seen. For th
    stricter code writer.)
 2. **Crash in memory cleanup.** A Mono bug on Intel only: trampolines tag a pointer with 1+4, the
    interpreter strips only the low two bits. Fixed in `patch_mono_terraria.py`. ARM doesn't tag it.
-3. **Hooked methods can't be precompiled.** The mods are loaded once on normal .NET to list the
-   hooked methods (148 of tModLoader's); those are marked and stay in the interpreter.
+3. **Hooked methods can't be precompiled.** `terraria/app/hook-list.txt` names them (166 of
+   tModLoader's); they are marked and stay in the interpreter. The list first came from a server,
+   which never draws, so 18 methods for water, lava, light and drawing were missing and Calamity's
+   changes to them did nothing; the tests now fail when a hook doesn't go in (all 472 do). Where mods
+   only wrap a method, its own code moves to `<method>__body` and stays precompiled ("wrap").
 4. **tModLoader's hook into the class library.** Left out; the class library's check
    (`ValidateAssemblyNameWithSimpleName`) is changed directly before precompiling.
 5. **Interface-call trampolines ran out** at 4,096; the tests use 65,536.
@@ -101,7 +104,7 @@ a screen, and each boss only got 8 seconds, so not every attack was seen. For th
    The phone allows 3.5 GB; `pack.py --mods` asks for more, which needs an installer that passes it on
    (Sideloadly doesn't; AltStore Classic does).
    *Dec 24: `pack.py --mods` worked on the owner's Mac. On the phone the app closed when he switched the
-   three mods on; cause not known yet (no logs). Memory is the first suspect, see "Memory".*
+   three mods on: too much memory, see "Memory".*
    Terraria is at 1.4.6.2 now, but tModLoader still checks for 1.4.5.8: `pack.py` uses the copy that
    Steam's console downloads (`download_depot 105600 105603 7648670563869725321`).
    Workflow "Terraria iOS":
@@ -126,7 +129,10 @@ a screen, and each boss only got 8 seconds, so not every attack was seen. For th
    world in 179 s, the Desert Scourge appears, 40 s of play. `pack.py --mods` adds them.
    Switching them on in the running game (`client-mods-late`) works there, too. In the simulated iPhone
    (`app`, part `test-mods`) the app starts with all three switched on and reaches the menu, on Intel
-   and on Apple chips; iOS counts 1.7 GB at most there.
+   and on Apple chips.
+   Long tour on ARM Linux (`client-mods` with `STANDIN_SOAK=1 PLAY_LIMIT=2400`): 66 bosses and boss
+   parts, 27 places, all of Calamity's items, save, menu, the same world again: 18 minutes, no
+   errors, 2.1 GB at most.
    *Pass: a boss fight at 60 fps (30 at worst), memory steady for 30 minutes, save reopens.*
 5. **Touch.** `terraria/app/native/controls.m`: sticks and buttons that drive the virtual controller,
    shown only while playing; elsewhere a tap is a mouse click. The owner finds them intuitive.
@@ -149,6 +155,13 @@ Since then counted the way iOS does, without what is only a copy of a file (Cala
 |---|---|---|---|---|
 | Before | 2.9 GB | 2.4-2.6 GB | 2.6 GB | 2.2 GB |
 | With `Host/Cleanup.cs` | 2.2 GB | 1.8 GB | 2.0 GB | 2.2 GB |
+| ... and pictures packed until drawn | 1.6 GB | 1.1 GB | 1.4 GB | 1.5 GB |
+
+**The phone uses more than the tests**, because its art is real: without mods 1.5 GB at the menu and
+2.0 GB in a small world (from its log of December 24, before any of this), where the simulated iPhone
+has 0.45 GB at the menu. So Calamity needed about 3.8 GB, and iOS closed the app while its pictures
+loaded. `patch_fna3d.py` now keeps every picture packed (10,000 take 61 MB) until it is drawn, and
+packs it away again after two minutes unused, or three seconds when memory is very tight.
 
 What was in the way: .NET clears unused objects when it finds the time, and keeps the buffers that
 pictures are unpacked in for reuse, up to 64 MB each and one set per thread (620 MB when Calamity has
