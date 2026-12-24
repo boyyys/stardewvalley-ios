@@ -30,7 +30,7 @@ on:
         options: [macos-15-intel, macos-15, macos-26]
         default: macos-15-intel
       kit:
-        description: For app-mods, the number of the run that built the kit
+        description: For app-mods, the number of the run that built the kit; for the client, settings for Mono's memory cleanup (MONO_GC_PARAMS)
         type: string
         default: ''
       part:
@@ -250,9 +250,12 @@ jobs:
       - name: Use the iPhone app's graphics library (keeps pixel art at half size in memory)
         run: bash terraria-scout/client/build_fna3d.sh "$RUNNER_TEMP/w"
       - name: Start the client the iPhone way
+        env:
+          GC: ${{ inputs.kit }}
         run: |
           W="$RUNNER_TEMP/w"
           export MONO_ENV_OPTIONS=--full-aot-interp MONOMOD_DMDType=dynamicmethod TERRARIA_AOT_MODS="$W/modsaot" STANDIN_PLAY=1 CLIENT_LINES=150 STANDIN_INSET=79
+          [ -z "$GC" ] || export MONO_GC_PARAMS="$GC"
           if [ "${{ inputs.what }}" = client-mods-late ]; then echo '[]' > "$W/save/Mods/enabled.json"; export STANDIN_LATE_MODS=1; fi
           bash terraria-scout/client/run_client.sh "$W" "$W/dotnet-mono/dotnet" ${{ startsWith(inputs.what, 'client-mods') && 900 || 600 }} out-client/2-iphone-way
       - uses: actions/upload-artifact@v4
