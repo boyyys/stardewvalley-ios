@@ -92,7 +92,14 @@ a screen, and each boss only got 8 seconds, so not every attack was seen. For th
 2. **Title screen, no mods.** *Reached in the simulated iPhone on 2026-12-23, with stand-in pictures.
    First start on the real iPhone the same day: accepts the owner's Terraria, .NET, hooks and the
    graphics chip (OpenGL ES 3) work, then stopped at the music, because SDL allows one sound output on
-   iOS and Terraria opens two. Fixed in `build_fnalibs_ios.sh`; not tried on the phone yet.*
+   iOS and Terraria opens two. Fixed in `build_fnalibs_ios.sh`; that evening it reached the title
+   screen on the phone with real art and music, made a medium world in about 3.5 minutes, loaded it in
+   about 8 seconds and ran "very smooth".*
+   After that: new touch controls (`controls.m`, `controls_art.h`), the full map, and the game's own
+   interface moved in past the rounded corners and the island (`Host/Inset.cs`). Seen in the simulated
+   iPhone; not on the phone yet.
+   With Calamity, ARM Linux test, no real art: 3.1 GB at most (making a world), 2.4 GB in the world.
+   The phone allows 3.5 GB, so `pack.py --mods` asks for more; needs an installer that passes it on.
    Terraria is at 1.4.6.2 now, but tModLoader still checks for 1.4.5.8: `pack.py` uses the copy that
    Steam's console downloads (`download_depot 105600 105603 7648670563869725321`).
    Workflow "Terraria iOS":
