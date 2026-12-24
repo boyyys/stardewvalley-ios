@@ -83,6 +83,9 @@ long long app_memory(void) {
     return task_info(mach_task_self(), TASK_VM_INFO, (task_info_t)&info, &count) == KERN_SUCCESS ? (long long)info.phys_footprint : 0;
 }
 
+// What is left until that limit, in MB; 0 in the simulator, which has none.
+int app_memory_left(void) { return (int)(os_proc_available_memory() >> 20); }
+
 // The width that goes with this height on a screen held sideways, an even number.
 int app_screen_width(int height) {
     CGSize s = UIScreen.mainScreen.bounds.size;
@@ -144,7 +147,7 @@ static void watch_memory(void) {
     static double last = -1;
     CFAbsoluteTime start = CFAbsoluteTimeGetCurrent();
     timer = dispatch_source_create(DISPATCH_SOURCE_TYPE_TIMER, 0, 0, dispatch_get_global_queue(QOS_CLASS_UTILITY, 0));
-    dispatch_source_set_timer(timer, DISPATCH_TIME_NOW, 2 * NSEC_PER_SEC, NSEC_PER_SEC / 2);
+    dispatch_source_set_timer(timer, DISPATCH_TIME_NOW, NSEC_PER_SEC / 2, NSEC_PER_SEC / 10);
     dispatch_source_set_event_handler(timer, ^{
         double used = app_memory() / 1e9;
         if (fabs(used - last) < 0.1)
@@ -154,6 +157,10 @@ static void watch_memory(void) {
         fflush(stdout);
     });
     dispatch_resume(timer);
+    [NSNotificationCenter.defaultCenter addObserverForName:UIApplicationDidReceiveMemoryWarningNotification object:nil queue:nil usingBlock:^(NSNotification *n) {
+        printf("[app] %.0f s: iOS says that memory is low, %.1f GB used, %.1f GB left\n", CFAbsoluteTimeGetCurrent() - start, app_memory() / 1e9, os_proc_available_memory() / 1e9);
+        fflush(stdout);
+    }];
 }
 
 // Runs on the main thread, inside SDL's app.

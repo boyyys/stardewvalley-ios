@@ -144,6 +144,12 @@ public static class StandIn
 #if WITH_INSET
         // In the iPhone app its own launcher does this (terraria/app/Host).
         Inset.Update(int.TryParse(Environment.GetEnvironmentVariable("STANDIN_INSET"), out int inset) ? inset : 0);
+        if (frames % 30 == 0 && OperatingSystem.IsLinux())
+        {
+            int own = (int)Own();
+            ownPeak = Math.Max(ownPeak, own);
+            Cleanup.Check(own, 3200 - own);         // iOS allows 3500; Terraria's own pictures are missing here
+        }
 #endif
         Music(now);
         if (Main.menuMode != lastMenu)
@@ -165,9 +171,11 @@ public static class StandIn
         Say($"frame {frames}, menu {Main.menuMode}, in menu {Main.gameMenu}, splash {Main.showSplash}, " +
             $"{(frames - lastFrames) / Math.Max(0.001, now - lastReport):0} fps, slowest {slowest * 1000:0} ms, " +
             $"game's own work {(Cpu() - lastCpu) * 1000 / Math.Max(1, frames - lastFrames):0.0} ms per frame, " +
-            $"{(OperatingSystem.IsIOS() ? 0 : Process.GetCurrentProcess().WorkingSet64) / 1048576} MB, own {Own()} MB, .NET objects {GC.GetTotalMemory(false) / 1048576} MB, stand-ins: {string.Join(", ", made.Select(k => $"{k.Value} {k.Key}"))}");
+            $"{(OperatingSystem.IsIOS() ? 0 : Process.GetCurrentProcess().WorkingSet64) / 1048576} MB, own {Own()} MB, at most {ownPeak} MB, .NET objects {GC.GetTotalMemory(false) / 1048576} MB, stand-ins: {string.Join(", ", made.Select(k => $"{k.Value} {k.Key}"))}");
         (lastMenu, lastReport, lastFrames, slowest, lastCpu) = (Main.menuMode, now, frames, 0, Cpu());
     }
+
+    private static int ownPeak;
 
     // Memory that isn't just a copy of a file, in MB: about what iOS counts for its limit.
     private static long Own()

@@ -50,6 +50,8 @@ public static class TerrariaHost
         if (frame % 60 == 0)
             margin = app_inset_lines(720);
         Inset.Update(margin);
+        if (frame % 20 == 0)
+            Cleanup.Check((int)(app_memory() >> 20), app_memory_left());
         if (frame++ % 4 != 0)
             return;
         Keyboard((pressed & 64) != 0);
@@ -153,6 +155,7 @@ public static class TerrariaHost
     public static long Memory(System.Diagnostics.Process process) => app_memory();
     public static System.Diagnostics.Process[] NoProcesses() => Array.Empty<System.Diagnostics.Process>();
     [DllImport("libcoreclr")] private static extern long app_memory();
+    [DllImport("libcoreclr")] private static extern int app_memory_left();
 
     /// <summary>tModLoader opens links by starting the browser, which an app can't do on iOS.</summary>
     public static System.Diagnostics.Process? Open(string program, string arguments)

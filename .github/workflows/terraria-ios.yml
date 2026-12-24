@@ -34,9 +34,9 @@ on:
         type: string
         default: ''
       part:
-        description: For the app, both the kit and the test in the simulated iPhone, or only one
+        description: For the app, both the kit and the test in the simulated iPhone, or only one; test-mods is the test with Calamity and More Accessory Slots
         type: choice
-        options: [both, kit, test]
+        options: [both, kit, test, test-mods]
         default: both
 
 env:
@@ -46,7 +46,8 @@ env:
 
 jobs:
   app:
-    if: inputs.what == 'app'
+    needs: client-get-mods      # skipped unless the test is one with mods
+    if: ${{ always() && inputs.what == 'app' && (inputs.part != 'test-mods' || needs.client-get-mods.result == 'success') }}
     name: app-${{ matrix.os }}-${{ matrix.arch }}
     runs-on: ${{ inputs.mac }}
     timeout-minutes: 150
@@ -54,7 +55,7 @@ jobs:
       fail-fast: false
       matrix:
         # The simulated iPhone has the Mac's own kind of processor.
-        os: ${{ fromJSON(inputs.part == 'kit' && '["ios"]' || inputs.part == 'test' && '["iossimulator"]' || '["ios", "iossimulator"]') }}
+        os: ${{ fromJSON(inputs.part == 'kit' && '["ios"]' || startsWith(inputs.part, 'test') && '["iossimulator"]' || '["ios", "iossimulator"]') }}
         arch: [arm64, x64]
         exclude:
           - { os: ios, arch: x64 }
@@ -104,15 +105,20 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: bash terraria/app/test_pack.sh "$RUNNER_TEMP/tModLoader-iPhone-kit" "$RUNNER_TEMP/w" ipa
+      - uses: actions/download-artifact@v4
+        if: inputs.part == 'test-mods'
+        with:
+          name: client-mods
+          path: ${{ runner.temp }}/mods
       - name: Pack it with placeholder content
         if: matrix.os == 'iossimulator'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: bash terraria/app/test_pack.sh "$RUNNER_TEMP/tModLoader-iPhone-kit" "$RUNNER_TEMP/w"
+        run: bash terraria/app/test_pack.sh "$RUNNER_TEMP/tModLoader-iPhone-kit" "$RUNNER_TEMP/w" ${{ inputs.part == 'test-mods' && 'app "$RUNNER_TEMP/mods"' || '' }}
       - name: Start it in the simulated iPhone
         if: matrix.os == 'iossimulator'
-        timeout-minutes: 35
-        run: bash terraria/app/run_simulator.sh "$RUNNER_TEMP/w/tModLoader.app" 840 out-app
+        timeout-minutes: ${{ inputs.part == 'test-mods' && 65 || 35 }}
+        run: bash terraria/app/run_simulator.sh "$RUNNER_TEMP/w/tModLoader.app" ${{ inputs.part == 'test-mods' && 2700 || 840 }} out-app
       - uses: actions/upload-artifact@v4
         if: always() && matrix.os == 'iossimulator'
         with:
@@ -171,7 +177,7 @@ jobs:
           P
 
   client-get-mods:
-    if: startsWith(inputs.what, 'client-mods') || inputs.what == 'app-mods'
+    if: startsWith(inputs.what, 'client-mods') || inputs.what == 'app-mods' || (inputs.what == 'app' && inputs.part == 'test-mods')
     runs-on: ubuntu-latest      # Steam's download tool only runs on Intel
     timeout-minutes: 20
     steps:
