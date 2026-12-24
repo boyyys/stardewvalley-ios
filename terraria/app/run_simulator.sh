@@ -68,6 +68,7 @@ echo "refused writes: $(grep -c "is denied" "$LOGS/console.txt"), client.log: $(
 grep "\[music\]" "$LOGS/console.txt" | cut -c1-200
 grep -q "\[music\] plays" "$LOGS/console.txt" || { echo "music doesn't work"; exit 1; }
 grep -q "is denied" "$LOGS/console.txt" && { echo "it tries to write into the app"; exit 1; }
+grep -q "\[play\] stopped" "$LOGS/console.txt" && { echo "it didn't get through its practice game"; exit 1; }
 if [ -n "${LEFT:-}" ]; then
     grep -q "\[host\] in the background, saving" "$LOGS/console.txt" && grep -q "\[host\] back" "$LOGS/console.txt" &&
         ! grep -q "\[host\] not saved" "$LOGS/console.txt" || { echo "going to another app and back doesn't work"; exit 1; }

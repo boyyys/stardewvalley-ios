@@ -31,7 +31,7 @@ on:
         options: [macos-15-intel, macos-15, macos-26]
         default: macos-15-intel
       kit:
-        description: For app-mods, the number of the run that built the kit; for the client, extra settings such as MONO_GC_PARAMS=soft-heap-limit=1200m or STANDIN_WORLD=small (STANDIN_SOAK=1 PLAY_LIMIT=2400 is a long tour with every boss, NORMAL=1 also plays on normal .NET, NOWRAP=1 keeps all code of hooked methods in the interpreter)
+        description: For app-mods, the number of the run that built the kit; for the client, extra settings such as MONO_GC_PARAMS=soft-heap-limit=1200m or STANDIN_WORLD=small (STANDIN_SOAK=1 PLAY_LIMIT=2400 is a long tour with every boss, STANDIN_WORLDS=medium:1,large:2 NORMAL_LIMIT=1500 PLAY_LIMIT=3000 makes these worlds, NORMAL=1 also plays on normal .NET, NOWRAP=1 keeps all code of hooked methods in the interpreter)
         type: string
         default: ''
       part:
@@ -225,7 +225,7 @@ jobs:
           EXTRA: ${{ inputs.kit }}
         run: |
           for s in $EXTRA; do export "$s"; done
-          if [ -n "${NORMAL:-}" ]; then export STANDIN_PLAY=1 STANDIN_INSET=79 CLIENT_LINES=150; LIMIT=600; fi
+          if [ -n "${NORMAL:-}" ]; then export STANDIN_PLAY=1 STANDIN_INSET=79 CLIENT_LINES=150; LIMIT=${NORMAL_LIMIT:-600}; fi
           bash terraria-scout/client/run_client.sh "$RUNNER_TEMP/w" dotnet ${LIMIT:-${{ startsWith(inputs.what, 'client-mods') && 200 || 90 }}} out-client/1-normal
       - if: inputs.what == 'client-mods-heap'
         run: exit 1      # that was all

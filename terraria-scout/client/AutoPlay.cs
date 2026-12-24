@@ -126,6 +126,7 @@ public static class AutoPlay
                 return;
             case 1:
                 if (t < 3) return;
+                if (Worlds(now, say)) return;
                 Main.LoadWorlds();
                 if (Main.WorldList.Count > 0) { stage = 3; since = now; return; }
                 bool small = Environment.GetEnvironmentVariable("STANDIN_WORLD") == "small";
@@ -268,6 +269,43 @@ public static class AutoPlay
                 if (stage >= 20 && stage < 30) Tour(now, t, say);
                 return;
         }
+    }
+
+    // STANDIN_WORLDS=small:1,medium:2,large:3 (size:seed) only makes these worlds, one after the other,
+    // and tells which ones worked.
+    private static readonly string[] wantedWorlds = (Environment.GetEnvironmentVariable("STANDIN_WORLDS") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries);
+    private static int worldsMade = -1, worldsGood;
+    private static double worldSince;
+    private static bool Worlds(double now, Action<string> say)
+    {
+        if (wantedWorlds.Length == 0)
+            return false;
+        if (worldTask != null)
+        {
+            if (!worldTask.IsCompleted) return true;
+            Main.LoadWorlds();
+            bool good = Main.WorldList.Any(w => w.Name == "World" + worldsMade);
+            if (good) worldsGood++;
+            say($"[play] world {wantedWorlds[worldsMade]}: {(good ? "made" : "FAILED")} in {now - worldSince:0} s");
+            worldTask = null;
+        }
+        if (++worldsMade >= wantedWorlds.Length)
+        {
+            say($"[play] {worldsGood} of {wantedWorlds.Length} worlds made");
+            say("[play] finished");
+            stage = 98;
+            return true;
+        }
+        string[] spec = wantedWorlds[worldsMade].Split(':');
+        (Main.maxTilesX, Main.maxTilesY) = spec[0] switch { "small" => (4200, 1200), "large" => (8400, 2400), _ => (6400, 1800) };
+        Main.worldName = "World" + worldsMade;
+        Main.GameMode = 0;
+        Main.ActiveWorldFileData = WorldFile.CreateMetadata(Main.worldName, false, 0);
+        Main.ActiveWorldFileData.SetSeed(spec[1]);
+        Main.menuMode = 10;
+        worldSince = now;
+        worldTask = WorldGen.CreateNewWorld();
+        return true;
     }
 
     // STANDIN_SOAK=1: a long tour with everything on the screen. Each boss of Terraria and Calamity for
