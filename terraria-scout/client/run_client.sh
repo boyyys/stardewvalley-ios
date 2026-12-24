@@ -33,6 +33,11 @@ Xvfb :77 -screen 0 1280x720x24 >/dev/null 2>&1 & XPID=$!
 sleep 2
 cd "$TML"
 "$DOTNET" tModLoader.dll -nosteam -console -tmlsavedirectory "$W/save" > "$W/client.out" 2>&1 & PID=$!
+if [ -n "${CLIENT_HEAP:-}" ]; then
+    # Right after the mods have loaded, and again when it has settled.
+    for i in $(seq 1 150); do sleep 1; grep -q "memory cleanup, mods loaded" "$W/client.out" && break; done
+    grep "memory cleanup" "$W/client.out"; bash "$HERE/heap.sh" $PID "$W"
+fi
 for i in $(seq 1 $((SECONDS_MAX / 10))); do
     sleep 10
     # "Continue" on the message about the missing sound device, then "OK" on tModLoader's welcome;
