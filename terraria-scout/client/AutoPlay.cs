@@ -111,7 +111,7 @@ public static class AutoPlay
                 Main.worldName = "Test";
                 Main.GameMode = 0;
                 Main.ActiveWorldFileData = WorldFile.CreateMetadata("Test", false, 0);
-                Main.ActiveWorldFileData.SetSeed("1234");
+                Main.ActiveWorldFileData.SetSeed(Environment.GetEnvironmentVariable("STANDIN_SEED") ?? "1234");
                 Main.menuMode = 10;
                 worldTask = WorldGen.CreateNewWorld();
                 say($"[play] making a {(small ? "small" : "medium")} world");
