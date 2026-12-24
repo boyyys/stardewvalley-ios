@@ -127,6 +127,7 @@ public static class TerrariaHost
         if (shown) SDL_StartTextInput(); else SDL_StopTextInput();
     }
 
+    private static FieldInfo? writing;
     private static long lastTyping = -1000, lastSearchBox = -1000;
     private static int textKind, pressed;
     private static bool wanted, shown;
