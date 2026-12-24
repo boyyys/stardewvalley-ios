@@ -5,6 +5,7 @@
 // In the app: dotnet/ all .NET assemblies, game/Content tModLoader's own content,
 // game/Terraria the owner's Terraria (Content and program file), added by pack.py.
 #import <Foundation/Foundation.h>
+#import <MetricKit/MetricKit.h>
 #import <UIKit/UIKit.h>
 #include <dlfcn.h>
 #include <fcntl.h>
@@ -163,6 +164,23 @@ static void watch_memory(void) {
     }];
 }
 
+// When the app crashed, iOS hands over its report at the next start. It goes next to the logs,
+// where the owner can find it. (iOS writes none when it closed the app for using too much memory;
+// the last memory line of console-previous.txt shows that.)
+@interface CrashReports : NSObject <MXMetricManagerSubscriber>
+@end
+@implementation CrashReports
+- (void)didReceiveDiagnosticPayloads:(NSArray<MXDiagnosticPayload *> *)payloads {
+    for (MXDiagnosticPayload *p in payloads)
+        for (MXCrashDiagnostic *c in p.crashDiagnostics) {
+            printf("[app] an earlier crash: exception %s, code %s, signal %s, %s (see crash-report.json)\n", c.exceptionType.stringValue.UTF8String ?: "?",
+                c.exceptionCode.stringValue.UTF8String ?: "?", c.signal.stringValue.UTF8String ?: "?", c.terminationReason.UTF8String ?: "no reason given");
+            fflush(stdout);
+            [c.JSONRepresentation writeToFile:[g_logs stringByAppendingPathComponent:@"crash-report.json"] atomically:YES];
+        }
+}
+@end
+
 // Runs on the main thread, inside SDL's app.
 static int game_main(int argc, char *argv[]) {
     @autoreleasepool {
@@ -173,6 +191,8 @@ static int game_main(int argc, char *argv[]) {
         watch_memory();
         UIApplication.sharedApplication.idleTimerDisabled = YES;
         prepare_folders();
+        static CrashReports *reports;
+        [MXMetricManager.sharedManager addSubscriber:reports = [CrashReports new]];
 
         NSString *dir = [NSBundle.mainBundle.bundlePath stringByAppendingPathComponent:@"dotnet"];
         NSMutableArray *dlls = [NSMutableArray array];

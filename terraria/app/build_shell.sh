@@ -93,7 +93,7 @@ EXTRA=(); for f in "$NATIVE"/libbrotli*.a "$NATIVE"/libz.a; do [ -f "$f" ] && EX
     -framework Foundation -framework UIKit -framework Security -framework SystemConfiguration -framework CryptoKit \
     -framework CoreFoundation -framework OpenGLES -framework QuartzCore -framework Metal -framework CoreGraphics \
     -framework CoreAudio -framework AudioToolbox -framework AVFoundation -framework GameController -framework CoreMotion \
-    -framework CoreBluetooth -weak_framework CoreHaptics -framework Network -framework GSS -lc++ -lz -liconv
+    -framework CoreBluetooth -weak_framework MetricKit -weak_framework CoreHaptics -framework Network -framework GSS -lc++ -lz -liconv
 cp "$HERE/native/Info.plist" "$APP/Info.plist"; printf 'APPL????' > "$APP/PkgInfo"
 xcrun strip -S -x "$APP/ModLoaderApp" 2>/dev/null || true
 
