@@ -22,6 +22,7 @@ public static class AutoPlay
     private static Task? worldTask;
     private static IntPtr pad;
     private static int failures;
+    private static bool seaside;
     private static float startX, farthest, highest, startY;
     private static int startItem;
 
@@ -45,7 +46,13 @@ public static class AutoPlay
         });
         double b = Time(20, () => Terraria.GameContent.Liquid.LiquidRenderer.Instance.PrepareDraw(new Microsoft.Xna.Framework.Rectangle(x0 + 28, y0 + 26, 104, 52)));
         double c = Time(5, () => { for (int i = 0; i < 1000; i++) Collision.TileCollision(Main.LocalPlayer.position, new Microsoft.Xna.Framework.Vector2(1, 1), 20, 42); });
-        say($"[play] speed: light of 16800 tiles {a:0.0} ms, water of one screen {b:0.0} ms, 1000 collisions {c:0.0} ms");
+        // The same screen with the lower half full of water, at the ocean.
+        int sea = 60; while (sea < Main.maxTilesY - 100 && Main.tile[60, sea].LiquidAmount == 0) sea++;
+        var ocean = new Microsoft.Xna.Framework.Rectangle(45, sea - 26, 104, 52);
+        int wet = 0;
+        for (int x = ocean.Left; x < ocean.Right; x++) for (int y = ocean.Top; y < ocean.Bottom; y++) if (Main.tile[x, y].LiquidAmount > 0) wet++;
+        double d = Time(20, () => Terraria.GameContent.Liquid.LiquidRenderer.Instance.PrepareDraw(ocean));
+        say($"[play] speed: light of 16800 tiles {a:0.0} ms, water of one screen {b:0.0} ms, at the ocean {d:0.0} ms ({wet} tiles of water), 1000 collisions {c:0.0} ms");
     }
 
     [DllImport("SDL2")] private static extern int SDL_JoystickAttachVirtual(int type, int axes, int buttons, int hats);
@@ -266,6 +273,15 @@ public static class AutoPlay
                 if (t > 0.5) Button(6, false);
                 if (t < 2) return;
                 say($"[play] full map closed: {!Main.mapFullscreen}");
+                if (!seaside)
+                {
+                    seaside = true;
+                    int s = 60; while (s < Main.maxTilesY - 100 && Main.tile[120, s].LiquidAmount == 0) s++;
+                    Main.LocalPlayer.Teleport(new Microsoft.Xna.Framework.Vector2(120 * 16, s * 16 - 40), 1);
+                    say("[play] at the ocean");
+                    since = now + 25;                                   // long enough to see what a frame costs there
+                    return;
+                }
                 People(say);
                 if (Environment.GetEnvironmentVariable("STANDIN_SOAK") != "1")
                     say("[play] finished");

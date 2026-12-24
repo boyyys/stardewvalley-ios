@@ -248,6 +248,7 @@ jobs:
             ReLogic ReLogic.Content.Sources.ContentSource GetExtension assetName \
             FNA Microsoft.Xna.Framework.Content.ContentManager OpenStream assetName > "$W/keep.txt"
           case "${{ inputs.kit }}" in      # NOWRAP=1: hooked methods with all their code in the interpreter
+            *DRYWATER=1*) grep -v "Liquid\|oldDrawWater" terraria/app/hook-list.txt >> "$W/keep.txt";;   # liquids precompiled
             *NOWRAP=1*) cut -f1-4 terraria/app/hook-list.txt >> "$W/keep.txt";;
             *) cat terraria/app/hook-list.txt >> "$W/keep.txt";;
           esac
