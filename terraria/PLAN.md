@@ -65,11 +65,11 @@ a screen, and each boss only got 8 seconds, so not every attack was seen. For th
 | Part | From | State |
 |---|---|---|
 | .NET runtime | Stardew's iOS Mono build + `patch_mono_terraria.py` | runs on a real iPhone |
-| Precompiled code | CoreLib and System.* in the kit; tModLoader, FNA, ReLogic and the mods added by `pack.py` as `Frameworks/lib<name>.dylib` | works on ARM Linux; all but the mods also in the simulated iPhone |
+| Precompiled code | CoreLib and System.* in the kit; tModLoader, FNA, ReLogic and the mods added by `pack.py` as `Frameworks/lib<name>.dylib` | works on ARM Linux and in the simulated iPhone; without mods on a real one |
 | Hooks | `interphooks` | works, also in the simulated iPhone |
-| Graphics, sound, video | SDL2, FNA3D, FAudio, Theorafile | draws in the simulated iPhone, sound device opens; never run on a phone |
-| App shell, files, logs | `terraria/app/native/main.m`, `terraria/app/Host` | runs in the simulated iPhone |
-| Touch controls | `terraria/app/native/controls.m` | shown in the simulated iPhone, never touched by hand |
+| Graphics, sound, video | SDL2, FNA3D, FAudio, Theorafile | works on a real iPhone |
+| App shell, files, logs | `terraria/app/native/main.m`, `terraria/app/Host` | works on a real iPhone |
+| Touch controls | `terraria/app/native/controls.m` | works on a real iPhone |
 | Packing on the owner's Mac | `terraria/app/pack.py` | writes a complete iPhone file on GitHub's Macs in about a minute, with stand-ins for Terraria's files |
 
 ### Steps, each with a pass mark
@@ -98,8 +98,10 @@ a screen, and each boss only got 8 seconds, so not every attack was seen. For th
    After that: new touch controls (`controls.m`, `controls_art.h`), the full map, and the game's own
    interface moved in past the rounded corners and the island (`Host/Inset.cs`). Seen in the simulated
    iPhone; not on the phone yet.
-   With Calamity, ARM Linux test, no real art: 3.1 GB at most (making a world), 2.4 GB in the world.
-   The phone allows 3.5 GB, so `pack.py --mods` asks for more; needs an installer that passes it on.
+   The phone allows 3.5 GB; `pack.py --mods` asks for more, which needs an installer that passes it on
+   (Sideloadly doesn't; AltStore Classic does).
+   *Dec 24: `pack.py --mods` worked on the owner's Mac. On the phone the app closed when he switched the
+   three mods on; cause not known yet (no logs). Memory is the first suspect, see "Memory".*
    Terraria is at 1.4.6.2 now, but tModLoader still checks for 1.4.5.8: `pack.py` uses the copy that
    Steam's console downloads (`download_depot 105600 105603 7648670563869725321`).
    Workflow "Terraria iOS":
@@ -122,9 +124,14 @@ a screen, and each boss only got 8 seconds, so not every attack was seen. For th
    *Pass: 20 minutes in a new world, save, reopen.*
 4. **Calamity + More Accessory Slots.** *Rehearsed on ARM Linux* (`client-mods`): both load, medium
    world in 179 s, the Desert Scourge appears, 40 s of play. `pack.py --mods` adds them.
+   Switching them on in the running game (`client-mods-late`) works there, too. In the simulated iPhone
+   (`app`, part `test-mods`) the app starts with all three switched on and reaches the menu, on Intel
+   and on Apple chips; iOS counts 1.7 GB at most there.
    *Pass: a boss fight at 60 fps (30 at worst), memory steady for 30 minutes, save reopens.*
 5. **Touch.** `terraria/app/native/controls.m`: sticks and buttons that drive the virtual controller,
-   shown only while playing; elsewhere a tap is a mouse click. Not tried by hand yet.
+   shown only while playing; elsewhere a tap is a mouse click. The owner finds them intuitive.
+   The keyboard comes up by itself for names and chat; for the search box of the mod lists, which
+   takes text all the time, there is a keyboard button instead.
 
 ### Memory
 
@@ -135,6 +142,20 @@ iOS closes the app at about 3.5 GB. Measured on ARM Linux, blank stand-ins for T
 | No mods | 0.9 GB | 1.2 GB |
 | Calamity | 3.6 GB | - |
 | Calamity, pixel art kept at half size | 2.7 GB | 2.5 GB |
+
+Since then counted the way iOS does, without what is only a copy of a file (Calamity, half size):
+
+| | Highest, while the mods load | At the menu | Making a medium world | In it |
+|---|---|---|---|---|
+| Before | 2.9 GB | 2.4-2.6 GB | 2.6 GB | 2.2 GB |
+| With `Host/Cleanup.cs` | 2.2 GB | 1.8 GB | 2.0 GB | 2.2 GB |
+
+What was in the way: .NET clears unused objects when it finds the time, and keeps the buffers that
+pictures are unpacked in for reuse, up to 64 MB each and one set per thread (620 MB when Calamity has
+loaded; `client-mods-heap` lists such things). `Cleanup.cs` drops both while the mods load, when they
+have loaded and when the limit gets close; each time takes about 0.1 s. Terraria's own art comes on
+top on the phone. console.txt has a line for every change of 0.1 GB, and after a crash iOS's report is
+saved next to it at the next start (`crash-report.json`; none when iOS closed it for its memory).
 
 `terraria/scripts/patch_fna3d.py` stores a picture at half size when every 2 x 2 block has one colour,
 which is how Terraria's art is drawn: 96% of 10,000 pictures. It looks the same.
@@ -154,4 +175,4 @@ Step 1 and 2 decide whether the project works. Allow for several builds per step
 - The client needs a free Mac on GitHub to be tested as an app; at busy hours that takes a while.
 - One Calamity world generation step ("Irradiating one of the oceans") is about 10x slower than on
   a PC, 52-68 s. Cause not found; it only matters when making a world.
-- Small worlds crash in Calamity's ShimmerShrine step. Use medium or large.
+- Small worlds fail in Calamity's ShimmerShrine step, on normal .NET as well. Use medium or large.
