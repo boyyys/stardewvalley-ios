@@ -68,7 +68,7 @@ for lib in "${NETLIBS[@]}" "${GAMELIBS[@]}"; do
     xcrun nm -gU "$lib" 2>/dev/null | awk '$2 == "T" { print $3 }' | sed 's/^_//'
 done | grep -E '^(SystemNative_|CompressionNative_|Brotli(Encoder|Decoder)|AppleCryptoNative_|NetSecurityNative_|SDL_|FNA3D_|FAudio|FACT|F3DAudio|FAPO|XNA_|stb_vorbis_|tf_)' \
     > "$W/syms-all.txt"
-printf 'mono_interp_redirect_method\napp_frame\napp_actions\napp_inset_lines\napp_memory\napp_screen_width\n' >> "$W/syms-all.txt"
+printf 'mono_interp_redirect_method\napp_frame\napp_typing\napp_actions\napp_inset_lines\napp_memory\napp_screen_width\n' >> "$W/syms-all.txt"
 LC_ALL=C sort -u "$W/syms-all.txt" > "$W/syms.txt"
 {
     echo '#include <stddef.h>'

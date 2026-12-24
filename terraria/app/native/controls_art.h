@@ -225,6 +225,23 @@ static const char *const ICON_MINUS[14] = {
     "              ",
 };
 
+static const char *const ICON_KEYBOARD[14] = {
+    "              ",
+    "              ",
+    " kkkkkkkkkkkk ",
+    "kwwwwwwwwwwwwk",
+    "kwkkwkkwkkwkwk",
+    "kwwwwwwwwwwwwk",
+    "kwkwkkwkkwkkwk",
+    "kwwwwwwwwwwwwk",
+    "kWkkWkkkkWkkWk",
+    "kWWWWWWWWWWWWk",
+    " kkkkkkkkkkkk ",
+    "              ",
+    "              ",
+    "              ",
+};
+
 // 0xRRGGBB
 static unsigned icon_colour(char c) {
     switch (c) {

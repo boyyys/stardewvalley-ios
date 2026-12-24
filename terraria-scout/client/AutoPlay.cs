@@ -37,6 +37,32 @@ public static class AutoPlay
 
     private static void Next(double now) { stage++; since = now; }
 
+    // Before anything else: tModLoader's list of mods, long enough for a picture. With
+    // STANDIN_LATE_MODS=1 the mods are then switched on there, as a player can, instead of at the start.
+    private static double list = -1;
+    private static bool Mods(double now, Action<string> say)
+    {
+        const System.Reflection.BindingFlags hidden = System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic;
+        if (list == -2)
+            return false;
+        list = -2;
+        Main.menuMode = 10000;                                   // Interface.modsMenuID
+        Task.Delay(12000).ContinueWith(_ => Main.QueueMainThreadAction(() =>
+        {
+            if (Environment.GetEnvironmentVariable("STANDIN_LATE_MODS") != "1")
+            {
+                Main.menuMode = 0;
+                return;
+            }
+            say("[play] switching the mods on in the game");
+            var enable = typeof(ModLoader).GetMethod("EnableMod", hidden)!;
+            foreach (string mod in new[] { "CalamityModMusic", "CalamityMod", "MoreAccessories" })
+                enable.Invoke(null, new object[] { mod });
+            typeof(ModLoader).GetMethod("Reload", hidden, Type.EmptyTypes)!.Invoke(null, null);
+        }));
+        return true;
+    }
+
     public static void Frame(double now, Action<string> say)
     {
         try
@@ -60,6 +86,7 @@ public static class AutoPlay
             case 0:
                 if (Main.menuMode != 0 || Main.showSplash || !Main.gameMenu) { since = now; return; }
                 if (t < 5) return;
+                if (Mods(now, say)) { since = now; return; }
                 Main.LoadPlayers();
                 if (Main.PlayerList.Count == 0)
                 {

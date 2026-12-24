@@ -43,20 +43,17 @@ public static class TerrariaHost
         unsafe
         {
             float pinch = 1;
-            int pressed = app_actions(&pinch);
-            GameActions.Do(pressed, pinch);
+            int now = app_actions(&pinch);
+            GameActions.Do(now, pinch);
+            pressed |= now;
         }
         if (frame % 60 == 0)
             margin = app_inset_lines(720);
         Inset.Update(margin);
         if (frame++ % 4 != 0)
             return;
-        bool typing = Environment.TickCount64 - lastTyping < 400;
-        if (typing != keyboard)
-        {
-            keyboard = typing;
-            if (typing) SDL_StartTextInput(); else SDL_StopTextInput();
-        }
+        Keyboard((pressed & 64) != 0);
+        pressed = 0;
         inMenu ??= Flag("gameMenu");
         map ??= Flag("mapFullscreen");
         windows ??= new[] { Flag("playerInventory"), Flag("ingameOptionsWindow"), Flag("inFancyUI"), Flag("drawingPlayerChat") };
@@ -103,10 +100,38 @@ public static class TerrariaHost
             lastTyping = Environment.TickCount64;
     }
 
-    private static FieldInfo? writing;
+    /// <summary>Called by the search box of tModLoader's mod lists (UIInputTextField), which takes text
+    /// all the time it is on the screen, without being tapped.</summary>
+    public static void SearchBox() => lastSearchBox = Environment.TickCount64;
 
-    private static long lastTyping = -1000;
-    private static bool keyboard;
+    // The keyboard covers half of a phone's screen. It comes up by itself where the game waits for
+    // text (names, chat, signs), but not for a search box that is merely there. The button switches it
+    // on and off in both cases, and so does the keyboard's own Return key for off.
+    private static void Keyboard(bool tapped)
+    {
+        long now = Environment.TickCount64;
+        int kind = now - lastTyping > 400 ? 0 : now - lastSearchBox < 400 ? 1 : 2;
+        if (kind != textKind)
+        {
+            Console.WriteLine($"[host] text: {(kind == 0 ? "no" : kind == 1 ? "a search box, keyboard on request" : "yes, keyboard")}");
+            app_typing(textKind = kind);
+            wanted = kind == 2;
+        }
+        else if (shown && SDL_IsTextInputActive() == 0)
+            wanted = shown = false;                      // put away with Return
+        if (tapped && kind != 0)
+            wanted = !wanted;
+        if (wanted == shown)
+            return;
+        shown = wanted;
+        if (shown) SDL_StartTextInput(); else SDL_StopTextInput();
+    }
+
+    private static long lastTyping = -1000, lastSearchBox = -1000;
+    private static int textKind, pressed;
+    private static bool wanted, shown;
+    [DllImport("libcoreclr")] private static extern void app_typing(int now);
+    [DllImport("SDL2")] private static extern int SDL_IsTextInputActive();
     [DllImport("SDL2")] private static extern void SDL_StartTextInput();
     [DllImport("SDL2")] private static extern void SDL_StopTextInput();
 

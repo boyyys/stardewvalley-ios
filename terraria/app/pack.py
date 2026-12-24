@@ -188,6 +188,7 @@ EDITS = {
         "call:Terraria.Main::LoadSettings=HOST|TerrariaHost::ScreenSize",
         "after:Terraria.Main::LoadSettings=HOST|TerrariaHost::InterfaceSize",
         "call:Terraria.Main::HandleIME=HOST|TerrariaHost::Typing",
+        "call:Terraria.ModLoader.UI.UIInputTextField::DrawSelf=HOST|TerrariaHost::SearchBox",
         "adjust:Terraria.GameInput.PlayerInput::SetZoom_UI>Terraria.Main::screenWidth=HOST|Inset::Width",
         "adjust:Terraria.GameInput.PlayerInput::SetZoom_UI>Terraria.Main::mouseX=HOST|Inset::Mouse",
         "adjust:Terraria.GameInput.PlayerInput::SetZoom_UI>Terraria.Main::lastMouseX=HOST|Inset::Mouse",

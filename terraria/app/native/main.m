@@ -179,6 +179,7 @@ static int game_main(int argc, char *argv[]) {
         setenv("FNA3D_FORCE_DRIVER", "OpenGL", 1);
         setenv("FNA_GRAPHICS_ENABLE_HIGHDPI", "1", 0);
         setenv("SDL_ACCELEROMETER_AS_JOYSTICK", "0", 1);
+        setenv("SDL_RETURN_KEY_HIDES_IME", "1", 1);
         setenv("SDL_IOS_ORIENTATIONS", "LandscapeLeft LandscapeRight", 1);
         setenv("SDL_IOS_HIDE_HOME_INDICATOR", "2", 1);
 

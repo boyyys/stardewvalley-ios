@@ -98,7 +98,7 @@ static UIImageView *icon_view(const char *const *rows, CGFloat pixel) {
 
 // Done by the .NET side (Host/GameActions.cs): the game has no controller button for these. It has one
 // for the inventory, but that does other things while the pointer is on an item.
-enum { DO_HEAL = 1, DO_MANA = 2, DO_BUFF = 4, DO_ZOOM_IN = 8, DO_ZOOM_OUT = 16, DO_BAG = 32 };
+enum { DO_HEAL = 1, DO_MANA = 2, DO_BUFF = 4, DO_ZOOM_IN = 8, DO_ZOOM_OUT = 16, DO_BAG = 32, DO_KEYBOARD = 64 };
 #define ACTION 200   // one of these instead of a button: ACTION + DO_...
 static int g_pressed, g_held;
 static float g_pinch = 1;
@@ -205,12 +205,13 @@ CGFloat app_inset(void) {
 
 @interface ControlsView : UIView <UIGestureRecognizerDelegate>
 @property (nonatomic) int state;   // see app_frame
+@property (nonatomic) BOOL typing; // see app_typing
 @end
 
 @implementation ControlsView {
     NSArray<UIView *> *_playing, *_onMap;
     PadStick *_move, *_aim;
-    PadButton *_jump, *_bag, *_map, *_hook, *_mount, *_previous, *_next, *_smart, *_heal, *_mana, *_buff, *_zoomIn, *_zoomOut;
+    PadButton *_jump, *_bag, *_map, *_hook, *_mount, *_previous, *_next, *_smart, *_heal, *_mana, *_buff, *_zoomIn, *_zoomOut, *_keyboard;
 }
 - (instancetype)initWithFrame:(CGRect)frame {
     self = [super initWithFrame:frame];
@@ -231,6 +232,9 @@ CGFloat app_inset(void) {
     _buff = [[PadButton alloc] initWithIcon:ICON_BUFF button:ACTION + DO_BUFF diameter:44 pixel:1.8];
     _zoomIn = [[PadButton alloc] initWithIcon:ICON_PLUS button:ACTION + DO_ZOOM_IN diameter:52 pixel:2.2];
     _zoomOut = [[PadButton alloc] initWithIcon:ICON_MINUS button:ACTION + DO_ZOOM_OUT diameter:52 pixel:2.2];
+    _keyboard = [[PadButton alloc] initWithIcon:ICON_KEYBOARD button:ACTION + DO_KEYBOARD diameter:52 pixel:2.2];
+    _keyboard.hidden = YES;
+    [self addSubview:_keyboard];
     _playing = @[_move, _aim, _jump, _hook, _mount, _smart, _previous, _next, _heal, _mana, _buff];
     _onMap = @[_zoomIn, _zoomOut];
     for (UIView *v in [[_playing arrayByAddingObjectsFromArray:_onMap] arrayByAddingObjectsFromArray:@[_bag, _map]])
@@ -259,6 +263,7 @@ CGFloat app_inset(void) {
     _zoomOut.center = CGPointMake(r - 24, h - 56);
     // Right of the hotbar (the inventory is wider), and left of the minimap.
     _bag.center = CGPointMake(inset + (_state == 2 ? 600 : 463) * pt + 34, 34);
+    _keyboard.center = CGPointMake(r - 26, 40);
     _map.center = CGPointMake(w - inset - 292 * pt - 32, 90 * pt + 24);
 }
 - (void)setState:(int)state {
@@ -272,6 +277,11 @@ CGFloat app_inset(void) {
     _bag.closes = state == 2;
     _map.closes = state == 3;
     [self setNeedsLayout];
+}
+- (void)setTyping:(BOOL)typing {
+    if (_typing != typing)
+        [self show:@[_keyboard] when:typing];
+    _typing = typing;
 }
 - (void)show:(NSArray<UIView *> *)views when:(BOOL)visible {
     for (UIView *v in views) {
@@ -311,8 +321,8 @@ int app_inset_lines(int height) {
 }
 
 // playing: 0 menus, 1 in the world, 2 the inventory or another window is open, 3 the full map is open
+static ControlsView *controls;
 void app_frame(int playing) {
-    static ControlsView *controls;
     if (!controls) {
         UIWindow *window = nil;
         for (UIWindow *w in UIApplication.sharedApplication.windows)
@@ -335,3 +345,6 @@ void app_frame(int playing) {
     }
     controls.state = g_pad ? playing : 0;
 }
+
+// Whether the game takes text now: shows the button that brings up the keyboard and puts it away.
+void app_typing(int now) { controls.typing = now != 0; }
