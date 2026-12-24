@@ -5,6 +5,8 @@ name: Terraria iOS (tModLoader port, work in progress)
 #  app        the iPhone app: the kit that terraria/app/pack.py turns into the finished app on the
 #             owner's Mac (no game code in it), and a test of all of that in the simulated iPhone
 #             with placeholder content
+#  app-mods   pack.py --mods on a Mac, with a kit that is already built and the real mods from the
+#             Steam Workshop, up to the finished .ipa; everything is deleted with the machine
 #  phonetest  a small app that checks, on a real iPhone, everything the port relies on:
 #             precompiled and interpreted code together, MonoMod hooks, a mod loaded from memory,
 #             threads and memory cleanup, and speed (terraria/phonetest, no game or mod files).
@@ -19,13 +21,17 @@ on:
     inputs:
       what:
         type: choice
-        options: [phonetest, audit, client, client-mods, app]
+        options: [phonetest, audit, client, client-mods, app, app-mods]
         default: phonetest
       mac:
         description: Kind of Mac for the app (GitHub is often out of one or the other)
         type: choice
         options: [macos-15-intel, macos-15, macos-26]
         default: macos-15-intel
+      kit:
+        description: For app-mods, the number of the run that built the kit
+        type: string
+        default: ''
       part:
         description: For the app, both the kit and the test in the simulated iPhone, or only one
         type: choice
@@ -113,6 +119,30 @@ jobs:
           path: out-app/
           retention-days: 7
 
+  app-mods:
+    if: inputs.what == 'app-mods'
+    needs: client-get-mods
+    runs-on: ${{ inputs.mac }}
+    timeout-minutes: 90
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - uses: actions/download-artifact@v4
+        with:
+          name: client-mods
+          path: ${{ runner.temp }}/mods
+      - name: Pack the iPhone version with the mods
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download ${{ inputs.kit }} -R "$GITHUB_REPOSITORY" -n tModLoader-iPhone-kit -D "$RUNNER_TEMP/kit"
+          bash terraria/app/test_pack.sh "$RUNNER_TEMP/kit" "$RUNNER_TEMP/w" ipa "$RUNNER_TEMP/mods"
+
   audit:
     if: inputs.what == 'audit'
     runs-on: ubuntu-latest
@@ -140,7 +170,7 @@ jobs:
           P
 
   client-get-mods:
-    if: inputs.what == 'client-mods'
+    if: inputs.what == 'client-mods' || inputs.what == 'app-mods'
     runs-on: ubuntu-latest      # Steam's download tool only runs on Intel
     timeout-minutes: 20
     steps:

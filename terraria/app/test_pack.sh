@@ -2,7 +2,7 @@
 # Runs pack.py on GitHub the way the owner's Mac will, but with placeholder content and the test
 # library of terraria-scout/client, since there is no Terraria here. The result is deleted with
 # the machine: it holds tModLoader's precompiled code.
-# Usage: test_pack.sh <kit dir> <work dir> [ipa]
+# Usage: test_pack.sh <kit dir> <work dir> [ipa] [folder with the .tmod files]
 # With "ipa" pack.py also downloads tModLoader itself and writes the .ipa file, as for the owner.
 set -euo pipefail
 KIT="$(cd "$1" && pwd)"; W="$(mkdir -p "$2" && cd "$2" && pwd)"
@@ -27,6 +27,13 @@ export DEVELOPER_DIR=/Library/Developer/CommandLineTools   # only what the owner
 /usr/bin/python3 --version
 OUT="$W/tModLoader.app"; GET=(--test-tml "$TML")
 [ "${3:-}" = ipa ] && { OUT="$W/tModLoader-personal.ipa"; GET=(); }
+if [ -n "${4:-}" ]; then      # where Steam puts the mods the owner subscribed to
+    SHOP="$HOME/Library/Application Support/Steam/steamapps/workshop/content/1281930"
+    for m in 2824688072:CalamityMod 2824688266:CalamityModMusic 2825583251:MoreAccessories; do
+        mkdir -p "$SHOP/${m%%:*}/2026.10"; cp "$4/${m##*:}.tmod" "$SHOP/${m%%:*}/2026.10/"
+    done
+    GET+=(--mods)
+fi
 /usr/bin/python3 "$KIT/pack.py" --test-content "$W/Terraria" ${GET[@]+"${GET[@]}"} --test-library "$W/standin/standin.dll" \
     --test-keep "$W/keep.txt" --out "$OUT" \
     --test-edit "call:Terraria.Program::RunGame=TESTLIB|StandIn::Early" \
@@ -47,6 +54,11 @@ if [ "${3:-}" = ipa ]; then
     done
     for f in "$W"/tModLoader.app/Frameworks/*.dylib; do codesign --verify "$f"; done
     for n in tModLoader FNA ReLogic TerrariaHost; do test -s "$W/tModLoader.app/Frameworks/lib$n.dylib"; done
+    if [ -n "${4:-}" ]; then
+        test -s "$W/tModLoader.app/Frameworks/libCalamityMod.dylib"
+        ls -l "$W/tModLoader.app/game/Mods"; cat "$W/tModLoader.app/game/Mods/enabled.json"; echo
+        du -sh "$W/tModLoader.app"; ls -l "$W/tModLoader.app/Frameworks/"*Calamity* "$W/tModLoader.app/Frameworks/"*Accessor*
+    fi
     codesign -d --entitlements - "$W/tModLoader.app/ModLoaderApp" 2>&1 | grep -c "increased-memory-limit"
     echo "THE IPHONE FILE IS COMPLETE"
 fi
