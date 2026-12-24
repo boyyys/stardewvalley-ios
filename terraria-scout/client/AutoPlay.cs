@@ -21,6 +21,7 @@ public static class AutoPlay
     private static double since;
     private static Task? worldTask;
     private static IntPtr pad;
+    private static int failures;
     private static float startX, farthest, highest, startY;
     private static int startItem;
 
@@ -135,7 +136,7 @@ public static class AutoPlay
                 Main.worldName = "Test";
                 Main.GameMode = 0;
                 Main.ActiveWorldFileData = WorldFile.CreateMetadata("Test", false, 0);
-                Main.ActiveWorldFileData.SetSeed(Environment.GetEnvironmentVariable("STANDIN_SEED") ?? "1234");
+                Main.ActiveWorldFileData.SetSeed((int.Parse(Environment.GetEnvironmentVariable("STANDIN_SEED") ?? "1234") + failures).ToString());
                 Main.menuMode = 10;
                 worldTask = WorldGen.CreateNewWorld();
                 say($"[play] making a {(small ? "small" : "medium")} world");
@@ -144,8 +145,15 @@ public static class AutoPlay
             case 2:
                 if (!worldTask!.IsCompleted) return;
                 if (worldTask.IsFaulted) throw worldTask.Exception!;
-                say($"[play] world made in {t:0} s");
                 Main.LoadWorlds();
+                if (Main.WorldList.Count == 0 && ++failures < 4)
+                {
+                    // Calamity gives up on some seeds, on any computer. Once more, as a player would.
+                    say($"[play] no world after {t:0} s, trying another seed");
+                    stage = 1; since = now;
+                    return;
+                }
+                say($"[play] world made in {t:0} s");
                 Next(now);
                 return;
             case 3:
