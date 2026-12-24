@@ -24,6 +24,29 @@ public static class AutoPlay
     private static float startX, farthest, highest, startY;
     private static int startItem;
 
+    // How long the parts of drawing take that run for every tile and that Calamity changes.
+    private static void Speed(Action<string> say)
+    {
+        int x0 = (int)(Main.LocalPlayer.Center.X / 16) - 80, y0 = (int)(Main.LocalPlayer.Center.Y / 16) - 52;
+        double Time(int times, Action a)
+        {
+            a();
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            for (int i = 0; i < times; i++) a();
+            return watch.Elapsed.TotalMilliseconds / times;
+        }
+        var light = new Terraria.Graphics.Light.TileLightScanner();
+        double a = Time(5, () =>
+        {
+            for (int x = x0; x < x0 + 160; x++)
+                for (int y = y0; y < y0 + 105; y++)
+                    light.GetTileLight(x, y, out Microsoft.Xna.Framework.Vector3 _);
+        });
+        double b = Time(20, () => Terraria.GameContent.Liquid.LiquidRenderer.Instance.PrepareDraw(new Microsoft.Xna.Framework.Rectangle(x0 + 28, y0 + 26, 104, 52)));
+        double c = Time(5, () => { for (int i = 0; i < 1000; i++) Collision.TileCollision(Main.LocalPlayer.position, new Microsoft.Xna.Framework.Vector2(1, 1), 20, 42); });
+        say($"[play] speed: light of 16800 tiles {a:0.0} ms, water of one screen {b:0.0} ms, 1000 collisions {c:0.0} ms");
+    }
+
     [DllImport("SDL2")] private static extern int SDL_JoystickAttachVirtual(int type, int axes, int buttons, int hats);
     [DllImport("SDL2")] private static extern int SDL_NumJoysticks();
     [DllImport("SDL2")] private static extern int SDL_JoystickIsVirtual(int index);
@@ -153,6 +176,7 @@ public static class AutoPlay
                 return;
             case 5:
                 if (t < 8) return;                                      // let the player land
+                Speed(say);
                 startX = farthest = Main.LocalPlayer.position.X; startY = highest = Main.LocalPlayer.position.Y;
                 startItem = Main.LocalPlayer.selectedItem;
                 Axis(0, 1);                                             // left stick: right

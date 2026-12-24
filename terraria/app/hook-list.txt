@@ -3,126 +3,140 @@ System.Diagnostics.StackTrace	System.Diagnostics.StackTraceSymbols	GetSourceLine
 System.Net.Http	System.Net.Http.HttpConnectionPoolManager	SendAsyncCore	System.Net.Http.HttpRequestMessage,System.Uri,System.Boolean,System.Boolean,System.Boolean,System.Threading.CancellationToken
 System.Private.CoreLib	System.Diagnostics.StackTrace	CaptureStackTrace	System.Int32,System.Boolean,System.Exception
 System.Private.CoreLib	System.Runtime.Loader.AssemblyLoadContext	ValidateAssemblyNameWithSimpleName	System.Reflection.Assembly,System.String
-tModLoader	Terraria.Collision	SolidCollision	Microsoft.Xna.Framework.Vector2,System.Int32,System.Int32
-tModLoader	Terraria.Collision	SolidCollision	Microsoft.Xna.Framework.Vector2,System.Int32,System.Int32,System.Boolean
-tModLoader	Terraria.Collision	TileCollision	Microsoft.Xna.Framework.Vector2,Microsoft.Xna.Framework.Vector2,System.Int32,System.Int32,System.Boolean,System.Boolean,System.Int32
-tModLoader	Terraria.DataStructures.PlayerDrawLayers	DrawHeldProj	Terraria.DataStructures.PlayerDrawSet,Terraria.Projectile
-tModLoader	Terraria.DataStructures.PlayerDrawLayers	DrawPlayer_03_PortableStool	Terraria.DataStructures.PlayerDrawSet&
-tModLoader	Terraria.DataStructures.PlayerDrawLayers	DrawPlayer_12_Skin	Terraria.DataStructures.PlayerDrawSet&
-tModLoader	Terraria.DataStructures.PlayerDrawLayers	DrawPlayer_12_SkinComposite_BackArmShirt	Terraria.DataStructures.PlayerDrawSet&
-tModLoader	Terraria.DataStructures.PlayerDrawLayers	DrawPlayer_13_Leggings	Terraria.DataStructures.PlayerDrawSet&
-tModLoader	Terraria.DataStructures.PlayerDrawLayers	DrawPlayer_17_Torso	Terraria.DataStructures.PlayerDrawSet&
-tModLoader	Terraria.DataStructures.PlayerDrawLayers	DrawPlayer_21_Head	Terraria.DataStructures.PlayerDrawSet&
-tModLoader	Terraria.DataStructures.PlayerDrawLayers	DrawPlayer_28_ArmOverItem	Terraria.DataStructures.PlayerDrawSet&
-tModLoader	Terraria.GameContent.Bestiary.BestiaryDatabaseNPCsPopulator	AddEmptyEntries_CrittersAndEnemies_Automated	
-tModLoader	Terraria.GameContent.Bestiary.NPCWasNearPlayerTracker	ScanWorldForFinds	
-tModLoader	Terraria.GameContent.Drawing.TileDrawing	Draw	System.Boolean,System.Boolean,System.Boolean,System.Int32
-tModLoader	Terraria.GameContent.Drawing.TileDrawing	DrawBasicTile	Microsoft.Xna.Framework.Vector2,Microsoft.Xna.Framework.Vector2,System.Int32,System.Int32,Terraria.DataStructures.TileDrawInfo,Microsoft.Xna.Framework.Rectangle,Microsoft.Xna.Framework.Vector2
+tModLoader	Terraria.Collision	SolidCollision	Microsoft.Xna.Framework.Vector2,System.Int32,System.Int32	wrap
+tModLoader	Terraria.Collision	SolidCollision	Microsoft.Xna.Framework.Vector2,System.Int32,System.Int32,System.Boolean	wrap
+tModLoader	Terraria.Collision	TileCollision	Microsoft.Xna.Framework.Vector2,Microsoft.Xna.Framework.Vector2,System.Int32,System.Int32,System.Boolean,System.Boolean,System.Int32	wrap
+tModLoader	Terraria.DataStructures.PlayerDrawLayers	DrawHeldProj	Terraria.DataStructures.PlayerDrawSet,Terraria.Projectile	wrap
+tModLoader	Terraria.DataStructures.PlayerDrawLayers	DrawPlayer_03_PortableStool	Terraria.DataStructures.PlayerDrawSet&	wrap
+tModLoader	Terraria.DataStructures.PlayerDrawLayers	DrawPlayer_12_Skin	Terraria.DataStructures.PlayerDrawSet&	wrap
+tModLoader	Terraria.DataStructures.PlayerDrawLayers	DrawPlayer_12_SkinComposite_BackArmShirt	Terraria.DataStructures.PlayerDrawSet&	wrap
+tModLoader	Terraria.DataStructures.PlayerDrawLayers	DrawPlayer_13_Leggings	Terraria.DataStructures.PlayerDrawSet&	wrap
+tModLoader	Terraria.DataStructures.PlayerDrawLayers	DrawPlayer_17_Torso	Terraria.DataStructures.PlayerDrawSet&	wrap
+tModLoader	Terraria.DataStructures.PlayerDrawLayers	DrawPlayer_21_Head	Terraria.DataStructures.PlayerDrawSet&	wrap
+tModLoader	Terraria.DataStructures.PlayerDrawLayers	DrawPlayer_28_ArmOverItem	Terraria.DataStructures.PlayerDrawSet&	wrap
+tModLoader	Terraria.GameContent.Bestiary.BestiaryDatabaseNPCsPopulator	AddEmptyEntries_CrittersAndEnemies_Automated		wrap
+tModLoader	Terraria.GameContent.Bestiary.NPCWasNearPlayerTracker	ScanWorldForFinds		wrap
+tModLoader	Terraria.GameContent.Drawing.TileDrawing	Draw	System.Boolean,System.Boolean,System.Boolean,System.Int32	wrap
+tModLoader	Terraria.GameContent.Drawing.TileDrawing	DrawBasicTile	Microsoft.Xna.Framework.Vector2,Microsoft.Xna.Framework.Vector2,System.Int32,System.Int32,Terraria.DataStructures.TileDrawInfo,Microsoft.Xna.Framework.Rectangle,Microsoft.Xna.Framework.Vector2	wrap
+tModLoader	Terraria.GameContent.Drawing.TileDrawing	DrawPartialLiquid	bool,Tile,Vector2,Rectangle,int,VertexColors
 tModLoader	Terraria.GameContent.Drawing.TileDrawing	DrawSingleTile	Terraria.DataStructures.TileDrawInfo,System.Boolean,System.Int32,Microsoft.Xna.Framework.Vector2,Microsoft.Xna.Framework.Vector2,System.Int32,System.Int32
+tModLoader	Terraria.GameContent.Drawing.TileDrawing	DrawTiles_GetLightOverride	int,int,Tile,ushort,short,short,Color	wrap
 tModLoader	Terraria.GameContent.Drawing.TileDrawing	DrawTrees	
+tModLoader	Terraria.GameContent.Drawing.TileDrawing	EmitLiquidDrops	int,int,Tile,ushort
 tModLoader	Terraria.GameContent.Drawing.WallDrawing	DrawWalls	
-tModLoader	Terraria.GameContent.Events.MoonlordDeathDrama	RequestLight	System.Single,Microsoft.Xna.Framework.Vector2
+tModLoader	Terraria.GameContent.Events.MoonlordDeathDrama	RequestLight	System.Single,Microsoft.Xna.Framework.Vector2	wrap
 tModLoader	Terraria.GameContent.Events.Sandstorm	HasSufficientWind	
-tModLoader	Terraria.GameContent.ItemDropRules.CommonCode	ModifyItemDropFromNPC	Terraria.NPC,System.Int32
-tModLoader	Terraria.GameContent.ShimmerTransforms	IsItemTransformLocked	System.Int32
-tModLoader	Terraria.GameContent.ShopHelper	ProcessMood	Terraria.Player,Terraria.NPC
-tModLoader	Terraria.GameContent.UI.Elements.AWorldListItem	GetDifficulty	System.String&,Microsoft.Xna.Framework.Color&
+tModLoader	Terraria.GameContent.ItemDropRules.CommonCode	ModifyItemDropFromNPC	Terraria.NPC,System.Int32	wrap
+tModLoader	Terraria.GameContent.Liquid.LiquidRenderer	DrawNormalLiquids	SpriteBatch,Vector2,int,float,bool
+tModLoader	Terraria.GameContent.Liquid.LiquidRenderer	InternalPrepareDraw	Rectangle
+tModLoader	Terraria.GameContent.ShimmerTransforms	IsItemTransformLocked	System.Int32	wrap
+tModLoader	Terraria.GameContent.ShopHelper	ProcessMood	Terraria.Player,Terraria.NPC	wrap
+tModLoader	Terraria.GameContent.UI.Elements.AWorldListItem	GetDifficulty	System.String&,Microsoft.Xna.Framework.Color&	wrap
 tModLoader	Terraria.GameContent.UI.States.UIWorldCreation	AddWorldSizeOptions	Terraria.UI.UIElement,System.Single,Terraria.UI.UIElement+MouseEvent,System.String,System.Single
 tModLoader	Terraria.GameContent.UI.States.UIWorldCreation	SetDefaultOptions	
-tModLoader	Terraria.GameInput.PlayerInput	SetZoom_MouseInWorld	
+tModLoader	Terraria.GameInput.PlayerInput	SetZoom_MouseInWorld		wrap
 tModLoader	Terraria.Graphics.CameraModifiers.PunchCameraModifier	Update	Terraria.Graphics.CameraModifiers.CameraInfo&
-tModLoader	Terraria.Graphics.Effects.OverlayManager	Draw	Microsoft.Xna.Framework.Graphics.SpriteBatch,Terraria.Graphics.Effects.RenderLayers,System.Boolean
-tModLoader	Terraria.Graphics.Light.LightingEngine	UpdateLightDecay	
-tModLoader	Terraria.Graphics.Renderers.LegacyPlayerRenderer	DrawPlayer	Terraria.Graphics.Camera,Terraria.Player,Microsoft.Xna.Framework.Vector2,System.Single,Microsoft.Xna.Framework.Vector2,System.Single,System.Single
-tModLoader	Terraria.Item	AffixName	
-tModLoader	Terraria.Item	CanFillEmptyAmmoSlot	
-tModLoader	Terraria.Item	GetShimmered	
+tModLoader	Terraria.Graphics.Effects.OverlayManager	Draw	Microsoft.Xna.Framework.Graphics.SpriteBatch,Terraria.Graphics.Effects.RenderLayers,System.Boolean	wrap
+tModLoader	Terraria.Graphics.Light.LightingEngine	UpdateLightDecay		wrap
+tModLoader	Terraria.Graphics.Light.TileLightScanner	GetTileLight	int,int,Vector3	wrap
+tModLoader	Terraria.Graphics.Renderers.LegacyPlayerRenderer	DrawPlayer	Terraria.Graphics.Camera,Terraria.Player,Microsoft.Xna.Framework.Vector2,System.Single,Microsoft.Xna.Framework.Vector2,System.Single,System.Single	wrap
+tModLoader	Terraria.Graphics.Renderers.LegacyPlayerRenderer	DrawPlayerInternal	Camera,Player,Vector2,float,Vector2,float,float,float,bool	wrap
+tModLoader	Terraria.Item	AffixName		wrap
+tModLoader	Terraria.Item	CanFillEmptyAmmoSlot		wrap
+tModLoader	Terraria.Item	GetShimmered		wrap
+tModLoader	Terraria.Item	MoveInWorld	float,float,Vector2,int
 tModLoader	Terraria.Item	Prefix	System.Int32
 tModLoader	Terraria.Item	TryGetPrefixStatMultipliersForItem	System.Int32,System.Single&,System.Single&,System.Single&,System.Single&,System.Single&,System.Single&,System.Int32&
-tModLoader	Terraria.Main	CheckMonoliths	
-tModLoader	Terraria.Main	DamageVar	System.Single,System.Int32,System.Single
+tModLoader	Terraria.Main	CheckMonoliths		wrap
+tModLoader	Terraria.Main	DamageVar	System.Single,System.Int32,System.Single	wrap
 tModLoader	Terraria.Main	DoDraw	Microsoft.Xna.Framework.GameTime
-tModLoader	Terraria.Main	DoDraw_DrawNPCsOverTiles	
-tModLoader	Terraria.Main	DoDraw_Tiles_Solid	
-tModLoader	Terraria.Main	DrawBackgroundBlackFill	
+tModLoader	Terraria.Main	DoDraw_DrawNPCsOverTiles		wrap
+tModLoader	Terraria.Main	DoDraw_Tiles_Solid		wrap
+tModLoader	Terraria.Main	DrawBackgroundBlackFill		wrap
 tModLoader	Terraria.Main	DrawBlack	System.Boolean
-tModLoader	Terraria.Main	DrawCursor	Microsoft.Xna.Framework.Vector2,System.Boolean
-tModLoader	Terraria.Main	DrawDust	
-tModLoader	Terraria.Main	DrawInfernoRings	
+tModLoader	Terraria.Main	DrawCursor	Microsoft.Xna.Framework.Vector2,System.Boolean	wrap
+tModLoader	Terraria.Main	DrawDust		wrap
+tModLoader	Terraria.Main	DrawInfernoRings		wrap
 tModLoader	Terraria.Main	DrawInfoAccs	
-tModLoader	Terraria.Main	DrawInfoAccs_AdjustInfoTextColorsForNPC	Terraria.NPC,Microsoft.Xna.Framework.Color&,Microsoft.Xna.Framework.Color&
-tModLoader	Terraria.Main	DrawNPC	System.Int32,System.Boolean
-tModLoader	Terraria.Main	DrawPendingMouseText	
-tModLoader	Terraria.Main	DrawPlayers_AfterProjectiles	
-tModLoader	Terraria.Main	DrawProjectiles	
-tModLoader	Terraria.Main	HoverOverNPCs	Microsoft.Xna.Framework.Rectangle
-tModLoader	Terraria.Main	SortDrawCacheWorms	
-tModLoader	Terraria.Main	UpdateAudio_DecideOnNewMusic	
-tModLoader	Terraria.Main	UpdateAudio_DecideOnTOWMusic	
+tModLoader	Terraria.Main	DrawInfoAccs_AdjustInfoTextColorsForNPC	Terraria.NPC,Microsoft.Xna.Framework.Color&,Microsoft.Xna.Framework.Color&	wrap
+tModLoader	Terraria.Main	DrawNPC	System.Int32,System.Boolean	wrap
+tModLoader	Terraria.Main	DrawPendingMouseText		wrap
+tModLoader	Terraria.Main	DrawPlayers_AfterProjectiles		wrap
+tModLoader	Terraria.Main	DrawProjectiles		wrap
+tModLoader	Terraria.Main	DrawSunAndMoon	SceneArea,Color,Color,float	wrap
+tModLoader	Terraria.Main	DrawTiles	bool,bool,bool,int	wrap
+tModLoader	Terraria.Main	DrawWalls		wrap
+tModLoader	Terraria.Main	EnsureRenderTargetContent		wrap
+tModLoader	Terraria.Main	HoverOverNPCs	Microsoft.Xna.Framework.Rectangle	wrap
+tModLoader	Terraria.Main	SortDrawCacheWorms		wrap
+tModLoader	Terraria.Main	UpdateAudio_DecideOnNewMusic		wrap
+tModLoader	Terraria.Main	UpdateAudio_DecideOnTOWMusic		wrap
 tModLoader	Terraria.Main	UpdateTime	
-tModLoader	Terraria.Main	UpdateTime_SpawnTownNPCs	
+tModLoader	Terraria.Main	UpdateTime_SpawnTownNPCs		wrap
 tModLoader	Terraria.Main	UpdateTime_StartNight	System.Boolean&
+tModLoader	Terraria.Main	oldDrawWater	bool,int,float
 tModLoader	Terraria.Map.MapHelper	CreateMapTile	System.Int32,System.Int32,System.Byte
 tModLoader	Terraria.ModLoader.LocalizationLoader	ExtractLocalizationFiles	System.String
-tModLoader	Terraria.NPC	ApplyTileCollision	System.Boolean,Microsoft.Xna.Framework.Vector2,System.Int32,System.Int32
+tModLoader	Terraria.NPC	ApplyTileCollision	System.Boolean,Microsoft.Xna.Framework.Vector2,System.Int32,System.Int32	wrap
+tModLoader	Terraria.NPC	Collision_WaterCollision	bool
 tModLoader	Terraria.NPC	DoDeathEvents	Terraria.Player
-tModLoader	Terraria.NPC	HitEffect	Terraria.NPC+HitInfo
-tModLoader	Terraria.NPC	NPCLoot	
-tModLoader	Terraria.NPC	NewNPC	Terraria.DataStructures.IEntitySource,System.Int32,System.Int32,System.Int32,System.Int32,System.Single,System.Single,System.Single,System.Single,System.Int32
-tModLoader	Terraria.NPC	RerollVariation	
+tModLoader	Terraria.NPC	HitEffect	Terraria.NPC+HitInfo	wrap
+tModLoader	Terraria.NPC	NPCLoot		wrap
+tModLoader	Terraria.NPC	NewNPC	Terraria.DataStructures.IEntitySource,System.Int32,System.Int32,System.Int32,System.Int32,System.Single,System.Single,System.Single,System.Single,System.Int32	wrap
+tModLoader	Terraria.NPC	RerollVariation		wrap
 tModLoader	Terraria.NPC	ScaleStats_ApplyExpertTweaks	
-tModLoader	Terraria.NPC	SlimeRainSpawns	System.Int32
-tModLoader	Terraria.NPC	SpawnBoss	System.Int32,System.Int32,System.Int32,System.Int32
+tModLoader	Terraria.NPC	SlimeRainSpawns	System.Int32	wrap
+tModLoader	Terraria.NPC	SpawnBoss	System.Int32,System.Int32,System.Int32,System.Int32	wrap
 tModLoader	Terraria.NPC	StrikeNPC	Terraria.NPC+HitInfo,System.Boolean,System.Boolean
-tModLoader	Terraria.Player	ApplyDamageToNPC	Terraria.NPC,System.Int32,System.Single,System.Int32,System.Boolean,Terraria.ModLoader.DamageClass,System.Boolean
+tModLoader	Terraria.Player	ApplyDamageToNPC	Terraria.NPC,System.Int32,System.Single,System.Int32,System.Boolean,Terraria.ModLoader.DamageClass,System.Boolean	wrap
 tModLoader	Terraria.Player	ApplyEquipFunctional	Terraria.Item,System.Boolean
 tModLoader	Terraria.Player	ApplyLifeAndOrMana	Terraria.Item
 tModLoader	Terraria.Player	ApplyVanillaHurtEffectModifiers	Terraria.Player+HurtModifiers&
-tModLoader	Terraria.Player	CheckMana	System.Int32,System.Boolean,System.Boolean
-tModLoader	Terraria.Player	CheckMana	Terraria.Item,System.Int32,System.Boolean,System.Boolean
+tModLoader	Terraria.Player	CheckMana	System.Int32,System.Boolean,System.Boolean	wrap
+tModLoader	Terraria.Player	CheckMana	Terraria.Item,System.Int32,System.Boolean,System.Boolean	wrap
 tModLoader	Terraria.Player	CollectTaxes	
-tModLoader	Terraria.Player	ConsumeSolarFlare	
+tModLoader	Terraria.Player	ConsumeSolarFlare		wrap
 tModLoader	Terraria.Player	DashMovement	
-tModLoader	Terraria.Player	DoCommonDashHandle	System.Int32&,System.Boolean&,Terraria.Player+DashStartAction
-tModLoader	Terraria.Player	GetAnglerReward_Bait	System.Collections.Generic.List`1[[Terraria.Item, tModLoader, Version=1.4.4.9, Culture=neutral, PublicKeyToken=null]],Terraria.DataStructures.IEntitySource,System.Int32,System.Single,Terraria.GetItemSettings&
-tModLoader	Terraria.Player	GetAnglerReward_MainReward	System.Collections.Generic.List`1[[Terraria.Item, tModLoader, Version=1.4.4.9, Culture=neutral, PublicKeyToken=null]],Terraria.DataStructures.IEntitySource,System.Int32,System.Single,System.Int32,Terraria.GetItemSettings&
-tModLoader	Terraria.Player	GetAnglerReward_Money	System.Collections.Generic.List`1[[Terraria.Item, tModLoader, Version=1.4.4.9, Culture=neutral, PublicKeyToken=null]],Terraria.DataStructures.IEntitySource,System.Int32,System.Single,Terraria.GetItemSettings&
-tModLoader	Terraria.Player	GetPickaxeDamage	System.Int32,System.Int32,System.Int32,System.Int32,Terraria.Tile
+tModLoader	Terraria.Player	DoCommonDashHandle	System.Int32&,System.Boolean&,Terraria.Player+DashStartAction	wrap
+tModLoader	Terraria.Player	GetAnglerReward_Bait	System.Collections.Generic.List`1[[Terraria.Item, tModLoader, Version=1.4.4.9, Culture=neutral, PublicKeyToken=null]],Terraria.DataStructures.IEntitySource,System.Int32,System.Single,Terraria.GetItemSettings&	wrap
+tModLoader	Terraria.Player	GetAnglerReward_MainReward	System.Collections.Generic.List`1[[Terraria.Item, tModLoader, Version=1.4.4.9, Culture=neutral, PublicKeyToken=null]],Terraria.DataStructures.IEntitySource,System.Int32,System.Single,System.Int32,Terraria.GetItemSettings&	wrap
+tModLoader	Terraria.Player	GetAnglerReward_Money	System.Collections.Generic.List`1[[Terraria.Item, tModLoader, Version=1.4.4.9, Culture=neutral, PublicKeyToken=null]],Terraria.DataStructures.IEntitySource,System.Int32,System.Single,Terraria.GetItemSettings&	wrap
+tModLoader	Terraria.Player	GetPickaxeDamage	System.Int32,System.Int32,System.Int32,System.Int32,Terraria.Tile	wrap
 tModLoader	Terraria.Player	GiveImmuneTimeForCollisionAttack	System.Int32
-tModLoader	Terraria.Player	GrantPrefixBenefits	Terraria.Item
-tModLoader	Terraria.Player	GrappleMovement	
+tModLoader	Terraria.Player	GrantPrefixBenefits	Terraria.Item	wrap
+tModLoader	Terraria.Player	GrappleMovement		wrap
 tModLoader	Terraria.Player	Hurt	Terraria.DataStructures.PlayerDeathReason,System.Int32,System.Int32,Terraria.Player+HurtInfo&,System.Boolean,System.Boolean,System.Int32,System.Boolean,System.Single,System.Single,System.Single
-tModLoader	Terraria.Player	IsItemSlotUnlockedAndUsable	System.Int32
-tModLoader	Terraria.Player	ItemCheck_CheckCanUse	Terraria.Item
+tModLoader	Terraria.Player	IsItemSlotUnlockedAndUsable	System.Int32	wrap
+tModLoader	Terraria.Player	ItemCheck_CheckCanUse	Terraria.Item	wrap
 tModLoader	Terraria.Player	ItemCheck_CheckFishingBobbers	System.Boolean
 tModLoader	Terraria.Player	ItemCheck_EmitUseVisuals	Terraria.Item,Microsoft.Xna.Framework.Rectangle
-tModLoader	Terraria.Player	ItemCheck_UseBossSpawners	System.Int32,Terraria.Item
-tModLoader	Terraria.Player	ItemCheck_UseEventItems	Terraria.Item
-tModLoader	Terraria.Player	KeyDoubleTap	System.Int32
-tModLoader	Terraria.Player	PlaceThing_CannonBall	
-tModLoader	Terraria.Player	PlayerFrame	
-tModLoader	Terraria.Player	ProcessHitAgainstNPC	Terraria.Item,Microsoft.Xna.Framework.Rectangle,System.Int32,System.Single,System.Int32
-tModLoader	Terraria.Player	PutHallowedArmorSetBonusOnCooldown	
-tModLoader	Terraria.Player	QuickGrapple	
-tModLoader	Terraria.Player	QuickMount	
-tModLoader	Terraria.Player	ResetVisibleAccessories	
-tModLoader	Terraria.Player	SlopeDownMovement	
+tModLoader	Terraria.Player	ItemCheck_UseBossSpawners	System.Int32,Terraria.Item	wrap
+tModLoader	Terraria.Player	ItemCheck_UseEventItems	Terraria.Item	wrap
+tModLoader	Terraria.Player	KeyDoubleTap	System.Int32	wrap
+tModLoader	Terraria.Player	PlaceThing_CannonBall		wrap
+tModLoader	Terraria.Player	PlayerFrame		wrap
+tModLoader	Terraria.Player	ProcessHitAgainstNPC	Terraria.Item,Microsoft.Xna.Framework.Rectangle,System.Int32,System.Single,System.Int32	wrap
+tModLoader	Terraria.Player	PutHallowedArmorSetBonusOnCooldown		wrap
+tModLoader	Terraria.Player	QuickGrapple		wrap
+tModLoader	Terraria.Player	QuickMount		wrap
+tModLoader	Terraria.Player	ResetVisibleAccessories		wrap
+tModLoader	Terraria.Player	SlopeDownMovement		wrap
 tModLoader	Terraria.Player	StatusFromNPC	Terraria.NPC
-tModLoader	Terraria.Player	Teleport	Microsoft.Xna.Framework.Vector2,System.Int32,System.Int32
+tModLoader	Terraria.Player	Teleport	Microsoft.Xna.Framework.Vector2,System.Int32,System.Int32	wrap
 tModLoader	Terraria.Player	TileInteractionsUse	System.Int32,System.Int32
-tModLoader	Terraria.Player	TryReplantingTree	System.Int32,System.Int32
+tModLoader	Terraria.Player	TryReplantingTree	System.Int32,System.Int32	wrap
 tModLoader	Terraria.Player	Update	System.Int32
 tModLoader	Terraria.Player	UpdateBuffs	System.Int32
-tModLoader	Terraria.Player	UpdateControlHolds	
+tModLoader	Terraria.Player	UpdateControlHolds		wrap
 tModLoader	Terraria.Player	UpdateJumpHeight	
 tModLoader	Terraria.Player	UpdateLifeRegen	
 tModLoader	Terraria.Player	UpdateManaRegen	
-tModLoader	Terraria.Player	UpdatePettingAnimal	
-tModLoader	Terraria.Player	UpdateVisibleAccessory	System.Int32,Terraria.Item,System.Boolean
+tModLoader	Terraria.Player	UpdatePettingAnimal		wrap
+tModLoader	Terraria.Player	UpdateVisibleAccessory	System.Int32,Terraria.Item,System.Boolean	wrap
 tModLoader	Terraria.Player	Update_NPCCollision	
 tModLoader	Terraria.Player	WingMovement	
-tModLoader	Terraria.Player	dropItemCheck	
-tModLoader	Terraria.Projectile	AI_007_GrapplingHooks	
+tModLoader	Terraria.Player	dropItemCheck		wrap
+tModLoader	Terraria.Projectile	AI_007_GrapplingHooks		wrap
 tModLoader	Terraria.Projectile	AI_015_Flails	
 tModLoader	Terraria.Projectile	AI_026	
 tModLoader	Terraria.Projectile	AI_099_2	
@@ -130,24 +144,28 @@ tModLoader	Terraria.Projectile	AI_120_StardustGuardian
 tModLoader	Terraria.Projectile	CanExplodeTile	System.Int32,System.Int32
 tModLoader	Terraria.Projectile	Damage	
 tModLoader	Terraria.Projectile	EmitEnchantmentVisualsAt	Microsoft.Xna.Framework.Vector2,System.Int32,System.Int32
-tModLoader	Terraria.Projectile	IsDamageDodgable	
-tModLoader	Terraria.Projectile	NewProjectile	Terraria.DataStructures.IEntitySource,System.Single,System.Single,System.Single,System.Single,System.Int32,System.Int32,System.Single,System.Int32,System.Single,System.Single,System.Single
+tModLoader	Terraria.Projectile	IsDamageDodgable		wrap
+tModLoader	Terraria.Projectile	NewProjectile	Terraria.DataStructures.IEntitySource,System.Single,System.Single,System.Single,System.Single,System.Int32,System.Int32,System.Single,System.Int32,System.Single,System.Single,System.Single	wrap
 tModLoader	Terraria.Projectile	StatusPlayer	System.Int32
-tModLoader	Terraria.Projectile	ghostHeal	System.Int32,Microsoft.Xna.Framework.Vector2,Terraria.Entity
-tModLoader	Terraria.Projectile	vampireHeal	System.Int32,Microsoft.Xna.Framework.Vector2,Terraria.Entity
-tModLoader	Terraria.UI.Chat.ChatManager	DrawColorCodedStringShadow	Microsoft.Xna.Framework.Graphics.SpriteBatch,ReLogic.Graphics.DynamicSpriteFont,Terraria.UI.Chat.TextSnippet[],Microsoft.Xna.Framework.Vector2,Microsoft.Xna.Framework.Color,System.Single,Microsoft.Xna.Framework.Vector2,Microsoft.Xna.Framework.Vector2,System.Single,System.Single
-tModLoader	Terraria.UI.ItemSlot	Draw	Microsoft.Xna.Framework.Graphics.SpriteBatch,Terraria.Item[],System.Int32,System.Int32,Microsoft.Xna.Framework.Vector2,Microsoft.Xna.Framework.Color
-tModLoader	Terraria.UI.ItemSlot	LeftClick	Terraria.Item[],System.Int32,System.Int32
-tModLoader	Terraria.UI.ItemSlot	OverrideLeftClick	Terraria.Item[],System.Int32,System.Int32
+tModLoader	Terraria.Projectile	Update	int
+tModLoader	Terraria.Projectile	ghostHeal	System.Int32,Microsoft.Xna.Framework.Vector2,Terraria.Entity	wrap
+tModLoader	Terraria.Projectile	vampireHeal	System.Int32,Microsoft.Xna.Framework.Vector2,Terraria.Entity	wrap
+tModLoader	Terraria.UI.Chat.ChatManager	DrawColorCodedStringShadow	Microsoft.Xna.Framework.Graphics.SpriteBatch,ReLogic.Graphics.DynamicSpriteFont,Terraria.UI.Chat.TextSnippet[],Microsoft.Xna.Framework.Vector2,Microsoft.Xna.Framework.Color,System.Single,Microsoft.Xna.Framework.Vector2,Microsoft.Xna.Framework.Vector2,System.Single,System.Single	wrap
+tModLoader	Terraria.UI.ItemSlot	Draw	Microsoft.Xna.Framework.Graphics.SpriteBatch,Terraria.Item[],System.Int32,System.Int32,Microsoft.Xna.Framework.Vector2,Microsoft.Xna.Framework.Color	wrap
+tModLoader	Terraria.UI.ItemSlot	LeftClick	Terraria.Item[],System.Int32,System.Int32	wrap
+tModLoader	Terraria.UI.ItemSlot	OverrideLeftClick	Terraria.Item[],System.Int32,System.Int32	wrap
+tModLoader	Terraria.WaterfallManager	AddLight	int,int,int	wrap
+tModLoader	Terraria.WaterfallManager	DrawWaterfall	int,int,int,float,Vector2,Rectangle,Color,SpriteEffects	wrap
+tModLoader	Terraria.WaterfallManager	StylizeColor	float,int,int,int,int,Tile,Color	wrap
 tModLoader	Terraria.Wiring	HitWireSingle	System.Int32,System.Int32
 tModLoader	Terraria.WorldGen	AddBuriedChest	System.Int32,System.Int32,System.Int32,System.Boolean,System.Int32,System.Boolean,System.UInt16
 tModLoader	Terraria.WorldGen	AttemptFossilShattering	System.Int32,System.Int32,Terraria.Tile,System.Boolean
 tModLoader	Terraria.WorldGen	Chlorophyte	System.Int32,System.Int32
-tModLoader	Terraria.WorldGen	CloseDoor	System.Int32,System.Int32,System.Boolean
+tModLoader	Terraria.WorldGen	CloseDoor	System.Int32,System.Int32,System.Boolean	wrap
 tModLoader	Terraria.WorldGen	DungeonHalls	System.Int32,System.Int32,System.UInt16,System.Int32,System.Boolean
 tModLoader	Terraria.WorldGen	GrowLivingTree	System.Int32,System.Int32,System.Boolean
 tModLoader	Terraria.WorldGen	IslandHouse	System.Int32,System.Int32,System.Int32
-tModLoader	Terraria.WorldGen	MakeDungeon	System.Int32,System.Int32
-tModLoader	Terraria.WorldGen	OpenDoor	System.Int32,System.Int32,System.Int32
-tModLoader	Terraria.WorldGen	SmashAltar	System.Int32,System.Int32
+tModLoader	Terraria.WorldGen	MakeDungeon	System.Int32,System.Int32	wrap
+tModLoader	Terraria.WorldGen	OpenDoor	System.Int32,System.Int32,System.Int32	wrap
+tModLoader	Terraria.WorldGen	SmashAltar	System.Int32,System.Int32	wrap
 tModLoader	Terraria.WorldGen	hardUpdateWorld	System.Int32,System.Int32

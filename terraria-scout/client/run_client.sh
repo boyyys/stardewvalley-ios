@@ -61,5 +61,8 @@ grep -E "^[A-Za-z.]+(Exception|Error)\b" "$LOG" | cut -c1-200 | sort | uniq -c |
 echo "--- first one"; grep -m1 -A25 -E "^[A-Za-z.]+Exception\b" "$LOG" | cut -c1-230
 echo "--- end"; tail -45 "$LOG" | cut -c1-230
 cp "$LOG" "$W/client.out" "$SHOTS/" 2>/dev/null
+echo "===== hooks: $(grep -o "interp-hooks\] summary: .*" "$W/client.out" | tail -1 | cut -d' ' -f3-)"
+FAILED=$(grep -o "interp-hooks\] failed: .*" "$W/client.out" | cut -d' ' -f3- | sort -u)
 rm -f "$LOG"
 grep -q "\[client\].*menu 0, in menu True, splash False" "$W/client.out" && echo "TITLE SCREEN REACHED" || { echo "title screen not reached"; exit 1; }
+[ -z "$FAILED" ] || { echo "these changes by mods don't work (missing in terraria/app/hook-list.txt?):"; echo "$FAILED"; exit 1; }

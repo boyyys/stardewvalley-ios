@@ -63,4 +63,7 @@ echo "refused writes: $(grep -c "is denied" "$LOGS/console.txt"), client.log: $(
 grep "\[music\]" "$LOGS/console.txt" | cut -c1-200
 grep -q "\[music\] plays" "$LOGS/console.txt" || { echo "music doesn't work"; exit 1; }
 grep -q "is denied" "$LOGS/console.txt" && { echo "it tries to write into the app"; exit 1; }
+echo "hooks: $(grep -o "interp-hooks\] summary: .*" "$LOGS/console.txt" | tail -1 | cut -d' ' -f3-)"
+FAILED=$(grep -o "interp-hooks\] failed: .*" "$LOGS/console.txt" | cut -d' ' -f3- | sort -u)
+[ -z "$FAILED" ] || { echo "these changes by mods don't work (missing in hook-list.txt?):"; echo "$FAILED"; exit 1; }
 [ -n "${reached:-}" ] && echo "MAIN MENU REACHED IN THE SIMULATED IPHONE" || { echo "main menu not reached"; exit 1; }

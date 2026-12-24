@@ -25,7 +25,10 @@
 //   interp:<list>                          keeps the methods in the list (lines of assembly, type,
 //                                          method, parameter types, separated by tabs; interphooks'
 //                                          log) in the interpreter: marks them NoInlining and
-//                                          NoOptimization, see patch_mono_terraria.py
+//                                          NoOptimization, see patch_mono_terraria.py. With "wrap" as
+//                                          a fifth part, for methods that mods only wrap and don't edit,
+//                                          the method's own code moves to <method>__body, which can
+//                                          still be precompiled; the method itself only calls that.
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -285,7 +288,7 @@ foreach (string spec in args.Skip(2))
     }
     if (spec.StartsWith("interp:"))
     {
-        int marked = 0, missing = 0;
+        int marked = 0, missing = 0, wrapped = 0;
         foreach (string line in File.ReadAllLines(spec.Substring(7)).Distinct())
         {
             string[] f = line.Split('\t');
@@ -305,12 +308,14 @@ foreach (string spec in args.Skip(2))
             }
             foreach (var m in found)
             {
+                if (f.Length > 4 && f[4] == "wrap" && MoveBody(m))
+                    wrapped++;
                 m.ImplAttributes |= MethodImplAttributes.NoInlining | MethodImplAttributes.NoOptimization;
                 m.ImplAttributes &= ~MethodImplAttributes.AggressiveInlining;
                 marked++;
             }
         }
-        Console.WriteLine($"{asm.Name.Name}: {marked} methods kept in the interpreter, {missing} not found");
+        Console.WriteLine($"{asm.Name.Name}: {marked} methods kept in the interpreter, the code of {wrapped} of them precompiled, {missing} not found");
         continue;
     }
     if (spec.StartsWith("str:"))
@@ -366,6 +371,46 @@ MethodDefinition? FindMethod(string name)
 }
 
 // Splits "A,B`1[[X, asm, ...]],C" at the commas outside brackets.
+// Moves a method's code to a new method next to it and leaves a call to that.
+static bool MoveBody(MethodDefinition m)
+{
+    if (m.HasGenericParameters || m.DeclaringType.HasGenericParameters || m.IsConstructor || m.IsAbstract || m.IsPInvokeImpl ||
+        m.DeclaringType.Methods.Any(o => o.Name == m.Name + "__body" && o.Parameters.Count == m.Parameters.Count))
+        return false;
+    var body = new MethodDefinition(m.Name + "__body",
+        MethodAttributes.Private | MethodAttributes.HideBySig | (m.IsStatic ? MethodAttributes.Static : 0), m.ReturnType)
+        { ImplAttributes = m.ImplAttributes, HasThis = m.HasThis };
+    foreach (var p in m.Parameters)
+        body.Parameters.Add(new ParameterDefinition(p.Name, p.Attributes & (ParameterAttributes.In | ParameterAttributes.Out), p.ParameterType));
+    m.DeclaringType.Methods.Add(body);
+    var code = m.Body;
+    var to = body.Body;
+    to.InitLocals = code.InitLocals;
+    to.MaxStackSize = code.MaxStackSize;
+    foreach (var v in code.Variables)
+        to.Variables.Add(new VariableDefinition(v.VariableType));
+    foreach (var i in code.Instructions.ToList())
+    {
+        if (i.Operand is ParameterDefinition p)
+            i.Operand = p.Index < 0 ? to.ThisParameter : body.Parameters[p.Index];
+        else if (i.Operand is VariableDefinition v)
+            i.Operand = to.Variables[v.Index];
+        to.Instructions.Add(i);
+    }
+    foreach (var h in code.ExceptionHandlers)
+        to.ExceptionHandlers.Add(h);
+    m.Body = new MethodBody(m);
+    var il = m.Body.GetILProcessor();
+    if (m.HasThis)
+        il.Emit(OpCodes.Ldarg_0);
+    foreach (var p in m.Parameters)
+        il.Emit(OpCodes.Ldarg, p);
+    il.Emit(OpCodes.Call, body);
+    il.Emit(OpCodes.Ret);
+    m.Body.OptimizeMacros();
+    return true;
+}
+
 static string[] SplitTypes(string list)
 {
     var parts = new List<string>();
