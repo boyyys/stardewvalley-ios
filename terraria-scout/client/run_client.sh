@@ -41,6 +41,9 @@ for i in $(seq 1 $((SECONDS_MAX / 10))); do
         xdotool mousemove 560 624 sleep 0.3 mousedown 1 sleep 0.2 mouseup 1
     fi
     import -window root "$SHOTS/$(printf %03d $((i * 10)))s.png" 2>/dev/null
+    if [ -n "${CLIENT_HEAP:-}" ] && [ $i -ge 12 ] && tail -n 2 "$W/client.out" | grep -q "menu 0"; then
+        bash "$HERE/heap.sh" $PID "$W"; break
+    fi
     grep -q "\[play\] \(finished\|stopped\)" "$W/client.out" && break
     kill -0 $PID 2>/dev/null || { echo "the client ended by itself after about $((i * 10)) s"; break; }
 done
