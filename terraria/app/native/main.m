@@ -89,6 +89,12 @@ int app_screen_width(int height) {
     return (int)(height * MAX(s.width, s.height) / MIN(s.width, s.height) / 2 + 0.5) * 2;
 }
 
+static NSArray *names_in(NSString *json) {
+    NSData *data = [NSData dataWithContentsOfFile:json];
+    id list = data ? [NSJSONSerialization JSONObjectWithData:data options:0 error:nil] : nil;
+    return [list isKindOfClass:NSArray.class] ? list : @[];
+}
+
 static void link_to(NSString *path, NSString *target) {
     NSFileManager *fm = NSFileManager.defaultManager;
     if (![fm fileExistsAtPath:target])
@@ -111,14 +117,43 @@ static void prepare_folders(void) {
     link_to([g_run stringByAppendingPathComponent:@"Content"], [game stringByAppendingPathComponent:@"Content"]);
     link_to([g_run stringByAppendingPathComponent:@"tModLoader-Logs"], g_logs);
     link_to([support stringByAppendingPathComponent:@"Terraria"], [game stringByAppendingPathComponent:@"Terraria"]);
-    // Mods packed into the app are linked into the Mods folder, and enabled at the first start.
+    // Mods packed into the app are linked into the Mods folder. Those that weren't in it at the last
+    // start are switched on; after that it is up to the player.
     NSString *packed = [game stringByAppendingPathComponent:@"Mods"], *mods = [g_saves stringByAppendingPathComponent:@"Mods"];
     [fm createDirectoryAtPath:mods withIntermediateDirectories:YES attributes:nil error:nil];
     for (NSString *f in [fm contentsOfDirectoryAtPath:packed error:nil])
         if ([f.pathExtension isEqualToString:@"tmod"])
             link_to([mods stringByAppendingPathComponent:f], [packed stringByAppendingPathComponent:f]);
-    [fm copyItemAtPath:[packed stringByAppendingPathComponent:@"enabled.json"] toPath:[mods stringByAppendingPathComponent:@"enabled.json"] error:nil];
+    NSString *list = [mods stringByAppendingPathComponent:@"enabled.json"], *seen = [g_run stringByAppendingPathComponent:@"packed-mods.json"];
+    NSArray *now = names_in([packed stringByAppendingPathComponent:@"enabled.json"]), *before = names_in(seen);
+    NSMutableArray *enabled = [names_in(list) mutableCopy];
+    for (NSString *name in now)
+        if (![before containsObject:name] && ![enabled containsObject:name])
+            [enabled addObject:name];
+    if (now.count) {
+        [[NSJSONSerialization dataWithJSONObject:enabled options:NSJSONWritingPrettyPrinted error:nil] writeToFile:list atomically:YES];
+        [[NSJSONSerialization dataWithJSONObject:now options:0 error:nil] writeToFile:seen atomically:YES];
+        printf("[app] mods in the app: %s; switched on: %s\n", [now componentsJoinedByString:@", "].UTF8String, [enabled componentsJoinedByString:@", "].UTF8String);
+    }
     chdir(g_run.fileSystemRepresentation);
+}
+
+// iOS closes an app without a word when it uses too much memory; the last of these lines tells.
+static void watch_memory(void) {
+    static dispatch_source_t timer;
+    static double last = -1;
+    CFAbsoluteTime start = CFAbsoluteTimeGetCurrent();
+    timer = dispatch_source_create(DISPATCH_SOURCE_TYPE_TIMER, 0, 0, dispatch_get_global_queue(QOS_CLASS_UTILITY, 0));
+    dispatch_source_set_timer(timer, DISPATCH_TIME_NOW, 2 * NSEC_PER_SEC, NSEC_PER_SEC / 2);
+    dispatch_source_set_event_handler(timer, ^{
+        double used = app_memory() / 1e9;
+        if (fabs(used - last) < 0.1)
+            return;
+        last = used;
+        printf("[app] %.0f s: memory %.1f GB, %.1f GB left\n", CFAbsoluteTimeGetCurrent() - start, used, os_proc_available_memory() / 1e9);
+        fflush(stdout);
+    });
+    dispatch_resume(timer);
 }
 
 // Runs on the main thread, inside SDL's app.
@@ -128,6 +163,7 @@ static int game_main(int argc, char *argv[]) {
         size_t n = sizeof machine;
         sysctlbyname("hw.machine", machine, &n, NULL, 0);
         printf("[app] %s, iOS %s, %.1f GB free for this app\n", machine, UIDevice.currentDevice.systemVersion.UTF8String, os_proc_available_memory() / 1e9);
+        watch_memory();
         UIApplication.sharedApplication.idleTimerDisabled = YES;
         prepare_folders();
 
