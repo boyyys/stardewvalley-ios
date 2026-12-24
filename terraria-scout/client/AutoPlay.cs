@@ -4,10 +4,12 @@
 // Active with STANDIN_PLAY=1.
 using System;
 using System.IO;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 using Microsoft.Xna.Framework.Input;
 using Terraria;
+using Terraria.GameInput;
 using Terraria.IO;
 using Terraria.ModLoader;
 
@@ -27,7 +29,11 @@ public static class AutoPlay
     [DllImport("SDL2")] private static extern int SDL_JoystickIsVirtual(int index);
     [DllImport("SDL2")] private static extern IntPtr SDL_JoystickOpen(int index);
     [DllImport("SDL2")] private static extern int SDL_JoystickSetVirtualAxis(IntPtr joystick, int axis, short value);
+    [DllImport("SDL2")] private static extern int SDL_JoystickSetVirtualButton(IntPtr joystick, int button, byte value);
     [DllImport("SDL2")] private static extern int SDL_IsGameController(int index);
+    [DllImport("SDL2")] private static extern void SDL_WarpMouseInWindow(IntPtr window, int x, int y);
+    private static float mapScale;
+    private static int Shift() => (int)Main.UIScaleMatrix.M41;
 
     private static void Next(double now) { stage++; since = now; }
 
@@ -47,6 +53,8 @@ public static class AutoPlay
     private static void Step(double now, Action<string> say)
     {
         double t = now - since;
+        if (stage is >= 9 and < 90 && !Main.gameMenu)
+            Main.LocalPlayer.statLife = Main.LocalPlayer.statLifeMax2;   // enemies don't matter here
         switch (stage)
         {
             case 0:
@@ -108,6 +116,11 @@ public static class AutoPlay
                 pad = SDL_JoystickOpen(index);
                 Axis(4, -1); Axis(5, -1);                               // triggers released
                 say($"[play] virtual controller {index}, usable: {SDL_IsGameController(index)}");
+                People(say);
+                say("[play] buttons: " + string.Join(", ", PlayerInput.CurrentProfile.InputModes[InputMode.XBoxGamepad].KeyStatus
+                    .Where(k => k.Value.Count > 0).Select(k => $"{k.Key}={string.Join("+", k.Value)}")));
+                say("[play] quick potions: " + string.Join(", ", new[] { "QuickHeal", "QuickMana", "QuickBuff" }
+                    .Select(n => $"{n} {(typeof(Player).GetMethod(n, Type.EmptyTypes) != null ? "there" : "MISSING")}")));
                 Next(now);
                 return;
             case 5:
@@ -152,11 +165,55 @@ public static class AutoPlay
                 if (t < 40) return;
                 Axis(0, 0); Axis(4, -1); Axis(5, -1);
                 say($"[play] enemies hit so far: {Main.LocalPlayer.statLife} of {Main.LocalPlayer.statLifeMax2} health left");
+                Button(3, true);                                        // Y: inventory
+                Next(now);
+                return;
+            case 10:
+                if (t > 0.5) Button(3, false);
+                // Points at the second slot, to see that the picture and the pointer agree.
+                if (t > 3 && !OperatingSystem.IsIOS())
+                    SDL_WarpMouseInWindow(Main.instance.Window.Handle, Shift() + 90 + (int)(t * 4) % 6, 42);
+                if (t < 13) return;                                     // long enough for a picture
+                say($"[play] inventory open: {Main.playerInventory}, pointing at: \"{Main.HoverItem.Name}\", shift {Shift()}");
+                Button(3, true);
+                Next(now);
+                return;
+            case 11:
+                if (t > 0.5) Button(3, false);
+                if (t < 2) return;
+                say($"[play] inventory closed: {!Main.playerInventory}");
+                Button(6, true);                                        // Start: the full map
+                Next(now);
+                return;
+            case 12:
+                if (t > 0.5) Button(6, false);
+                if (t < 2) return;
+                say($"[play] full map open: {Main.mapFullscreen}");
+                mapScale = Main.mapFullscreenScale;
+                Main.mapFullscreenScale *= 2;                           // as the app's zoom button does
+                Next(now);
+                return;
+            case 13:
+                if (t < 12) return;
+                say($"[play] map zoom {mapScale:0.0} -> {Main.mapFullscreenScale:0.0}");
+                Button(6, true);
+                Next(now);
+                return;
+            case 14:
+                if (t > 0.5) Button(6, false);
+                if (t < 2) return;
+                say($"[play] full map closed: {!Main.mapFullscreen}");
+                People(say);
                 say("[play] finished");
                 Next(now);
                 return;
         }
     }
+
+    private static void People(Action<string> say) => say("[play] people: " + string.Join(", ", Main.npc.Where(n => n.active && n.townNPC)
+        .Select(n => $"{n.TypeName} \"{n.GivenName}\" {(n.Center.X - Main.LocalPlayer.Center.X) / 16:0} blocks to the right, {(n.Center.Y - Main.LocalPlayer.Center.Y) / 16:0} down").DefaultIfEmpty("nobody")));
+
+    private static void Button(int button, bool down) => SDL_JoystickSetVirtualButton(pad, button, (byte)(down ? 1 : 0));
 
     private static void Track()
     {

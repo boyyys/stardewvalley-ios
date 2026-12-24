@@ -3,6 +3,10 @@
 //   Namespace.Type::Method                 makes a void method do nothing (e.g. startup code that
 //                                          only works on Microsoft's CoreCLR runtime)
 //   call:Type::Method=<dll>|Type::Method   calls another assembly's static method first
+//   after:Type::Method=<dll>|Type::Method  the same, but last, wherever the method returns
+//   adjust:Type::Method>Type::field=<dll>|Type::Method
+//                                          before the method returns, a static field gets the value
+//                                          that another assembly's static method makes of it
 //   swap:Type::Method[@Type::Method]=<dll>|Type::Method
 //                                          calls to a (library) method go to another assembly's
 //                                          static method with the same parameters (for a method of
@@ -28,6 +32,7 @@ using System.IO;
 using System.Linq;
 using Mono.Cecil;
 using Mono.Cecil.Cil;
+using Mono.Cecil.Rocks;
 
 if (args.Length < 3)
 {
@@ -70,6 +75,51 @@ foreach (string spec in args.Skip(2))
         var il = target.Body.GetILProcessor();
         il.InsertBefore(target.Body.Instructions[0], il.Create(OpCodes.Call, asm.MainModule.ImportReference(calleeDef)));
         Console.WriteLine($"call {calleeDef.FullName} at the start of {target.FullName}");
+        continue;
+    }
+    if (spec.StartsWith("after:") || spec.StartsWith("adjust:"))
+    {
+        string[] halves = spec.Substring(spec.IndexOf(':') + 1).Split('=');
+        string[] left = halves[0].Split('>');
+        string[] what = halves[1].Split('|');
+        string[] callee = what[1].Split("::");
+        MethodDefinition? method = FindMethod(left[0]);
+        FieldDefinition? field = null;
+        if (left.Length > 1)
+        {
+            string[] f = left[1].Split("::");
+            field = asm.MainModule.GetType(f[0])?.Fields.FirstOrDefault(x => x.Name == f[1] && x.IsStatic);
+        }
+        using var other = AssemblyDefinition.ReadAssembly(what[0]);
+        var target = other.MainModule.GetType(callee[0])?.Methods.FirstOrDefault(m => m.Name == callee[1] && m.IsStatic
+            && (field == null ? m.Parameters.Count == 0 && m.ReturnType.FullName == "System.Void"
+                : m.Parameters.Count == 1 && m.Parameters[0].ParameterType.FullName == field.FieldType.FullName && m.ReturnType.FullName == field.FieldType.FullName));
+        if (method == null || target == null || (left.Length > 1 && field == null) || method.ReturnType.MetadataType != MetadataType.Void)
+        {
+            Console.Error.WriteLine($"not found or types differ: {spec}");
+            failed++;
+            continue;
+        }
+        var reference = asm.MainModule.ImportReference(target);
+        method.Body.SimplifyMacros();
+        var il = method.Body.GetILProcessor();
+        var returns = method.Body.Instructions.Where(i => i.OpCode == OpCodes.Ret).ToList();
+        foreach (Instruction ret in returns)
+        {
+            // The old "return" becomes the first of the new instructions, so jumps to it still land.
+            Instruction last = il.Create(OpCodes.Ret);
+            il.InsertAfter(ret, last);
+            if (field != null)
+            {
+                il.InsertBefore(last, il.Create(OpCodes.Call, reference));
+                il.InsertBefore(last, il.Create(OpCodes.Stsfld, field));
+                (ret.OpCode, ret.Operand) = (OpCodes.Ldsfld, field);
+            }
+            else
+                (ret.OpCode, ret.Operand) = (OpCodes.Call, reference);
+        }
+        method.Body.OptimizeMacros();
+        Console.WriteLine($"{what[1]}{(field != null ? " adjusts " + field.FullName : "")} at the end of {method.FullName} ({returns.Count}x)");
         continue;
     }
     if (spec.StartsWith("forward:"))

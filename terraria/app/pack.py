@@ -186,7 +186,11 @@ EDITS = {
         f"swap:{IOS}::IsOSPlatform=HOST|TerrariaHost::IsOSPlatform",
         "call:Terraria.Main::DoDraw=HOST|TerrariaHost::Frame",
         "call:Terraria.Main::LoadSettings=HOST|TerrariaHost::ScreenSize",
+        "after:Terraria.Main::LoadSettings=HOST|TerrariaHost::InterfaceSize",
         "call:Terraria.Main::HandleIME=HOST|TerrariaHost::Typing",
+        "adjust:Terraria.GameInput.PlayerInput::SetZoom_UI>Terraria.Main::screenWidth=HOST|Inset::Width",
+        "adjust:Terraria.GameInput.PlayerInput::SetZoom_UI>Terraria.Main::mouseX=HOST|Inset::Mouse",
+        "adjust:Terraria.GameInput.PlayerInput::SetZoom_UI>Terraria.Main::lastMouseX=HOST|Inset::Mouse",
         "swap:System.Console::set_ForegroundColor=HOST|TerrariaHost::SetColor",
         "swap:System.Console::ResetColor=HOST|TerrariaHost::ResetColor",
         "swap:System.Diagnostics.Process::get_PrivateMemorySize64=HOST|TerrariaHost::Memory",
@@ -355,6 +359,15 @@ def main():
     say(f"    {sum(f.stat().st_size for f in (app / 'game').rglob('*') if f.is_file()) / 1e6:.0f} MB")
 
     step("Writing the app")
+    if (a.mods or a.test_library) and not kit["target"].startswith("iossimulator"):
+        # With mods the game needs a lot of memory. iOS allows an app more when it asks for it and the
+        # program that installs it passes that on: AltStore does, Sideloadly doesn't.
+        asks, exe = work / "asks.plist", work / "ModLoaderApp"
+        asks.write_text('<?xml version="1.0" encoding="UTF-8"?>\n<plist version="1.0"><dict>'
+                        "<key>com.apple.developer.kernel.increased-memory-limit</key><true/></dict></plist>\n")
+        shutil.copy2(app / "ModLoaderApp", exe)
+        run(["codesign", "--force", "--sign", "-", "--entitlements", asks, exe])
+        shutil.copy2(exe, app / "ModLoaderApp")
     out = Path(a.out)
     if out.suffix == ".app":
         shutil.rmtree(out, ignore_errors=True)

@@ -19,7 +19,8 @@ INSTALLED="$(xcrun simctl get_app_container "$DEV" $ID app)"
 chmod -R a-w "$INSTALLED"; chmod -R u+w "$INSTALLED/game/Terraria"
 echo "app installed"; LOGS="$(xcrun simctl get_app_container "$DEV" $ID data)/Documents/Logs"
 export SIMCTL_CHILD_STANDIN_DIR=auto SIMCTL_CHILD_STANDIN_CLOSE_MESSAGES=1 SIMCTL_CHILD_FNA_GRAPHICS_ENABLE_HIGHDPI=0 \
-    SIMCTL_CHILD_STANDIN_PLAY=1 SIMCTL_CHILD_STANDIN_WORLD=small
+    SIMCTL_CHILD_STANDIN_PLAY=1 SIMCTL_CHILD_STANDIN_WORLD=small \
+    SIMCTL_CHILD_APP_TEST_INSET=50      # this small phone has no island; as if it had one
 xcrun simctl launch "$DEV" $ID
 SECONDS=0
 while [ $SECONDS -lt "$LIMIT" ]; do

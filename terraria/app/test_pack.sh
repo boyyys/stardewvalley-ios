@@ -47,6 +47,7 @@ if [ "${3:-}" = ipa ]; then
     done
     for f in "$W"/tModLoader.app/Frameworks/*.dylib; do codesign --verify "$f"; done
     for n in tModLoader FNA ReLogic TerrariaHost; do test -s "$W/tModLoader.app/Frameworks/lib$n.dylib"; done
+    codesign -d --entitlements - "$W/tModLoader.app/ModLoaderApp" 2>&1 | grep -c "increased-memory-limit"
     echo "THE IPHONE FILE IS COMPLETE"
 fi
 ls "$W/tModLoader.app" "$W/tModLoader.app/game" "$W/tModLoader.app/Frameworks"

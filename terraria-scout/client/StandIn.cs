@@ -141,6 +141,10 @@ public static class StandIn
         double now = clock.Elapsed.TotalSeconds;
         slowest = Math.Max(slowest, now - lastFrame);
         lastFrame = now;
+#if WITH_INSET
+        // In the iPhone app its own launcher does this (terraria/app/Host).
+        Inset.Update(int.TryParse(Environment.GetEnvironmentVariable("STANDIN_INSET"), out int inset) ? inset : 0);
+#endif
         Music(now);
         if (Main.menuMode != lastMenu)
             menuSince = now;

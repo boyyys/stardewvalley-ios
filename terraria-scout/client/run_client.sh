@@ -9,7 +9,7 @@ HERE="$(cd "$(dirname "$0")" && pwd)"; TML="$W/tml"
 one() { find "$TML/Libraries" -name "$1" -path "*$2*" | sort -V | tail -1; }
 if [ ! -f "$TML/standin.dll" ]; then
     dotnet build "$HERE/standin.csproj" -c Release -o "$W/standin" --nologo -v q -p:TML="$TML" \
-        -p:FNA="$(one FNA.dll "")" -p:RELOGIC="$(one ReLogic.dll "")" -p:Detour="$(one MonoMod.RuntimeDetour.dll lib)" || exit 1
+        -p:FNA="$(one FNA.dll "")" -p:RELOGIC="$(one ReLogic.dll "")" -p:Detour="$(one MonoMod.RuntimeDetour.dll lib)" -p:WITH_INSET=1 || exit 1
     cp "$W/standin/standin.dll" "$TML/"
     python3 "$HERE/../add_to_deps.py" "$TML/tModLoader.deps.json" standin
     dotnet "$W/tmlpatch/tmlpatch.dll" "$TML/tModLoader.dll" "$W/tModLoader.patched.dll" \
@@ -17,6 +17,9 @@ if [ ! -f "$TML/standin.dll" ]; then
         "call:Terraria.Main::InitTMLContentManager=$W/standin/standin.dll|StandIn::Run" \
         "call:Terraria.Main::DoDraw=$W/standin/standin.dll|StandIn::Frame" \
         "nothrow:Terraria.Mount::Initialize" \
+        "adjust:Terraria.GameInput.PlayerInput::SetZoom_UI>Terraria.Main::screenWidth=$W/standin/standin.dll|Inset::Width" \
+        "adjust:Terraria.GameInput.PlayerInput::SetZoom_UI>Terraria.Main::mouseX=$W/standin/standin.dll|Inset::Mouse" \
+        "adjust:Terraria.GameInput.PlayerInput::SetZoom_UI>Terraria.Main::lastMouseX=$W/standin/standin.dll|Inset::Mouse" \
         "swap:Terraria.Audio.LegacyAudioSystem::.ctor@Terraria.Main::LoadContent=$W/standin/standin.dll|StandIn::NoMusic" \
         "true:Terraria.Social.Steam.SteamedWraps::TryInitViaGameServer" || exit 1
     mv "$W/tModLoader.patched.dll" "$TML/tModLoader.dll"

@@ -40,7 +40,11 @@ public static class TerrariaHost
     {
         if (frame == 0)
             InterfaceSize();
-        if (frame++ % 6 != 0)
+        Actions();
+        if (frame % 60 == 0)
+            margin = app_inset_lines(720);
+        Inset.Update(margin);
+        if (frame++ % 4 != 0)
             return;
         bool typing = Environment.TickCount64 - lastTyping < 400;
         if (typing != keyboard)
@@ -49,15 +53,48 @@ public static class TerrariaHost
             if (typing) SDL_StartTextInput(); else SDL_StopTextInput();
         }
         inMenu ??= Flag("gameMenu");
-        windows ??= new[] { Flag("playerInventory"), Flag("mapFullscreen"), Flag("ingameOptionsWindow"), Flag("inFancyUI"), Flag("drawingPlayerChat") };
-        app_frame((bool)inMenu.GetValue(null)! ? 0 : Array.Exists(windows, w => (bool)w.GetValue(null)!) ? 2 : 1);
+        map ??= Flag("mapFullscreen");
+        windows ??= new[] { Flag("playerInventory"), Flag("ingameOptionsWindow"), Flag("inFancyUI"), Flag("drawingPlayerChat") };
+        app_frame((bool)inMenu.GetValue(null)! ? 0 : (bool)map.GetValue(null)! ? 3 : Array.Exists(windows, w => (bool)w.GetValue(null)!) ? 2 : 1);
     }
+
+    /// <summary>The touch buttons for things without a controller button, and zooming with two fingers.</summary>
+    private static unsafe void Actions()
+    {
+        float pinch = 1;
+        int pressed = app_actions(&pinch);
+        if ((pressed == 0 && pinch == 1) || (bool)(inMenu ??= Flag("gameMenu")).GetValue(null)!)
+            return;
+        Type main = Assembly.GetEntryAssembly()!.GetType("Terraria.Main")!;
+        if ((pressed & 7) != 0)
+        {
+            object player = main.GetProperty("LocalPlayer")!.GetValue(null)!;
+            string[] names = { "QuickHeal", "QuickMana", "QuickBuff" };
+            for (int i = 0; i < names.Length; i++)
+                if ((pressed & 1 << i) != 0)
+                    player.GetType().GetMethod(names[i], Type.EmptyTypes)!.Invoke(player, null);
+        }
+        bool onMap = (bool)(map ??= Flag("mapFullscreen")).GetValue(null)!;
+        float zoom = pinch * ((pressed & 8) != 0 ? 1.03f : 1) * ((pressed & 16) != 0 ? 1 / 1.03f : 1);
+        if (zoom == 1)
+            return;
+        // The game keeps the map's zoom within its limits by itself.
+        FieldInfo field = main.GetField(onMap ? "mapFullscreenScale" : "GameZoomTarget")!;
+        float value = (float)field.GetValue(null)! * zoom;
+        field.SetValue(null, onMap ? value : Math.Clamp(value, 1f, 2f));
+    }
+
+    private static int margin;
+    private static FieldInfo? map;
+    [DllImport("libcoreclr")] private static extern unsafe int app_actions(float* pinch);
+    [DllImport("libcoreclr")] private static extern int app_inset_lines(int height);
 
     /// <summary>The game picks its first interface size from the height of the display. iOS gives that
     /// in points, about 400, so the game takes it for a tiny monitor and draws the hotbar, the text and
     /// the map at half size. Full size suits the 720 lines it draws here; the game's own setting for it
-    /// still works, except for that smallest value.</summary>
-    private static void InterfaceSize()
+    /// still works, except for that smallest value. Called when the game has read its settings, before
+    /// it draws its first screen, and once more with the first frame.</summary>
+    public static void InterfaceSize()
     {
         PropertyInfo scale = Assembly.GetEntryAssembly()!.GetType("Terraria.Main")!.GetProperty("UIScale")!;
         float before = (float)scale.GetValue(null)!;

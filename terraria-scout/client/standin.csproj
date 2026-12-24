@@ -9,6 +9,12 @@
     <NoWarn>CS1701;CS1702;MSB3277</NoWarn>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../../terraria/app/Host/Inset.cs" Link="Inset.cs" Condition="'$(WITH_INSET)' == '1'" />
+  </ItemGroup>
+  <PropertyGroup Condition="'$(WITH_INSET)' == '1'">
+    <DefineConstants>$(DefineConstants);WITH_INSET</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
     <Reference Include="tModLoader"><HintPath>$(TML)/tModLoader.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="ReLogic"><HintPath>$(RELOGIC)</HintPath><Private>false</Private></Reference>
     <Reference Include="FNA"><HintPath>$(FNA)</HintPath><Private>false</Private></Reference>
