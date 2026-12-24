@@ -133,7 +133,10 @@ a screen, and each boss only got 8 seconds, so not every attack was seen. For th
    Long tour on ARM Linux (`client-mods` with `STANDIN_SOAK=1 PLAY_LIMIT=2400`): 66 bosses and boss
    parts, 27 places, all of Calamity's items, save, menu, the same world again: 18 minutes, no
    errors, 2.1 GB at most.
+   In the simulated iPhone with Calamity: a medium world, a boss, the bag, the map, another app and
+   back.
    *Pass: a boss fight at 60 fps (30 at worst), memory steady for 30 minutes, save reopens.*
+   When the player leaves the app it stops drawing, saves character and world and waits.
 5. **Touch.** `terraria/app/native/controls.m`: sticks and buttons that drive the virtual controller,
    shown only while playing; elsewhere a tap is a mouse click. The owner finds them intuitive.
    The keyboard comes up by itself for names and chat; for the search box of the mod lists, which
@@ -189,3 +192,7 @@ Step 1 and 2 decide whether the project works. Allow for several builds per step
 - One Calamity world generation step ("Irradiating one of the oceans") is about 10x slower than on
   a PC, 52-68 s. Cause not found; it only matters when making a world.
 - Small worlds fail in Calamity's ShimmerShrine step, on normal .NET as well. Use medium or large.
+- Now and then Calamity can't make a medium world either: its Abyss step looks upwards for ground
+  without a limit and leaves the map. It depends on the seed; the game shows an error and another try
+  works. 10 of 10 worlds worked on ARM Linux, on both runtimes; in the simulated iPhone seed 1234
+  fails every time (Apple's sine differs in the last digit, so maps differ) and 1235 works.
