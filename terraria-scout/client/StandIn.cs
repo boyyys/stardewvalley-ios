@@ -165,8 +165,20 @@ public static class StandIn
         Say($"frame {frames}, menu {Main.menuMode}, in menu {Main.gameMenu}, splash {Main.showSplash}, " +
             $"{(frames - lastFrames) / Math.Max(0.001, now - lastReport):0} fps, slowest {slowest * 1000:0} ms, " +
             $"game's own work {(Cpu() - lastCpu) * 1000 / Math.Max(1, frames - lastFrames):0.0} ms per frame, " +
-            $"{(OperatingSystem.IsIOS() ? 0 : Process.GetCurrentProcess().WorkingSet64) / 1048576} MB, stand-ins: {string.Join(", ", made.Select(k => $"{k.Value} {k.Key}"))}");
+            $"{(OperatingSystem.IsIOS() ? 0 : Process.GetCurrentProcess().WorkingSet64) / 1048576} MB, own {Own()} MB, .NET objects {GC.GetTotalMemory(false) / 1048576} MB, stand-ins: {string.Join(", ", made.Select(k => $"{k.Value} {k.Key}"))}");
         (lastMenu, lastReport, lastFrames, slowest, lastCpu) = (Main.menuMode, now, frames, 0, Cpu());
+    }
+
+    // Memory that isn't just a copy of a file, in MB: about what iOS counts for its limit.
+    private static long Own()
+    {
+        try
+        {
+            return File.ReadLines("/proc/self/smaps_rollup").Where(l => l.StartsWith("Anonymous:") || l.StartsWith("Swap:"))
+                .Sum(l => long.Parse(l.Split(' ', StringSplitOptions.RemoveEmptyEntries)[1])) / 1024;
+        }
+        catch (IOException) { return 0; }
+        catch (UnauthorizedAccessException) { return 0; }
     }
 
     // Processor time of the main thread. Leaves out waiting, and the worker threads that stand in

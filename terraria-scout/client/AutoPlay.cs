@@ -16,7 +16,7 @@ using Terraria.ModLoader;
 public static class AutoPlay
 {
     public static readonly bool Wanted = Environment.GetEnvironmentVariable("STANDIN_PLAY") == "1";
-    public static bool Started => stage > 0;
+    public static bool Started => stage > 0 || listOpen;
     private static int stage;
     private static double since;
     private static Task? worldTask;
@@ -39,16 +39,17 @@ public static class AutoPlay
 
     // Before anything else: tModLoader's list of mods, long enough for a picture. With
     // STANDIN_LATE_MODS=1 the mods are then switched on there, as a player can, instead of at the start.
-    private static double list = -1;
-    private static bool Mods(double now, Action<string> say)
+    private static bool listDone, listOpen;
+    private static bool Mods(Action<string> say)
     {
         const System.Reflection.BindingFlags hidden = System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic;
-        if (list == -2)
-            return false;
-        list = -2;
+        if (listDone)
+            return listOpen;
+        listDone = listOpen = true;
         Main.menuMode = 10000;                                   // Interface.modsMenuID
         Task.Delay(12000).ContinueWith(_ => Main.QueueMainThreadAction(() =>
         {
+            listOpen = false;
             if (Environment.GetEnvironmentVariable("STANDIN_LATE_MODS") != "1")
             {
                 Main.menuMode = 0;
@@ -86,7 +87,7 @@ public static class AutoPlay
             case 0:
                 if (Main.menuMode != 0 || Main.showSplash || !Main.gameMenu) { since = now; return; }
                 if (t < 5) return;
-                if (Mods(now, say)) { since = now; return; }
+                if (Mods(say)) { since = now; return; }
                 Main.LoadPlayers();
                 if (Main.PlayerList.Count == 0)
                 {
