@@ -96,8 +96,9 @@ static UIImageView *icon_view(const char *const *rows, CGFloat pixel) {
     }), 14 * pixel, 14 * pixel);
 }
 
-// What the game has no controller button for; TerrariaHost asks for these and does them itself.
-enum { DO_HEAL = 1, DO_MANA = 2, DO_BUFF = 4, DO_ZOOM_IN = 8, DO_ZOOM_OUT = 16 };
+// Done by the .NET side (Host/GameActions.cs): the game has no controller button for these. It has one
+// for the inventory, but that does other things while the pointer is on an item.
+enum { DO_HEAL = 1, DO_MANA = 2, DO_BUFF = 4, DO_ZOOM_IN = 8, DO_ZOOM_OUT = 16, DO_BAG = 32 };
 #define ACTION 200   // one of these instead of a button: ACTION + DO_...
 static int g_pressed, g_held;
 static float g_pinch = 1;
@@ -221,7 +222,7 @@ CGFloat app_inset(void) {
     _hook = [[PadButton alloc] initWithIcon:ICON_HOOK button:PAD_B diameter:58 pixel:2.25];
     _mount = [[PadButton alloc] initWithIcon:ICON_RIDE button:PAD_A diameter:48 pixel:2];
     _smart = [[PadButton alloc] initWithIcon:ICON_SMART button:PAD_LEFT_STICK diameter:48 pixel:2];
-    _bag = [[PadButton alloc] initWithIcon:ICON_BAG button:PAD_Y diameter:46 pixel:2];
+    _bag = [[PadButton alloc] initWithIcon:ICON_BAG button:ACTION + DO_BAG diameter:46 pixel:2];
     _map = [[PadButton alloc] initWithIcon:ICON_MAP button:PAD_START diameter:46 pixel:2];
     _previous = [[PadButton alloc] initWithIcon:ICON_PREVIOUS button:PAD_LB diameter:46 pixel:1.8];
     _next = [[PadButton alloc] initWithIcon:ICON_NEXT button:PAD_RB diameter:46 pixel:1.8];

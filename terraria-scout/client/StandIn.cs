@@ -155,7 +155,8 @@ public static class StandIn
             // Nobody can tap in the simulated iPhone: go on to the main menu, as "Continue" does.
             // Both the language choice and the first message lead to loading the mods.
             Say($"closing screen {Main.menuMode}");
-            Main.menuMode = ModLoader.Mods.Length > 0 ? 0 : 10002;
+            bool loaded = ModLoader.Mods.Length > 0 && !(bool)typeof(ModLoader).GetField("isLoading", BindingFlags.Static | BindingFlags.NonPublic)!.GetValue(null)!;
+            Main.menuMode = loaded ? 0 : 10002;
         }
         if (AutoPlay.Wanted)
             AutoPlay.Frame(now, Say);

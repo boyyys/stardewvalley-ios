@@ -165,23 +165,25 @@ public static class AutoPlay
                 if (t < 40) return;
                 Axis(0, 0); Axis(4, -1); Axis(5, -1);
                 say($"[play] enemies hit so far: {Main.LocalPlayer.statLife} of {Main.LocalPlayer.statLifeMax2} health left");
-                Button(3, true);                                        // Y: inventory
+                Do(32);                                                 // the bag button
                 Next(now);
                 return;
             case 10:
-                if (t > 0.5) Button(3, false);
-                // Points at the second slot, to see that the picture and the pointer agree.
+                                // Points at the second slot, to see that the picture and the pointer agree.
                 if (t > 3 && !OperatingSystem.IsIOS())
                     SDL_WarpMouseInWindow(Main.instance.Window.Handle, Shift() + 90 + (int)(t * 4) % 6, 42);
                 if (t < 13) return;                                     // long enough for a picture
                 say($"[play] inventory open: {Main.playerInventory}, pointing at: \"{Main.HoverItem.Name}\", shift {Shift()}");
-                Button(3, true);
+                Do(32);
                 Next(now);
                 return;
             case 11:
-                if (t > 0.5) Button(3, false);
-                if (t < 2) return;
+                                if (t < 2) return;
                 say($"[play] inventory closed: {!Main.playerInventory}");
+                Main.LocalPlayer.statLife = 50;
+                Main.LocalPlayer.inventory[5].SetDefaults(Terraria.ID.ItemID.LesserHealingPotion);
+                Do(1);
+                say($"[play] healing potion: 50 -> {Main.LocalPlayer.statLife}");
                 Button(6, true);                                        // Start: the full map
                 Next(now);
                 return;
@@ -190,7 +192,7 @@ public static class AutoPlay
                 if (t < 2) return;
                 say($"[play] full map open: {Main.mapFullscreen}");
                 mapScale = Main.mapFullscreenScale;
-                Main.mapFullscreenScale *= 2;                           // as the app's zoom button does
+                Do(8, 2);                                               // the zoom button and two fingers
                 Next(now);
                 return;
             case 13:
@@ -212,6 +214,16 @@ public static class AutoPlay
 
     private static void People(Action<string> say) => say("[play] people: " + string.Join(", ", Main.npc.Where(n => n.active && n.townNPC)
         .Select(n => $"{n.TypeName} \"{n.GivenName}\" {(n.Center.X - Main.LocalPlayer.Center.X) / 16:0} blocks to the right, {(n.Center.Y - Main.LocalPlayer.Center.Y) / 16:0} down").DefaultIfEmpty("nobody")));
+
+    // The app's own code behind its touch buttons.
+    private static void Do(int pressed, float pinch = 1)
+    {
+#if WITH_INSET
+        GameActions.Do(pressed, pinch);
+#else
+        Type.GetType("GameActions, TerrariaHost")!.GetMethod("Do")!.Invoke(null, new object[] { pressed, pinch });
+#endif
+    }
 
     private static void Button(int button, bool down) => SDL_JoystickSetVirtualButton(pad, button, (byte)(down ? 1 : 0));
 

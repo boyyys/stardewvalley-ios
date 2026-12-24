@@ -40,7 +40,12 @@ public static class TerrariaHost
     {
         if (frame == 0)
             InterfaceSize();
-        Actions();
+        unsafe
+        {
+            float pinch = 1;
+            int pressed = app_actions(&pinch);
+            GameActions.Do(pressed, pinch);
+        }
         if (frame % 60 == 0)
             margin = app_inset_lines(720);
         Inset.Update(margin);
@@ -56,32 +61,6 @@ public static class TerrariaHost
         map ??= Flag("mapFullscreen");
         windows ??= new[] { Flag("playerInventory"), Flag("ingameOptionsWindow"), Flag("inFancyUI"), Flag("drawingPlayerChat") };
         app_frame((bool)inMenu.GetValue(null)! ? 0 : (bool)map.GetValue(null)! ? 3 : Array.Exists(windows, w => (bool)w.GetValue(null)!) ? 2 : 1);
-    }
-
-    /// <summary>The touch buttons for things without a controller button, and zooming with two fingers.</summary>
-    private static unsafe void Actions()
-    {
-        float pinch = 1;
-        int pressed = app_actions(&pinch);
-        if ((pressed == 0 && pinch == 1) || (bool)(inMenu ??= Flag("gameMenu")).GetValue(null)!)
-            return;
-        Type main = Assembly.GetEntryAssembly()!.GetType("Terraria.Main")!;
-        if ((pressed & 7) != 0)
-        {
-            object player = main.GetProperty("LocalPlayer")!.GetValue(null)!;
-            string[] names = { "QuickHeal", "QuickMana", "QuickBuff" };
-            for (int i = 0; i < names.Length; i++)
-                if ((pressed & 1 << i) != 0)
-                    player.GetType().GetMethod(names[i], Type.EmptyTypes)!.Invoke(player, null);
-        }
-        bool onMap = (bool)(map ??= Flag("mapFullscreen")).GetValue(null)!;
-        float zoom = pinch * ((pressed & 8) != 0 ? 1.03f : 1) * ((pressed & 16) != 0 ? 1 / 1.03f : 1);
-        if (zoom == 1)
-            return;
-        // The game keeps the map's zoom within its limits by itself.
-        FieldInfo field = main.GetField(onMap ? "mapFullscreenScale" : "GameZoomTarget")!;
-        float value = (float)field.GetValue(null)! * zoom;
-        field.SetValue(null, onMap ? value : Math.Clamp(value, 1f, 2f));
     }
 
     private static int margin;
