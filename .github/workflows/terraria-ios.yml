@@ -15,14 +15,15 @@ name: Terraria iOS (tModLoader port, work in progress)
 #  client     starts the real tModLoader client on ARM Linux with stand-in pictures, sounds and
 #             fonts (terraria-scout/client), to rehearse the title screen without a phone;
 #             client-mods does the same with Calamity and More Accessory Slots, client-mods-late
-#             switches them on in the running game
+#             switches them on in the running game, client-mods-heap only starts it on normal .NET
+#             and lists what holds its memory
 
 on:
   workflow_dispatch:
     inputs:
       what:
         type: choice
-        options: [phonetest, audit, client, client-mods, client-mods-late, app, app-mods]
+        options: [phonetest, audit, client, client-mods, client-mods-late, client-mods-heap, app, app-mods]
         default: phonetest
       mac:
         description: Kind of Mac for the app (GitHub is often out of one or the other)
@@ -219,7 +220,11 @@ jobs:
           path: ${{ runner.temp }}/w/save/Mods
       - name: Start the client on normal .NET
         continue-on-error: true
+        env:
+          CLIENT_HEAP: ${{ inputs.what == 'client-mods-heap' && 1 || '' }}      # and list what holds its memory
         run: bash terraria-scout/client/run_client.sh "$RUNNER_TEMP/w" dotnet ${{ startsWith(inputs.what, 'client-mods') && 200 || 90 }} out-client/1-normal
+      - if: inputs.what == 'client-mods-heap'
+        run: exit 1      # that was all
       - id: cache
         uses: actions/cache@v4
         with:
