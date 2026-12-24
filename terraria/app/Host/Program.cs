@@ -40,6 +40,8 @@ public static class TerrariaHost
     {
         if (frame == 0)
             InterfaceSize();
+        if (app_hidden() != 0)
+            Hidden();
         unsafe
         {
             float pinch = 1;
@@ -61,6 +63,52 @@ public static class TerrariaHost
         windows ??= new[] { Flag("playerInventory"), Flag("ingameOptionsWindow"), Flag("inFancyUI"), Flag("drawingPlayerChat") };
         app_frame((bool)inMenu.GetValue(null)! ? 0 : (bool)map.GetValue(null)! ? 3 : Array.Exists(windows, w => (bool)w.GetValue(null)!) ? 2 : 1);
     }
+
+    // The player went to another app or locked the phone. Drawing has to stop there, and iOS may close
+    // the app without a word before he returns, so this is the moment to save, the way the game's own
+    // autosave does it (that one comes every ten minutes). In a multiplayer game only the character is
+    // this player's to save.
+    private static void Hidden()
+    {
+        inMenu ??= Flag("gameMenu");
+        bool playing = !(bool)inMenu.GetValue(null)!;
+        Console.WriteLine($"[host] in the background{(playing ? ", saving" : "")}");
+        for (uint device = 2; device < 8; device++)
+            SDL_PauseAudioDevice(device, 1);
+        app_more_time(1);
+        if (playing)
+            try
+            {
+                Type world = Assembly.GetEntryAssembly()!.GetType("Terraria.WorldGen")!;
+                world.GetMethod("saveToonWhilePlaying", Type.EmptyTypes)!.Invoke(null, null);
+                if ((int)Flag("netMode").GetValue(null)! == 0)
+                    world.GetMethod("saveAndPlay", Type.EmptyTypes)!.Invoke(null, null);
+            }
+            catch (Exception e)
+            {
+                Console.WriteLine("[host] not saved: " + e);
+            }
+        long start = Environment.TickCount64;
+        bool time = true;
+        while (app_hidden() != 0)
+        {
+            if (time && Environment.TickCount64 - start > (playing ? 20000 : 2000))
+            {
+                app_more_time(0);                       // iOS stops everything here until he returns
+                time = false;
+            }
+            app_rest();
+        }
+        app_more_time(0);
+        for (uint device = 2; device < 8; device++)
+            SDL_PauseAudioDevice(device, 0);
+        Console.WriteLine($"[host] back after {(Environment.TickCount64 - start) / 1000} s");
+    }
+
+    [DllImport("libcoreclr")] private static extern int app_hidden();
+    [DllImport("libcoreclr")] private static extern void app_more_time(int wanted);
+    [DllImport("libcoreclr")] private static extern void app_rest();
+    [DllImport("SDL2")] private static extern void SDL_PauseAudioDevice(uint device, int pause);
 
     private static int margin;
     private static FieldInfo? map;

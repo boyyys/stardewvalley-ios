@@ -31,7 +31,7 @@ on:
         options: [macos-15-intel, macos-15, macos-26]
         default: macos-15-intel
       kit:
-        description: For app-mods, the number of the run that built the kit; for the client, extra settings such as MONO_GC_PARAMS=soft-heap-limit=1200m or STANDIN_WORLD=small (NORMAL=1 also plays on normal .NET, NOWRAP=1 keeps all code of hooked methods in the interpreter)
+        description: For app-mods, the number of the run that built the kit; for the client, extra settings such as MONO_GC_PARAMS=soft-heap-limit=1200m or STANDIN_WORLD=small (STANDIN_SOAK=1 PLAY_LIMIT=2400 is a long tour with every boss, NORMAL=1 also plays on normal .NET, NOWRAP=1 keeps all code of hooked methods in the interpreter)
         type: string
         default: ''
       part:
@@ -197,7 +197,7 @@ jobs:
     needs: client-get-mods
     if: ${{ always() && (inputs.what == 'client' || (startsWith(inputs.what, 'client-mods') && needs.client-get-mods.result == 'success')) }}
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: 45
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
@@ -277,7 +277,7 @@ jobs:
           for s in $EXTRA; do export "$s"; done
           rm -rf "$W/save/Worlds" "$W/save/Players"      # from the run on normal .NET
           if [ "${{ inputs.what }}" = client-mods-late ]; then echo '[]' > "$W/save/Mods/enabled.json"; export STANDIN_LATE_MODS=1; fi
-          bash terraria-scout/client/run_client.sh "$W" "$W/dotnet-mono/dotnet" ${{ startsWith(inputs.what, 'client-mods') && 900 || 600 }} out-client/2-iphone-way
+          bash terraria-scout/client/run_client.sh "$W" "$W/dotnet-mono/dotnet" ${PLAY_LIMIT:-${{ startsWith(inputs.what, 'client-mods') && 900 || 600 }}} out-client/2-iphone-way
       - uses: actions/upload-artifact@v4
         if: always()
         with:

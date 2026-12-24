@@ -87,6 +87,22 @@ long long app_memory(void) {
 // What is left until that limit, in MB; 0 in the simulator, which has none.
 int app_memory_left(void) { return (int)(os_proc_available_memory() >> 20); }
 
+// iOS doesn't let an app draw in the background, and stops it there after some seconds unless it asks
+// for more time. Host/Program.cs waits there and saves the game meanwhile.
+int app_hidden(void) { return UIApplication.sharedApplication.applicationState == UIApplicationStateBackground; }
+void app_more_time(int wanted) {
+    static UIBackgroundTaskIdentifier task;
+    void (^over)(void) = ^{
+        if (task != UIBackgroundTaskInvalid)
+            [UIApplication.sharedApplication endBackgroundTask:task];
+        task = UIBackgroundTaskInvalid;
+    };
+    over();
+    if (wanted)
+        task = [UIApplication.sharedApplication beginBackgroundTaskWithName:@"save" expirationHandler:over];
+}
+void app_rest(void) { CFRunLoopRunInMode(kCFRunLoopDefaultMode, 0.2, true); }
+
 // The width that goes with this height on a screen held sideways, an even number.
 int app_screen_width(int height) {
     CGSize s = UIScreen.mainScreen.bounds.size;
@@ -150,11 +166,15 @@ static void watch_memory(void) {
     timer = dispatch_source_create(DISPATCH_SOURCE_TYPE_TIMER, 0, 0, dispatch_get_global_queue(QOS_CLASS_UTILITY, 0));
     dispatch_source_set_timer(timer, DISPATCH_TIME_NOW, NSEC_PER_SEC / 2, NSEC_PER_SEC / 10);
     dispatch_source_set_event_handler(timer, ^{
-        double used = app_memory() / 1e9;
+        task_vm_info_data_t info = { 0 };
+        mach_msg_type_number_t count = TASK_VM_INFO_COUNT;
+        task_info(mach_task_self(), TASK_VM_INFO, (task_info_t)&info, &count);
+        double used = info.phys_footprint / 1e9;
         if (fabs(used - last) < 0.1)
             return;
         last = used;
-        printf("[app] %.0f s: memory %.1f GB, %.1f GB left\n", CFAbsoluteTimeGetCurrent() - start, used, os_proc_available_memory() / 1e9);
+        printf("[app] %.0f s: memory %.1f GB (%.1f graphics, %.1f squeezed by iOS), %.1f GB left\n", CFAbsoluteTimeGetCurrent() - start, used,
+            info.ledger_tag_graphics_footprint / 1e9, info.compressed / 1e9, os_proc_available_memory() / 1e9);
         fflush(stdout);
     });
     dispatch_resume(timer);

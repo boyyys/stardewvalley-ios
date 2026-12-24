@@ -14,6 +14,7 @@ MIN_IOS="${MIN_IOS:-16.0}"
 SDK="$(xcrun --sdk $SDKNAME --show-sdk-path)"
 SDL_TAG="${SDL_TAG:-release-2.30.11}"
 FNA_TAG="${FNA_TAG:-23.10}"
+LZ4_TAG="${LZ4_TAG:-v1.10.0}"
 export CMAKE_POLICY_VERSION_MINIMUM=3.5
 mkdir -p "$OUT/lib" "$OUT/include/SDL2"
 
@@ -53,7 +54,8 @@ SDL_ARGS=(-DSDL2_INCLUDE_DIRS="$OUT/include/SDL2" -DSDL2_LIBRARIES="$OUT/lib/lib
 
 echo "::group::FNA3D $FNA_TAG"
 clone https://github.com/FNA-XNA/FNA3D.git "$FNA_TAG" "$WORK/fna3d"
-python3 "$(dirname "$0")/patch_fna3d.py" "$WORK/fna3d"
+clone https://github.com/lz4/lz4.git "$LZ4_TAG" "$WORK/lz4"      # packs pictures in memory
+python3 "$(dirname "$0")/patch_fna3d.py" "$WORK/fna3d" "$WORK/lz4"
 cmake -S "$WORK/fna3d" -B "$WORK/fna3d-build" "${IOS_CMAKE[@]}" "${SDL_ARGS[@]}" \
     -DBUILD_SDL3=OFF -DTRACING_SUPPORT=OFF
 cmake --build "$WORK/fna3d-build" --parallel
@@ -93,6 +95,6 @@ done
 xcrun --sdk $SDKNAME ar rcs "$OUT/lib/libtheorafile.a" "$WORK"/tf-obj/*.o
 echo "::endgroup::"
 
-echo "SDL2 $SDL_TAG, FNA3D/FAudio $FNA_TAG, Theorafile master" > "$OUT/SOURCE.txt"
+echo "SDL2 $SDL_TAG, FNA3D/FAudio $FNA_TAG, Theorafile master, LZ4 $LZ4_TAG" > "$OUT/SOURCE.txt"
 ls -la "$OUT/lib"
 for a in "$OUT"/lib/*.a; do echo "$(basename "$a"): $(nm -gU "$a" 2>/dev/null | grep -c ' T ') exported functions"; done

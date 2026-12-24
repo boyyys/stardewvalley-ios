@@ -41,6 +41,11 @@ while [ $SECONDS -lt "$LIMIT" ]; do
     if grep -q "menu 0, in menu True, splash False" "$LOGS/console.txt" 2>/dev/null; then
         reached=1
     fi
+    # Once in the world: to another app and back, as a player does.
+    if [ -z "${LEFT:-}" ] && grep -q "\[play\] in the world" "$LOGS/console.txt" 2>/dev/null; then
+        LEFT=1; xcrun simctl launch "$DEV" com.apple.Preferences >/dev/null; sleep 25; xcrun simctl launch "$DEV" $ID
+        sleep 5; grep "\[host\] \(in the background\|back\|not saved\)" "$LOGS/console.txt" | cut -c1-200
+    fi
     grep -q "\[play\] \(finished\|stopped\)" "$LOGS/console.txt" 2>/dev/null && break
 done
 xcrun simctl terminate "$DEV" $ID 2>/dev/null
@@ -63,6 +68,10 @@ echo "refused writes: $(grep -c "is denied" "$LOGS/console.txt"), client.log: $(
 grep "\[music\]" "$LOGS/console.txt" | cut -c1-200
 grep -q "\[music\] plays" "$LOGS/console.txt" || { echo "music doesn't work"; exit 1; }
 grep -q "is denied" "$LOGS/console.txt" && { echo "it tries to write into the app"; exit 1; }
+if [ -n "${LEFT:-}" ]; then
+    grep -q "\[host\] in the background, saving" "$LOGS/console.txt" && grep -q "\[host\] back" "$LOGS/console.txt" &&
+        ! grep -q "\[host\] not saved" "$LOGS/console.txt" || { echo "going to another app and back doesn't work"; exit 1; }
+fi
 echo "hooks: $(grep -o "interp-hooks\] summary: .*" "$LOGS/console.txt" | tail -1 | cut -d' ' -f3-)"
 FAILED=$(grep -o "interp-hooks\] failed: .*" "$LOGS/console.txt" | cut -d' ' -f3- | sort -u)
 [ -z "$FAILED" ] || { echo "these changes by mods don't work (missing in hook-list.txt?):"; echo "$FAILED"; exit 1; }

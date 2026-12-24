@@ -258,8 +258,124 @@ public static class AutoPlay
                 if (t < 2) return;
                 say($"[play] full map closed: {!Main.mapFullscreen}");
                 People(say);
-                say("[play] finished");
+                if (Environment.GetEnvironmentVariable("STANDIN_SOAK") != "1")
+                    say("[play] finished");
+                else
+                    stage = 19;
                 Next(now);
+                return;
+            default:
+                if (stage >= 20 && stage < 30) Tour(now, t, say);
+                return;
+        }
+    }
+
+    // STANDIN_SOAK=1: a long tour with everything on the screen. Each boss of Terraria and Calamity for
+    // a few seconds, places all over the world, every item of Calamity in the bag, then save, back to
+    // the menu, and into the same world again.
+    private static int[] bosses = Array.Empty<int>(), items = Array.Empty<int>();
+    private static int at;
+    private static double next;
+    private static string kept = "";
+    private static void Tour(double now, double t, Action<string> say)
+    {
+        Player p = Main.LocalPlayer;
+        if (!Main.gameMenu)
+        {
+            p.immune = true; p.immuneTime = 60;
+            if (p.dead) p.respawnTimer = 0;
+        }
+        switch (stage)
+        {
+            case 20:
+                ModLoader.TryGetMod("CalamityMod", out Mod? mod);
+                int[] vanilla = { 4, 50, 13, 266, 222, 35, 668, 657, 125, 126, 134, 127, 262, 245, 636, 370, 439, 398 };
+                bosses = vanilla.Concat(mod?.GetContent<ModNPC>().Select(n => n.Type).Where(n => Terraria.ID.ContentSamples.NpcsByNetId[n].boss) ?? Array.Empty<int>()).ToArray();
+                items = mod?.GetContent<ModItem>().Select(i => i.Type).ToArray() ?? Enumerable.Range(1, 2000).ToArray();
+                say($"[play] tour: {bosses.Length} bosses, {items.Length} items");
+                at = 0; next = 0;
+                Next(now);
+                return;
+            case 21:                                                    // bosses
+                Axis(0, t % 8 < 4 ? 1 : -1); Axis(4, t % 2 > 1.5 ? 1 : -1); Axis(5, 1);
+                if (t < next) return;
+                foreach (NPC n in Main.npc) if (n.active && !n.townNPC) n.active = false;
+                foreach (Projectile q in Main.projectile) q.active = false;
+                if (at == bosses.Length)
+                {
+                    Axis(0, 0); Axis(4, -1); Axis(5, -1);
+                    say("[play] tour: all bosses seen");
+                    at = 0; next = 0; Main.dayTime = true;
+                    Next(now);
+                    return;
+                }
+                Main.dayTime = at % 2 == 0; Main.time = 10000;
+                int who = NPC.NewNPC(new Terraria.DataStructures.EntitySource_WorldEvent(), (int)p.Center.X + 300, (int)p.Center.Y - 200, bosses[at], Target: p.whoAmI);
+                if (at % 5 == 0) say($"[play] tour: boss {at + 1}, {(who < Main.maxNPCs ? Main.npc[who].FullName : "none")}");
+                at++; next = t + 7;
+                return;
+            case 22:                                                    // places
+                if (t < next) return;
+                if (at == 27)
+                {
+                    at = 0; next = 0;
+                    say("[play] tour: all places seen");
+                    if (!Main.playerInventory) Do(32);
+                    Next(now);
+                    return;
+                }
+                float[] across = { 0.02f, 0.12f, 0.25f, 0.38f, 0.5f, 0.62f, 0.75f, 0.88f, 0.98f };
+                int x = Math.Clamp((int)(across[at % 9] * Main.maxTilesX), 60, Main.maxTilesX - 60), y = 60;
+                if (at < 9) while (y < Main.maxTilesY - 60 && !(Main.tile[x, y].HasTile && Main.tileSolid[Main.tile[x, y].TileType])) y++;
+                else y = at < 18 ? (int)(Main.rockLayer + Main.maxTilesY) / 2 : Main.maxTilesY - 120;
+                p.Teleport(new Microsoft.Xna.Framework.Vector2(x * 16, y * 16 - 60), 1);
+                Main.dayTime = at % 2 == 0;
+                at++; next = t + 4;
+                return;
+            case 23:                                                    // items
+                if (t < next) return;
+                if (at >= items.Length)
+                {
+                    say("[play] tour: all items seen");
+                    p.inventory[10].SetDefaults(items[^1]);
+                    kept = p.inventory[10].Name;
+                    if (Main.playerInventory) Do(32);
+                    Next(now);
+                    return;
+                }
+                for (int i = 10; i < 50; i++)
+                    if (at < items.Length) p.inventory[i].SetDefaults(items[at++]);
+                next = t + 1;
+                return;
+            case 24:
+                if (t < 2) return;
+                WorldGen.SaveAndQuit();
+                Next(now);
+                return;
+            case 25:
+                if (!Main.gameMenu || Main.menuMode != 0 || t < 3) return;
+                say($"[play] tour: saved, in the menu after {t:0} s");
+                Next(now);
+                return;
+            case 26:
+                if (t < 60) return;                                     // long enough for unused pictures to be put away
+                Main.LoadPlayers();
+                Main.SelectPlayer(Main.PlayerList[0]);
+                Main.LoadWorlds();
+                Main.WorldList[0].SetAsActive();
+                WorldGen.playWorld();
+                Main.menuMode = 10;
+                Next(now);
+                return;
+            case 27:
+                if (Main.gameMenu) return;
+                say($"[play] tour: in the same world again after {t:0} s; last item kept: {Main.LocalPlayer.inventory[10].Name == kept} ({kept})");
+                Next(now);
+                return;
+            case 28:
+                if (t < 30) return;
+                say("[play] finished");
+                stage = 98;
                 return;
         }
     }
