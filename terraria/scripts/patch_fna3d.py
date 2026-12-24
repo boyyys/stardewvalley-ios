@@ -61,7 +61,8 @@ edit("""	/* Only the faux-backbuffer supports presenting
 	/* Only the faux-backbuffer supports presenting
 """)
 edit("""static void OPENGL_SwapBuffers(
-""", """static uint32_t packFrame, packCount, packRoom, packAwake;
+""", """void FNA3D_PictureIdle(int32_t frames);
+static uint32_t packFrame, packCount, packRoom, packAwake;
 static int32_t packIdle = -1;
 static uint64_t packBytes, packAwakeBytes, packLogged;
 static OpenGLTexture **packList;
@@ -294,6 +295,12 @@ static void PACK_Read(OpenGLTexture *tex, int32_t x, int32_t y, int32_t w, int32
 		}
 	}
 	SDL_free(pixels);
+}
+
+/* For the app: after how many frames without being drawn a picture is put away. */
+void FNA3D_PictureIdle(int32_t frames)
+{
+	packIdle = frames;
 }
 
 /* Called once per frame: now and then takes the pixels of pictures that weren't drawn for a while

@@ -7,6 +7,7 @@ using System.Buffers;
 using System.Collections;
 using System.Diagnostics;
 using System.Reflection;
+using System.Runtime.InteropServices;
 
 public static class Cleanup
 {
@@ -14,6 +15,8 @@ public static class Cleanup
     private static bool wasLoading;
     private static int floor, rounds;
     private static long last;
+    private static bool hurry, pictures = true;
+    [DllImport("FNA3D")] private static extern void FNA3D_PictureIdle(int frames);
 
     /// <summary>Called a few times a second, also while mods load or a world is made (other threads
     /// do that). Clears when the mods have loaded, and twice more in the seconds after it, when the
@@ -33,6 +36,16 @@ public static class Cleanup
             left = 3500 - used;
         if (floor == 0 || used < floor)
             floor = used;
+        // Very tight: pictures that weren't drawn for three seconds leave the graphics chip, not only
+        // those of the last two minutes (terraria/scripts/patch_fna3d.py).
+        if (pictures && left < (hurry ? 800 : 450) != hurry)
+            try
+            {
+                hurry = !hurry;
+                FNA3D_PictureIdle(hurry ? 180 : 7200);
+                Console.WriteLine($"[host] {left} MB left, pictures are put away {(hurry ? "sooner" : "as usual")}");
+            }
+            catch (TypeLoadException) { pictures = false; }     // no such function or library (in a test)
         bool loaded = rounds == 3 || (rounds > 0 && Environment.TickCount64 - last > 5000);
         // Loading grows fast and nobody minds a stop of a tenth of a second there.
         bool tight = now ? left < 2300 && used > floor + 200 && Environment.TickCount64 - last > 1000
