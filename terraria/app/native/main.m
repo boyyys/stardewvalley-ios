@@ -200,6 +200,9 @@ static int game_main(int argc, char *argv[]) {
             if ([f.pathExtension isEqualToString:@"dll"])
                 [dlls addObject:[dir stringByAppendingPathComponent:f]];
         setenv("MONOMOD_DMDType", "dynamicmethod", 1);
+        // .NET keeps large buffers for reuse, for each processor; see Host/Cleanup.cs
+        setenv("DOTNET_SYSTEM_BUFFERS_SHAREDARRAYPOOL_MAXPARTITIONCOUNT", "1", 1);
+        setenv("DOTNET_SYSTEM_BUFFERS_SHAREDARRAYPOOL_MAXARRAYSPERPARTITION", "2", 1);
         setenv("DOTNET_SYSTEM_GLOBALIZATION_INVARIANT", "1", 1);
         setenv("TERRARIA_SAVES", g_saves.fileSystemRepresentation, 1);
         setenv("XDG_DATA_HOME", g_saves.stringByDeletingLastPathComponent.fileSystemRepresentation, 1);

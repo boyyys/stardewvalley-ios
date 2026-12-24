@@ -1,7 +1,10 @@
 // Keeps the app below the memory that iOS allows it. .NET clears unused objects when it finds the
 // time, which is fine on a computer; iOS closes an app that passes its limit without a warning.
-// Loading Calamity leaves about 800 MB of them behind.
+// Loading Calamity leaves about 800 MB of them behind, and .NET keeps another 600 MB of buffers that
+// the pictures were unpacked in, up to 64 MB for each thread, in case somebody wants them again.
 using System;
+using System.Buffers;
+using System.Collections;
 using System.Diagnostics;
 using System.Reflection;
 
@@ -35,11 +38,40 @@ public static class Cleanup
         if (!loaded && !(left < Tight && used > floor + Growth && Environment.TickCount64 - last > 4000))
             return;
         var time = Stopwatch.StartNew();
+        int buffers = DropBuffers();
         GC.Collect();
-        Console.WriteLine($"[host] memory cleanup{(loaded ? ", mods loaded" : "")}: {used} MB used, {left} MB left; took {time.ElapsedMilliseconds} ms, {GC.GetTotalMemory(false) / 1048576} MB of objects stay");
+        Console.WriteLine($"[host] memory cleanup{(loaded ? ", mods loaded" : "")}: {used} MB used, {left} MB left; took {time.ElapsedMilliseconds} ms, {buffers} MB of buffers dropped, {GC.GetTotalMemory(false) / 1048576} MB of objects stay");
         last = Environment.TickCount64;
         floor = 0;                                      // the next look says what is really in use
         if (loaded)
             rounds--;
+    }
+
+    /// <summary>Empties .NET's store of buffers for reuse, as .NET does itself on a computer that runs
+    /// out of memory (SharedArrayPool.Trim); it never sees that here. Buffers in use aren't in it.</summary>
+    /// <returns>Their size in MB.</returns>
+    private static int DropBuffers()
+    {
+        const BindingFlags any = BindingFlags.Instance | BindingFlags.NonPublic;
+        long size = 0;
+        try
+        {
+            object store = ArrayPool<byte>.Shared;
+            if (store.GetType().GetField("_buckets", any)?.GetValue(store) is Array shared)
+                Array.Clear(shared);
+            if (store.GetType().GetField("_allTlsBuckets", any)?.GetValue(store) is IEnumerable threads)
+                foreach (object pair in threads)
+                    if (pair.GetType().GetProperty("Key")!.GetValue(pair) is Array own)
+                    {
+                        foreach (object? slot in own)
+                            size += (slot?.GetType().GetField("Array")?.GetValue(slot) as Array)?.LongLength ?? 0;
+                        Array.Clear(own);
+                    }
+        }
+        catch (Exception e)
+        {
+            Console.WriteLine("[host] buffers stay: " + e.Message);
+        }
+        return (int)(size >> 20);
     }
 }

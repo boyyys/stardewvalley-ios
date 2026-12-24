@@ -269,6 +269,7 @@ jobs:
           EXTRA: ${{ inputs.kit }}
         run: |
           W="$RUNNER_TEMP/w"
+          export DOTNET_SYSTEM_BUFFERS_SHAREDARRAYPOOL_MAXPARTITIONCOUNT=1 DOTNET_SYSTEM_BUFFERS_SHAREDARRAYPOOL_MAXARRAYSPERPARTITION=2
           export MONO_ENV_OPTIONS=--full-aot-interp MONOMOD_DMDType=dynamicmethod TERRARIA_AOT_MODS="$W/modsaot" STANDIN_PLAY=1 CLIENT_LINES=150 STANDIN_INSET=79
           for s in $EXTRA; do export "$s"; done
           rm -rf "$W/save/Worlds" "$W/save/Players"      # from the run on normal .NET
