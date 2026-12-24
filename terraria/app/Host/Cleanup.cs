@@ -10,7 +10,6 @@ using System.Reflection;
 
 public static class Cleanup
 {
-    private const int Tight = 1200, Growth = 250;       // MB
     private static FieldInfo? loading;
     private static bool wasLoading;
     private static int floor, rounds;
@@ -35,7 +34,10 @@ public static class Cleanup
         if (floor == 0 || used < floor)
             floor = used;
         bool loaded = rounds == 3 || (rounds > 0 && Environment.TickCount64 - last > 5000);
-        if (!loaded && !(left < Tight && used > floor + Growth && Environment.TickCount64 - last > 4000))
+        // Loading grows fast and nobody minds a stop of a tenth of a second there.
+        bool tight = now ? left < 2300 && used > floor + 200 && Environment.TickCount64 - last > 1000
+                         : left < 1200 && used > floor + 250 && Environment.TickCount64 - last > 4000;
+        if (!loaded && !tight)
             return;
         var time = Stopwatch.StartNew();
         int buffers = DropBuffers();
