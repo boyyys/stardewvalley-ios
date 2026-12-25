@@ -160,24 +160,35 @@ that a phone's graphics chip does, running up and down the country:
 
 | ms on the server | Before | Now |
 |---|---|---|
-| Drawing all blocks again, every 4th frame | 42.7 | 9.3 |
-| Light of the whole screen | 9.7 | 6.1 |
-| The heaviest kind of frame, average | 71 | 26 |
-| Other frames, average | 21-28 | 16-19 |
+| Drawing all blocks again, every 4th frame | 42.7 | 6.8 |
+| Light of the whole screen | 9.7 | 6-7 |
+| The heaviest kinds of frame, average | 71 | 13-15 |
+| Other frames, average | 21-28 | 8 |
 | Every frame's game step | 7.5 | 6.3 |
+| Making a medium world, seconds | 122 | 91 |
 
 - **Hooks without the interpreter in between** (`interphooks/FastHooks.cs`, tmlpatch `slots:`). The game's
   own calls of a hooked method go through a field that holds a chain of precompiled delegates.
-  134 of 166 methods; the rest have a hook that belongs to an object or an edit without a copy.
+  137 of 166 methods; the rest have a hook that belongs to an object or an edit without a copy.
 - **Precompiled copies of the methods that mods edit** (`interphooks/Baked.cs`, tmlpatch `bake:`). The
   client test on normal .NET writes down what Calamity changes (`mod-edits`: only its own few lines
   and check numbers of the game's); `pack.py` makes copies with these changes and precompiles them.
-  At run time a copy is used only if it is exactly what the mod just made. 53 methods. **After a
+  At run time a copy is used only if it is exactly what the mod just made. 58 of 61 methods. **After a
   Calamity update the kit needs a new `client-mods` run**; without one everything works, but slower.
+- **The way to the world's blocks** (`tmlpatch/Tiles.cs`, `tiles:`). Every question about a block went
+  through the generic class `TileData<T>`, which has a start method; Mono, compiling beforehand, has
+  to check each time that it has run and can't build it into the caller. The methods of `Tile` now
+  read five plain fields. Making a world: 122 to 101 s, the game's own work 10.9 to 10.1 ms a frame.
+- **Larger small methods are built into their callers** (`BUILD_IN` in `pack.py`): 101 to 91 s, 10.1 to
+  9.6 ms. Building in small methods of the other classes with a start method (`inline:20`) gave nothing.
+- **No painted copies of unpainted blocks** (`unpainted:`). The game kept a copy of the picture of
+  every kind of block and wall in case it is painted, and looked it up twice for every block.
 - Light and blocks land in different frames (`Host/Balance.cs`).
 - The controller hints at the bottom, laid out again each frame, are off.
 - `Host/Pace.cs` writes a line every 10 s to console.txt: frames a second, the slowest frame, what
   drawing and each step cost.
+- `AB=<step>,<step>` as `kit` of `client-mods` plays again on the same machine with one more change each
+  time (GitHub's machines differ by a third, so nothing else is a fair comparison).
 - `CLIENT_TRACE=run STANDIN_RUN=70` as `kit` of `client-mods` makes a profile (`run.speedscope.json.gz`); with
   `STANDIN_FIGHT=1` in a crowded fight, with `CLIENT_TRACE=world` while a world is made.
 
