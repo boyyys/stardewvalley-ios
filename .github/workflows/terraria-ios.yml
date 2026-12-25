@@ -312,10 +312,16 @@ jobs:
           rm -rf "$W/save/Worlds" "$W/save/Players"      # from the run on normal .NET
           if [ "${{ inputs.what }}" = client-mods-late ]; then echo '[]' > "$W/save/Mods/enabled.json"; export STANDIN_LATE_MODS=1; fi
           bash terraria-scout/client/run_client.sh "$W" "$W/dotnet-mono/dotnet" ${PLAY_LIMIT:-${{ startsWith(inputs.what, 'client-mods') && 900 || 600 }}} out-client/2-iphone-way
-          # AB=<size>/<cost>: once more on the same machine, with other limits for building small methods into their callers
+          # AB=...: once more on the same machine. AB=<size>/<cost>: with other limits for building small methods into their callers
           if [ -n "${AB:-}" ]; then
             rm -rf "$W/save/Worlds" "$W/save/Players"
-            MONO_INLINELIMIT=${AB%/*} MONO_INLINECOST=${AB#*/} bash "$W/precompile.sh"
+            case "$AB" in
+              */*) export MONO_INLINELIMIT=${AB%/*} MONO_INLINECOST=${AB#*/};;
+              # AB=tiles: without and with the direct way to the world's blocks (tmlpatch/Tiles.cs)
+              *) dotnet "$W/tmlpatch/tmlpatch.dll" "$W/tml/tModLoader.dll" "$W/marked.dll" $([ "$AB" = tiles ] && echo tiles: || echo tiles: inline:20)
+                 mv "$W/marked.dll" "$W/tml/tModLoader.dll";;
+            esac
+            bash "$W/precompile.sh"
             bash terraria-scout/client/run_client.sh "$W" "$W/dotnet-mono/dotnet" ${PLAY_LIMIT:-900} out-client/3-ab
           fi
       - uses: actions/upload-artifact@v4

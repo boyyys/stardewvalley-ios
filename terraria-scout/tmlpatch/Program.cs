@@ -38,6 +38,9 @@
 //   copies:Type::Method=<dll>|Type::Method calls of DynamicMethodDefinition.Generate() in a method go
 //                                          to another assembly's static method, with "this" as well
 //   public:<type>                          makes a type and everything in it public
+//   tiles:                                 reads of the world's blocks go straight to where they are
+//   inline:<size>                          small methods of classes with a start method of their own
+//                                          are built into their callers (both in Tiles.cs)
 //   nohash:Type::Method                    drops the comparison of an object's hash code
 using System;
 using System.Collections.Generic;
@@ -341,6 +344,16 @@ foreach (string spec in args.Skip(2))
     if (spec.StartsWith("public:"))
     {
         failed += Copies.Public(asm, spec.Substring(7));
+        continue;
+    }
+    if (spec == "tiles:")
+    {
+        failed += Tiles.Direct(asm);
+        continue;
+    }
+    if (spec.StartsWith("inline:"))
+    {
+        failed += Tiles.Small(asm, int.Parse(spec.Substring(7)));
         continue;
     }
     if (spec.StartsWith("nohash:"))

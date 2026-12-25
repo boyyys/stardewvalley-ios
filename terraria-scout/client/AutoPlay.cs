@@ -83,6 +83,29 @@ public static class AutoPlay
         }
     }
 
+    // The game keeps a painted copy of the picture of each kind of block it has drawn. How many are
+    // there, how large, and how many are "painted" with no paint at all?
+    private static void Paint(Action<string> say)
+    {
+        const BindingFlags any = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+        object paint = Main.instance.TilePaintSystem;
+        foreach (FieldInfo f in paint.GetType().GetFields(any))
+        {
+            if (f.GetValue(paint) is not System.Collections.IDictionary all || all.Count == 0) continue;
+            int plain = 0; double size = 0, plainSize = 0;
+            foreach (object holder in all.Values)
+            {
+                object? key = holder.GetType().GetField("Key", any)?.GetValue(holder);
+                bool none = key?.GetType().GetField("PaintColor", any)?.GetValue(key) is int and 0;
+                double mb = holder.GetType().GetProperty("Target", any)?.GetValue(holder) is Microsoft.Xna.Framework.Graphics.Texture2D t ? t.Width * t.Height * 4 / 1048576.0
+                    : holder.GetType().GetField("Target", any)?.GetValue(holder) is Microsoft.Xna.Framework.Graphics.Texture2D u ? u.Width * u.Height * 4 / 1048576.0 : 0;
+                size += mb;
+                if (none) { plain++; plainSize += mb; }
+            }
+            say($"[play] painted pictures, {f.Name}: {all.Count} with {size:0.0} MB, {plain} of them without paint with {plainSize:0.0} MB");
+        }
+    }
+
     // How long the parts of drawing take that run for every tile and that Calamity changes.
     private static void Speed(Action<string> say)
     {
@@ -458,6 +481,8 @@ public static class AutoPlay
                 if (Environment.GetEnvironmentVariable("STANDIN_FIGHT") == "1") Fight(t, say);
                 if (now < runUntil) return;
                 Axis(0, 0); Axis(4, -1);
+                Paint(say);
+                Speed(say);
                 say("[play] finished");
                 stage = 98;
                 return;
