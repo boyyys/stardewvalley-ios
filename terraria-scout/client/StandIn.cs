@@ -157,6 +157,10 @@ public static class StandIn
             Cleanup.Check(own, 3200 - own);         // iOS allows 3500; Terraria's own pictures are missing here
         }
 #endif
+#if WITH_INSET
+        if (frames == 1)
+            GameActions.Settings();                     // as on the phone
+#endif
         Music(now);
         if (Main.menuMode != lastMenu)
             menuSince = now;

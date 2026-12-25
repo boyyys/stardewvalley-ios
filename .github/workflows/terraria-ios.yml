@@ -283,6 +283,10 @@ jobs:
           done
           SEARCH="$W/tml"
           for d in $(find "$W/tml/Libraries" -name '*.dll' -exec dirname {} \; | sort -u); do SEARCH="$SEARCH:$d"; done
+          cat > "$W/precompile.sh" <<P
+          FW="$FW"; W="$W"; SEARCH="$SEARCH"
+          P
+          cat >> "$W/precompile.sh" <<'P'
           bash terraria-scout/aot.sh "$PWD/out-mono" "$FW" "$SEARCH" "$FW/System.Private.CoreLib.dll" "$W/tml/tModLoader.dll" \
             $(find "$W/tml/Libraries" -name FNA.dll) $(find "$W/tml/Libraries" -name ReLogic.dll) \
             $(find "$W/tml/Libraries" -name MonoMod.Utils.dll -path '*lib*' | sort -V | tail -1) \
@@ -293,6 +297,8 @@ jobs:
             python3 terraria-scout/untmod.py "$W/save/Mods/$mod.tmod" "$mod.dll" "$W/modsaot/$mod.dll"
             TERRARIA_LAZY_STATICS=1 bash terraria-scout/aot.sh "$PWD/out-mono" "$FW" "$SEARCH:$W/modsaot" "$W/modsaot/$mod.dll"
           done
+          P
+          bash "$W/precompile.sh"
       - name: Use the iPhone app's graphics library (keeps pixel art at half size in memory)
         run: bash terraria-scout/client/build_fna3d.sh "$RUNNER_TEMP/w"
       - name: Start the client the iPhone way
@@ -306,6 +312,12 @@ jobs:
           rm -rf "$W/save/Worlds" "$W/save/Players"      # from the run on normal .NET
           if [ "${{ inputs.what }}" = client-mods-late ]; then echo '[]' > "$W/save/Mods/enabled.json"; export STANDIN_LATE_MODS=1; fi
           bash terraria-scout/client/run_client.sh "$W" "$W/dotnet-mono/dotnet" ${PLAY_LIMIT:-${{ startsWith(inputs.what, 'client-mods') && 900 || 600 }}} out-client/2-iphone-way
+          # AB=<size>/<cost>: once more on the same machine, with other limits for building small methods into their callers
+          if [ -n "${AB:-}" ]; then
+            rm -rf "$W/save/Worlds" "$W/save/Players"
+            MONO_INLINELIMIT=${AB%/*} MONO_INLINECOST=${AB#*/} bash "$W/precompile.sh"
+            bash terraria-scout/client/run_client.sh "$W" "$W/dotnet-mono/dotnet" ${PLAY_LIMIT:-900} out-client/3-ab
+          fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:
