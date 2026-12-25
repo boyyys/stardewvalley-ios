@@ -164,6 +164,16 @@ public static class StandIn
             bool loaded = ModLoader.Mods.Length > 0 && !(bool)typeof(ModLoader).GetField("isLoading", BindingFlags.Static | BindingFlags.NonPublic)!.GetValue(null)!;
             Main.menuMode = loaded ? 0 : 10002;
         }
+        if (Main.showSplash && splashes++ < 4 || !Main.showSplash && splashes is > 0 and < 100)
+        {
+            if (!Main.showSplash) splashes = 100;                       // and once after it, to compare
+            var view = Main.graphics.GraphicsDevice.Viewport;
+            var back = Main.graphics.GraphicsDevice.PresentationParameters;
+            Say($"start screen: game {Main.screenWidth} x {Main.screenHeight}, view {view.X},{view.Y} {view.Width} x {view.Height}, picture {back.BackBufferWidth} x {back.BackBufferHeight}, " +
+                $"window {Main.instance.Window.ClientBounds.Width} x {Main.instance.Window.ClientBounds.Height}, size {Main.UIScale}/{Main.GameZoomTarget}, " +
+                string.Join(", ", typeof(Terraria.GameContent.TextureAssets).GetFields(BindingFlags.Static | BindingFlags.Public).Where(f => f.Name.Contains("Splash"))
+                    .Select(f => f.GetValue(null) is ReLogic.Content.Asset<Microsoft.Xna.Framework.Graphics.Texture2D> { IsLoaded: true } a ? $"{f.Name} {a.Value.Width} x {a.Value.Height}" : f.Name + " not there")));
+        }
         if (AutoPlay.Wanted)
             AutoPlay.Frame(now, Say);
         if (Main.menuMode == lastMenu && now - lastReport <= 5)
@@ -175,7 +185,7 @@ public static class StandIn
         (lastMenu, lastReport, lastFrames, slowest, lastCpu) = (Main.menuMode, now, frames, 0, Cpu());
     }
 
-    private static int ownPeak;
+    private static int ownPeak, splashes;
 
     // Memory that isn't just a copy of a file, in MB: about what iOS counts for its limit.
     private static long Own()
