@@ -192,6 +192,15 @@ that a phone's graphics chip does, running up and down the country:
 - `CLIENT_TRACE=run STANDIN_RUN=70` as `kit` of `client-mods` makes a profile (`run.speedscope.json.gz`); with
   `STANDIN_FIGHT=1` in a crowded fight, with `CLIENT_TRACE=world` while a world is made.
 
+Kit 51850257281 (December 25) has all of this. Checked: a tour of 66 bosses, 27 places and 2,671 items with
+save and reload on ARM Linux; packing on an Apple-chip Mac; the practice game in the simulated iPhone
+without mods, and with Calamity on an Intel Mac, where only the step "to another app and back" failed:
+at one picture a second the other app never came to the front (it works without mods, and with
+Calamity it did on a faster Mac before). Two errors show up in the tour on normal .NET as well, so they
+aren't ours: Calamity's `StormWeaverFlashSky.Draw` (one lost frame) and the game's music when the
+Desert Scourge comes. The Re-Logic start screen took the window's points for the picture's pixels
+(`TerrariaHost.StartScreen`).
+
 ### Memory
 
 iOS closes the app at about 3.5 GB. Measured on ARM Linux, blank stand-ins for Terraria's own art:
