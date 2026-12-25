@@ -19,7 +19,8 @@
     <key>UIStatusBarHidden</key><true/>
     <key>UIViewControllerBasedStatusBarAppearance</key><false/>
     <key>UILaunchScreen</key><dict/>
-    <key>CADisableMinimumFrameDurationOnPhone</key><true/>
+    <!-- No CADisableMinimumFrameDurationOnPhone: the game makes 60 pictures a second, and at 60 the
+         screen shows them evenly; at 120 a frame that took longer would be seen. -->
     <key>LSSupportsGameMode</key><true/>
     <key>GCSupportsGameMode</key><true/>
     <key>LSApplicationCategoryType</key><string>public.app-category.games</string>

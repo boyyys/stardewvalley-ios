@@ -224,3 +224,21 @@ edit("src/mono/mono/mini/interp/transform.c", [
 		g_assert (offset && (offset & 0x80000000) == 0);
 """),
 ])
+
+# Which processor cores a thread gets on an iPhone is decided by its "quality of service". Mono sets
+# a thread's priority the old way, which takes that away for good. The game does it to its own main
+# thread: ReLogic.Threading.FastParallel, which works out the light, raises and restores its
+# priority each time. From then on iOS no longer knew that this is the thread everybody waits for,
+# and could run it on the slow cores. So: the main thread keeps what iOS gave it, other threads
+# get a quality that fits their priority.
+edit("src/mono/mono/metadata/threads.c", [
+    ("""#else /* !HOST_WIN32 and not HOST_FUCHSIA */
+""", """#elif defined(HOST_DARWIN)
+	if (pthread_main_np () || !pthread_equal (thread_get_tid (internal), pthread_self ()))
+		return;
+	pthread_set_qos_class_self_np (priority > MONO_THREAD_PRIORITY_NORMAL ? QOS_CLASS_USER_INTERACTIVE :
+		priority == MONO_THREAD_PRIORITY_NORMAL ? QOS_CLASS_USER_INITIATED :
+		priority == MONO_THREAD_PRIORITY_BELOW_NORMAL ? QOS_CLASS_DEFAULT : QOS_CLASS_UTILITY, 0);
+#else /* !HOST_WIN32 and not HOST_FUCHSIA */
+"""),
+])
