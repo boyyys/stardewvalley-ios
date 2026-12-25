@@ -312,18 +312,23 @@ jobs:
           rm -rf "$W/save/Worlds" "$W/save/Players"      # from the run on normal .NET
           if [ "${{ inputs.what }}" = client-mods-late ]; then echo '[]' > "$W/save/Mods/enabled.json"; export STANDIN_LATE_MODS=1; fi
           bash terraria-scout/client/run_client.sh "$W" "$W/dotnet-mono/dotnet" ${PLAY_LIMIT:-${{ startsWith(inputs.what, 'client-mods') && 900 || 600 }}} out-client/2-iphone-way
-          # AB=...: once more on the same machine. AB=<size>/<cost>: with other limits for building small methods into their callers
-          if [ -n "${AB:-}" ]; then
+          # AB=<step>,<step>...: again on the same machine, each time with one more change, to compare:
+          # an edit of tModLoader (tmlpatch), such as tiles: or inline:20, or <size>/<cost>, other limits
+          # for building small methods into their callers
+          n=2
+          for step in $(echo "${AB:-}" | tr , ' '); do
+            n=$((n+1)); echo "===== $n: and now with $step"
             rm -rf "$W/save/Worlds" "$W/save/Players"
-            case "$AB" in
-              */*) export MONO_INLINELIMIT=${AB%/*} MONO_INLINECOST=${AB#*/};;
-              # AB=tiles: without and with the direct way to the world's blocks (tmlpatch/Tiles.cs)
-              *) dotnet "$W/tmlpatch/tmlpatch.dll" "$W/tml/tModLoader.dll" "$W/marked.dll" $([ "$AB" = tiles ] && echo tiles: || echo tiles: inline:20)
+            case "$step" in
+              */*) export MONO_INLINELIMIT=${step%/*} MONO_INLINECOST=${step#*/};;
+              *) dotnet "$W/tmlpatch/tmlpatch.dll" "$W/tml/tModLoader.dll" "$W/marked.dll" "$step"
                  mv "$W/marked.dll" "$W/tml/tModLoader.dll";;
             esac
-            bash "$W/precompile.sh"
-            bash terraria-scout/client/run_client.sh "$W" "$W/dotnet-mono/dotnet" ${PLAY_LIMIT:-900} out-client/3-ab
-          fi
+            # The compiler is Mono as well and would take the client's settings for its own.
+            env -u MONO_ENV_OPTIONS bash "$W/precompile.sh" | tee "$W/precompile.log"
+            if grep -q "AOT FAIL" "$W/precompile.log"; then exit 1; fi
+            bash terraria-scout/client/run_client.sh "$W" "$W/dotnet-mono/dotnet" ${PLAY_LIMIT:-900} "out-client/$n-${step//[^a-z0-9]/-}"
+          done
       - uses: actions/upload-artifact@v4
         if: always()
         with:

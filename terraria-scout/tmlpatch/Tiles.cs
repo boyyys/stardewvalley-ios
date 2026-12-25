@@ -77,6 +77,42 @@ static class Tiles
         return fields.Count == 5 ? 0 : 1;
     }
 
+    // unpainted:  the game makes a painted copy of the picture of every kind of block and wall it
+    // draws, also of those without paint, and looks for the copy each time it draws one. Without
+    // paint the copy is the same as the picture itself, so give that.
+    public static int Unpainted(AssemblyDefinition asm)
+    {
+        ModuleDefinition m = asm.MainModule;
+        TypeDefinition? system = m.GetType("Terraria.GameContent.TilePaintSystemV2"), pictures = m.GetType("Terraria.GameContent.TextureAssets");
+        int done = 0;
+        foreach (var (name, list, what) in new[] { ("TryGetTileAndRequestIfNotReady", "Tile", "tileType"), ("TryGetWallAndRequestIfNotReady", "Wall", "wallType") })
+        {
+            MethodDefinition? method = system?.Methods.FirstOrDefault(x => x.Name == name && x.HasBody);
+            FieldDefinition? field = pictures?.Fields.FirstOrDefault(f => f.Name == list && f.IsStatic && f.FieldType is ArrayType);
+            ParameterDefinition? type = method?.Parameters.FirstOrDefault(p => p.Name == what), paint = method?.Parameters.FirstOrDefault(p => p.Name == "paintColor");
+            // A tree's or cactus's kind has its own picture. (Tiles have a third number for that.)
+            ParameterDefinition? style = method?.Parameters.FirstOrDefault(p => p.Name == "tileStyle");
+            if (method == null || field == null || type == null || paint == null || (list == "Tile") != (style != null) || method.Parameters.Any(p => p.ParameterType.MetadataType != MetadataType.Int32))
+            {
+                Console.Error.WriteLine($"not found or different: {name}({string.Join(", ", method?.Parameters.Select(p => p.ParameterType.Name + " " + p.Name) ?? Array.Empty<string>())}), {field?.FullName}");
+                continue;
+            }
+            var asset = (GenericInstanceType)((ArrayType)field.FieldType).ElementType;
+            var value = m.ImportReference(new MethodReference("get_Value", asset.ElementType.GenericParameters.Count > 0 ? asset.ElementType.GenericParameters[0] : asset.Resolve().GenericParameters[0], asset) { HasThis = true });
+            ILProcessor il = method.Body.GetILProcessor();
+            Instruction old = method.Body.Instructions[0];
+            var lines = new List<Instruction> { il.Create(OpCodes.Ldarg, paint) };
+            if (style != null)
+                lines.AddRange(new[] { il.Create(OpCodes.Ldarg, style), il.Create(OpCodes.Or) });
+            lines.AddRange(new[] { il.Create(OpCodes.Brtrue, old), il.Create(OpCodes.Ldsfld, field), il.Create(OpCodes.Ldarg, type), il.Create(OpCodes.Ldelem_Ref), il.Create(OpCodes.Callvirt, value), il.Create(OpCodes.Ret) });
+            foreach (Instruction line in lines)
+                il.InsertBefore(old, line);
+            done++;
+        }
+        Console.WriteLine($"{asm.Name.Name}: {done} kinds of pictures drawn without a copy when there is no paint");
+        return 2 - done;
+    }
+
     // inline:<size>  the small methods of classes with a start method of their own ("static X()").
     // Mono leaves them alone when it compiles beforehand, unless they are marked.
     public static int Small(AssemblyDefinition asm, int size)

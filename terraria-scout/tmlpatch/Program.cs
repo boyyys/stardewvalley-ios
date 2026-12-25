@@ -39,8 +39,9 @@
 //                                          to another assembly's static method, with "this" as well
 //   public:<type>                          makes a type and everything in it public
 //   tiles:                                 reads of the world's blocks go straight to where they are
+//   unpainted:                             no painted copies of the pictures of blocks without paint
 //   inline:<size>                          small methods of classes with a start method of their own
-//                                          are built into their callers (both in Tiles.cs)
+//                                          are built into their callers (all in Tiles.cs)
 //   nohash:Type::Method                    drops the comparison of an object's hash code
 using System;
 using System.Collections.Generic;
@@ -349,6 +350,11 @@ foreach (string spec in args.Skip(2))
     if (spec == "tiles:")
     {
         failed += Tiles.Direct(asm);
+        continue;
+    }
+    if (spec == "unpainted:")
+    {
+        failed += Tiles.Unpainted(asm);
         continue;
     }
     if (spec.StartsWith("inline:"))
