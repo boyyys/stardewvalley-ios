@@ -510,24 +510,6 @@ static class Copies
         return fast.Count == 0 ? 1 : 0;
     }
 
-    // public:<type>: everybody may use a type and what is in it
-    public static int Public(AssemblyDefinition asm, string name)
-    {
-        var type = asm.MainModule.GetType(name);
-        if (type == null)
-        {
-            Console.Error.WriteLine($"not found: {name}");
-            return 1;
-        }
-        type.Attributes = type.Attributes & ~TypeAttributes.VisibilityMask | TypeAttributes.Public;
-        foreach (var t in type.NestedTypes)
-            t.Attributes = t.Attributes & ~TypeAttributes.VisibilityMask | TypeAttributes.NestedPublic;
-        foreach (var m in type.Methods.Where(m => !m.IsConstructor))
-            m.Attributes = m.Attributes & ~MethodAttributes.MemberAccessMask | MethodAttributes.Public;
-        Console.WriteLine($"{name}: public, with {type.NestedTypes.Count} types and {type.Methods.Count} methods");
-        return 0;
-    }
-
     // nohash:<Type::Method>: DynamicReferenceManager compares an object's hash code each time it is
     // looked up, which Mono works out slowly. It then compares the expected number with itself.
     public static int NoHash(MethodDefinition? m)

@@ -214,7 +214,7 @@ EDITS = {
     # The short way through hooks and the precompiled copies of methods that mods edit
     # (terraria-scout/interphooks/FastHooks.cs and Baked.cs).
     "MonoMod.RuntimeDetour": ["copies:MonoMod.RuntimeDetour.DetourManager/ManagedDetourState::UpdateEndOfChain=HOST|Baked::Generate"],
-    "MonoMod.Utils": ["public:MonoMod.Cil.FastDelegateInvokers", "nohash:MonoMod.Utils.DynamicReferenceManager::GetCell"],
+    "MonoMod.Utils": ["nohash:MonoMod.Utils.DynamicReferenceManager::GetCell"],
 }
 
 
