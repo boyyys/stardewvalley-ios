@@ -243,3 +243,17 @@ edit("src/mono/mono/metadata/threads.c", [
 #else /* !HOST_WIN32 and not HOST_FUCHSIA */
 """),
 ])
+
+# Building small methods into the ones that call them. Mono only does that up to a size of 20
+# (MONO_INLINELIMIT changes it) and a "cost" of 60, so reading an item of a list or a property of a
+# block of the world was a call each time, and the game does little else. MONO_INLINECOST changes
+# the second number.
+edit("src/mono/mono/mini/method-to-ir.c", [
+    ("""	if ((costs >= 0 && costs < 60) || inline_always ||""", """	static int cost_limit;
+	if (!cost_limit) {
+		char *cost = g_getenv ("MONO_INLINECOST");
+		cost_limit = cost ? atoi (cost) : 60;
+		g_free (cost);
+	}
+	if ((costs >= 0 && costs < cost_limit) || inline_always ||"""),
+])
