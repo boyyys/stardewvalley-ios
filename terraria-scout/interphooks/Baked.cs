@@ -329,6 +329,9 @@ internal static class Recorder
             case TypeReference t: names.Add(t.Scope?.Name ?? "?"); return;
             case GenericInstanceMethod g: foreach (var t in g.GenericArguments) Where(t, names); break;
             // Calls of a mod's static method get a stand-in; what matters is what they take.
+            case DynamicMethodReference d:
+                foreach (var p in d.DynamicMethod.GetParameters()) Where(module!.ImportReference(p.ParameterType), names);
+                return;
             case MethodReference { HasThis: false } m when m is not GenericInstanceMethod && (m.DeclaringType == null || IsMod(m.DeclaringType)):
                 foreach (var p in m.Parameters) Where(p.ParameterType, names);
                 Where(m.ReturnType, names);

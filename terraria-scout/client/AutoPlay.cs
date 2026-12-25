@@ -30,7 +30,9 @@ public static class AutoPlay
 
     private static double runUntil;
     private static int swings = -1, lastSwing;
-    private static bool enemy, bagGiven, rested;
+    private static bool enemy, bagGiven;
+    private static int finger, fingerFrames;
+    private static double fingerSince;
     [DllImport("libcoreclr")] private static extern void app_test_touch(int x, int y, int down);
 
     // How dirt that has dirt on all sides is drawn: which part of its picture each block shows. The
@@ -394,6 +396,7 @@ public static class AutoPlay
                 if (!bagGiven)
                 {
                     bagGiven = true;
+                    fingerSince = now;
                     p.inventory[10].SetDefaults(ModLoader.TryGetMod("CalamityMod", out Mod? m) && m.TryFind("StarterBag", out ModItem? bag) ? bag!.Type : 3093);
                     say($"[play] a {p.inventory[10].Name} in the bag");
                     if (!Main.playerInventory) Do(32);
@@ -401,14 +404,18 @@ public static class AutoPlay
                 // The first slot of the second row, and the first of all, in the window's own measure.
                 double k = (double)Main.instance.Window.ClientBounds.Width / Main.graphics.GraphicsDevice.PresentationParameters.BackBufferWidth;
                 int x = (int)((Shift() + 44) * k), second = (int)(91 * k), top = (int)(43 * k);
-                bool rest = t > 1.5 && t < 2.6, tap = t > 4 && t < 4.12;
-                app_test_touch(x, t < 3.5 ? second : top, rest || tap ? 1 : 0);
-                if (t > 3 && !rested)
-                {
-                    rested = true;
+                // Each part takes some frames as well as some time: the simulated iPhone can be slow.
+                // 0 waits, 1 rests, 2 waits, 3 taps, 4 waits
+                (double, int)[] parts = { (1.5, 8), (1.1, 8), (0.9, 6), (0.1, 1), (0.9, 6) };
+                app_test_touch(x, finger < 2 ? second : top, finger is 1 or 3 ? 1 : 0);
+                fingerFrames++;
+                if (finger == 1 && fingerFrames == 6)
+                    say($"[play] under the finger: \"{Main.HoverItem.Name}\", pointer at {Main.mouseX},{Main.mouseY}, right button {Main.mouseRight}, touch at {x},{second}, {k:0.00}");
+                if (now - fingerSince < parts[finger].Item1 || fingerFrames < parts[finger].Item2) return;
+                (fingerSince, fingerFrames) = (now, 0);
+                if (++finger == 3)
                     say($"[play] finger rested on it: {(p.inventory[10].IsAir ? "opened" : "still there: " + p.inventory[10].Name)}; the bag holds {p.inventory.Count(i => !i.IsAir)} kinds of things, held by the pointer: \"{Main.mouseItem.Name}\"");
-                }
-                if (t < 5) return;
+                if (finger < 5) return;
                 say($"[play] tapped on the first slot: the pointer holds \"{Main.mouseItem.Name}\"");
                 app_test_touch(0, 0, -1);
                 if (Main.playerInventory) Do(32);

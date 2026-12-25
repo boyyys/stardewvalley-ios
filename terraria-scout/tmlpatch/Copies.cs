@@ -176,7 +176,7 @@ static class Copies
         var method = Standin(module, like.Name.Split('#')[0] + "#" + standins++, like);
         var last = method.Parameters[^1];
         if (last.ParameterType is TypeSpecification)
-            throw new Exception("a delegate of a general kind");
+            throw new Exception("a delegate of a general kind: " + last.ParameterType.FullName);
         var invoke = new MethodReference("Invoke", method.ReturnType, last.ParameterType) { HasThis = true };
         var il = method.Body.GetILProcessor();
         il.Emit(OpCodes.Ldarg, last);
@@ -392,6 +392,8 @@ static class Copies
                     || !e.GetProperty("parameters").EnumerateArray().Select(p => p.GetString()!).Zip(m.Parameters, (p, q) => p.Contains('`') || p.Split('.', '+')[^1] == q.ParameterType.FullName.Split('.', '/')[^1]).All(x => x))
                     continue;
                 string why;
+                var holder = Holder(asm.MainModule);
+                int methods = holder.Methods.Count, fields = holder.Fields.Count, types = holder.NestedTypes.Count;
                 try { why = Edited(m, e, parts!); }
                 catch (Exception x) { why = x.GetType().Name + ": " + x.Message + x.StackTrace?.Split('\n')[0]; }
                 if (why == "")
@@ -400,6 +402,9 @@ static class Copies
                 {
                     if (Sibling(m, "__edited") is { } bad)
                         m.DeclaringType.Methods.Remove(bad);
+                    while (holder.Methods.Count > methods) holder.Methods.RemoveAt(methods);
+                    while (holder.Fields.Count > fields) holder.Fields.RemoveAt(fields);
+                    while (holder.NestedTypes.Count > types) holder.NestedTypes.RemoveAt(types);
                     Console.WriteLine($"  edited copy of {m.DeclaringType.Name}.{m.Name}: {why}");
                 }
             }
