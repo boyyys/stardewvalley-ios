@@ -47,10 +47,37 @@ public static class AutoPlay
                     count[f] = count.GetValueOrDefault(f) + 1;
                 }
         say("[play] dirt inside dirt: " + string.Join("  ", count.OrderByDescending(p => p.Value).Take(8).Select(p => $"{p.Key} x{p.Value}")));
+        Framing(say, cx, cy);
         const System.Reflection.BindingFlags any = System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic;
         say("[play] settings: " + string.Join(", ", typeof(Main).GetFields(any).Where(f => f.Name.Contains("AutoReuse") || f.Name.Contains("GamepadDisable") || f.Name.Contains("ThickMouse")).Select(f => $"{f.Name}={f.GetValue(null)}")));
         say("[play] lock on: " + string.Join(", ", typeof(Terraria.GameInput.LockOnHelper).GetMembers(any).Where(m => m.MemberType != System.Reflection.MemberTypes.Method || !m.Name.StartsWith("get_")).Select(m => m.Name).Distinct()));
         say("[play] pad: " + string.Join("; ", PlayerInput.CurrentProfile.InputModes[InputMode.XBoxGamepad].KeyStatus.Where(k => k.Value.Count > 0).Select(k => k.Key + "=" + string.Join("+", k.Value))));
+    }
+
+    // The same for the most common blocks, before and after asking the game to work the picture out again.
+    private static void Framing(Action<string> say, int cx, int cy)
+    {
+        string At(int x, int y) { Tile t = Main.tile[x, y]; return $"{t.TileFrameX},{t.TileFrameY} (number {t.TileFrameNumber})"; }
+        var never = new Dictionary<int, int>(); var all = new Dictionary<int, int>(); var one = new Dictionary<int, (int, int)>();
+        for (int x = cx - 300; x < cx + 300; x++)
+            for (int y = 50; y < Main.maxTilesY - 50; y++)
+            {
+                Tile t = Main.tile[x, y];
+                if (!t.HasTile || Main.tileFrameImportant[t.TileType]) continue;
+                all[t.TileType] = all.GetValueOrDefault(t.TileType) + 1;
+                if (t.TileFrameX >= 0) continue;
+                never[t.TileType] = never.GetValueOrDefault(t.TileType) + 1;
+                one[t.TileType] = (x, y);
+            }
+        say("[play] blocks whose picture was never chosen: " + (never.Count == 0 ? "none" : string.Join(", ", never.OrderByDescending(p => p.Value).Take(12).Select(p => $"{TileID.Search.GetName(p.Key)} {p.Value} of {all[p.Key]}"))));
+        foreach (var (type, (x, y)) in one.OrderByDescending(p => never[p.Key]).Take(4).Select(p => (p.Key, p.Value)))
+        {
+            string before = At(x, y), wrong = "";
+            try { WorldGen.TileFrame(x, y, true); } catch (Exception e) { wrong = ", " + e; }
+            string once = At(x, y);
+            try { WorldGen.SquareTileFrame(x, y); } catch (Exception e) { wrong += ", " + e; }
+            say($"[play] {TileID.Search.GetName(type)} at {x},{y}: {before}, then {once}, then {At(x, y)}; skip {WorldGen.SkipFramingBecauseOfGen}, solid {Main.tileSolid[type]}, dirt {TileID.Sets.Dirt[type]}, merges with dirt {Main.tileMergeDirt[type]}{wrong}");
+        }
     }
 
     // How long the parts of drawing take that run for every tile and that Calamity changes.
