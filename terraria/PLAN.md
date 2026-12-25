@@ -62,6 +62,14 @@ a screen, and each boss only got 8 seconds, so not every attack was seen. For th
    there even before the fix in `patch_mono_terraria.py`.
 7. **MonoMod doesn't know iPhones.** `patch_monomod.sh` skips its platform detection, which isn't
    needed when hooks go through the interpreter.
+8. **Calamity's lists were filled in too early** (dark lines between blocks of dirt). A class's static
+   fields get their start values any time before their first use; .NET does it at that use, Mono as
+   soon as the class is touched. Calamity's list of plants asks for the numbers of its own tiles, got 0
+   for all of them, and 0 is dirt. `patch_mono_terraria.py` makes mods' classes wait for the first use
+   (`TERRARIA_LAZY_STATICS` when precompiling); the pretend mod of the phone test checks it.
+9. **The game's main thread lost the fast cores.** Terraria raises and restores its priority at each
+   round of light, and Mono does that in a way that makes iOS forget the thread is the important one.
+   Also in `patch_mono_terraria.py`. Not visible in any test on GitHub.
 
 ## The app
 
@@ -139,8 +147,38 @@ a screen, and each boss only got 8 seconds, so not every attack was seen. For th
    When the player leaves the app it stops drawing, saves character and world and waits.
 5. **Touch.** `terraria/app/native/controls.m`: sticks and buttons that drive the virtual controller,
    shown only while playing; elsewhere a tap is a mouse click. The owner finds them intuitive.
+   Holding the right stick or the sword button keeps weapons and tools going (`GameActions.KeepHitting`);
+   the crosshair is Terraria's own lock-on; with the bag open a finger that rests on an item is a right
+   click. The mouse pointer is hidden except while the stick aims a tool or a block.
    The keyboard comes up by itself for names and chat; for the search box of the mod lists, which
    takes text all the time, there is a keyboard button instead.
+
+### Speed
+
+On the real iPhone Calamity ran (December 25) but "choppy". On ARM Linux, without the picture work
+that a phone's graphics chip does, running up and down the country:
+
+| ms on the server | Before | Now |
+|---|---|---|
+| Drawing all blocks again, every 4th frame | 42.7 | 9.3 |
+| Light of the whole screen | 9.7 | 6.1 |
+| The heaviest kind of frame, average | 71 | 26 |
+| Other frames, average | 21-28 | 16-19 |
+| Every frame's game step | 7.5 | 6.3 |
+
+- **Hooks without the interpreter in between** (`interphooks/FastHooks.cs`, tmlpatch `slots:`). The game's
+  own calls of a hooked method go through a field that holds a chain of precompiled delegates.
+  134 of 166 methods; the rest have a hook that belongs to an object or an edit without a copy.
+- **Precompiled copies of the methods that mods edit** (`interphooks/Baked.cs`, tmlpatch `bake:`). The
+  client test on normal .NET writes down what Calamity changes (`mod-edits`: only its own few lines
+  and check numbers of the game's); `pack.py` makes copies with these changes and precompiles them.
+  At run time a copy is used only if it is exactly what the mod just made. 53 methods. **After a
+  Calamity update the kit needs a new `client-mods` run**; without one everything works, but slower.
+- Light and blocks land in different frames (`Host/Balance.cs`).
+- The controller hints at the bottom, laid out again each frame, are off.
+- `Host/Pace.cs` writes a line every 10 s to console.txt: frames a second, the slowest frame, what
+  drawing and each step cost.
+- `CLIENT_TRACE=1 STANDIN_RUN=70` as `kit` of `client-mods` makes a profile (`run.speedscope.json.gz`).
 
 ### Memory
 
