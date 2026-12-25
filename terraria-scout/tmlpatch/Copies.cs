@@ -173,19 +173,17 @@ static class Copies
     // Calls the delegate that comes last with the arguments before it.
     static MethodDefinition PassOn(ModuleDefinition module, MethodReference like)
     {
-        var method = Standin(module, like.Name.Split('#')[0] + "#" + standins++, like);
+        int n = standins++;
+        var method = Standin(module, like.Name.Split('#')[0] + "#" + n, like);
         var last = method.Parameters[^1];
-        if (last.ParameterType is TypeSpecification)
-            throw new Exception("a delegate of a general kind: " + last.ParameterType.FullName);
-        var invoke = new MethodReference("Invoke", method.ReturnType, last.ParameterType) { HasThis = true };
+        // Its real kind may be the mod's own, so it gets one of ours (Baked.cs makes the delegate fit).
+        var type = Delegate(module, "T" + n, method.ReturnType, method.Parameters.SkipLast(1).Select(p => p.ParameterType));
         var il = method.Body.GetILProcessor();
         il.Emit(OpCodes.Ldarg, last);
+        il.Emit(OpCodes.Castclass, type);
         foreach (var p in method.Parameters.SkipLast(1))
-        {
-            invoke.Parameters.Add(new ParameterDefinition(p.ParameterType));
             il.Emit(OpCodes.Ldarg, p);
-        }
-        il.Emit(OpCodes.Callvirt, invoke);
+        il.Emit(OpCodes.Callvirt, type.Methods.First(m => m.Name == "Invoke"));
         il.Emit(OpCodes.Ret);
         method.Body.OptimizeMacros();
         return method;

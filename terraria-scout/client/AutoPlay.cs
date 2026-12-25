@@ -253,6 +253,19 @@ public static class AutoPlay
                 Frames(say);
                 if (int.TryParse(Environment.GetEnvironmentVariable("STANDIN_RUN"), out int seconds) && seconds > 0)
                 {
+                    if (Environment.GetEnvironmentVariable("STANDIN_CAVE") == "1")    // where most of the game is played
+                    {
+                        Player p = Main.LocalPlayer;
+                        int cx = Main.maxTilesX / 2 + 400, cy = (int)Main.rockLayer + 150;
+                        for (int x = cx - 60; x <= cx + 60; x++)            // a hall to run in, walls and all
+                            for (int y = cy - 6; y <= cy; y++)
+                            {
+                                Tile hall = Main.tile[x, y];
+                                hall.HasTile = false;
+                            }
+                        WorldGen.RangeFrame(cx - 62, cy - 8, cx + 62, cy + 2);
+                        p.Teleport(new Microsoft.Xna.Framework.Vector2(cx * 16, cy * 16 - 60), 1);
+                    }
                     say("[play] running");
                     runUntil = now + seconds;
                     stage = 97; since = now;

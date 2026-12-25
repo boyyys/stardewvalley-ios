@@ -88,6 +88,7 @@ public static class Baked
     {
         public readonly List<string> Lines = new();
         public readonly List<string> Cells = new();                 // names of the fields (copy)
+        public readonly List<int> CellLines = new();
         public readonly List<(int, int)> References = new();        // MonoMod's numbers (edited)
         public readonly Dictionary<int, MethodReference> Calls = new();     // by line
         public string Frame = "";
@@ -121,7 +122,12 @@ public static class Baked
         for (int i = 0; i < b.Cells.Count; i++)
         {
             FieldInfo field = FastHooks.SlotsType!.GetField(b.Cells[i])!;
-            field.SetValue(null, DynamicReferenceManager.GetValue(new DynamicReferenceCell(a.References[i].Item1, a.References[i].Item2)));
+            object? value = DynamicReferenceManager.GetValue(new DynamicReferenceCell(a.References[i].Item1, a.References[i].Item2));
+            // A delegate that a stand-in calls right after becomes one of the stand-in's own kind.
+            if (value is Delegate call && b.Calls.TryGetValue(b.CellLines[i] + 1, out var passOn) && passOn.DeclaringType?.FullName == CodeLines.Slots
+                && passOn.Name.StartsWith(CodeLines.PassOn))
+                value = Delegate.CreateDelegate(FastHooks.SlotsType.GetNestedType("T" + passOn.Name.Split('#')[1])!, call.Target, call.Method);
+            field.SetValue(null, value);
         }
         foreach (var (line, call) in b.Calls)
             if (call.DeclaringType?.FullName == CodeLines.Slots && call.Name.StartsWith(CodeLines.Mod))
@@ -155,6 +161,7 @@ public static class Baked
             else if (all[i].Operand is FieldReference f && f.DeclaringType.FullName == CodeLines.Slots)
             {
                 code.Cells.Add(f.Name);
+                code.CellLines.Add(kept.Count);
                 kept.Add((all[i], "object " + CodeLines.Full(f.FieldType)));
             }
             else
@@ -312,8 +319,10 @@ internal static class Recorder
         MethodInfo real = ((DynamicMethodReference)m).DynamicMethod;
         var standin = new MethodDefinition(CodeLines.Full(m) + "#" + holder!.Methods.Count,
             Mono.Cecil.MethodAttributes.Public | Mono.Cecil.MethodAttributes.Static, module!.ImportReference(real.ReturnType));
-        foreach (var p in real.GetParameters())
+        // The last one is the delegate, often of a kind that only the mod knows; any delegate will do.
+        foreach (var p in real.GetParameters().SkipLast(1))
             standin.Parameters.Add(new ParameterDefinition(module.ImportReference(p.ParameterType)));
+        standin.Parameters.Add(new ParameterDefinition(module.ImportReference(typeof(Delegate))));
         standin.Body.Instructions.Add(Instruction.Create(Mono.Cecil.Cil.OpCodes.Ldnull));
         standin.Body.Instructions.Add(Instruction.Create(Mono.Cecil.Cil.OpCodes.Throw));
         holder.Methods.Add(standin);
@@ -332,7 +341,7 @@ internal static class Recorder
             case GenericInstanceMethod g: foreach (var t in g.GenericArguments) Where(t, names); break;
             // Calls of a mod's static method get a stand-in; what matters is what they take.
             case DynamicMethodReference d:
-                foreach (var p in d.DynamicMethod.GetParameters()) Where(module!.ImportReference(p.ParameterType), names);
+                foreach (var p in d.DynamicMethod.GetParameters().SkipLast(1)) Where(module!.ImportReference(p.ParameterType), names);
                 return;
             case MethodReference { HasThis: false } m when m is not GenericInstanceMethod && (m.DeclaringType == null || IsMod(m.DeclaringType)):
                 foreach (var p in m.Parameters) Where(p.ParameterType, names);
