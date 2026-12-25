@@ -297,6 +297,10 @@ internal static class Checks
             world.Tick();
         Same((int)type.GetField("PlayerUpdates")!.GetValue(null)!, 100, "the mod's hook runs");
         Same((int)mod.GetType("MiniMod.ModEnemy")!.GetField("Runs")!.GetValue(null)!, 500, "the mod's enemies run");
+        MethodInfo ask = type.GetMethod("AskLate")!;
+        ask.Invoke(null, new object[] { false });
+        type.GetField("Tiles")!.SetValue(null, 5);
+        Same((int)ask.Invoke(null, new object[] { true })!, 5, "a mod's start values are worked out at their first use");
         Same(world.Player.CallHurt(10, true), 70, "the mod's code edit");
 
         var crunch = type.GetMethod("Crunch")!.CreateDelegate<Func<TileCell[], int, long>>();

@@ -39,7 +39,8 @@ for dll in "$APP/dotnet/System.Private.CoreLib.dll" \
         "$APP/dotnet/pretend-mod/MiniMod.dll"; do
     name="$(basename "$dll" .dll)"
     sym="mono_aot_module_$(echo "$name" | sed 's/[^A-Za-z0-9]/_/g')_info"
-    MONO_PATH="$APP/dotnet" "$MONO/cross/mono-aot-cross" \
+    LATE=(); [ "$name" = MiniMod ] && LATE=(TERRARIA_LAZY_STATICS=1)      # as for a real mod
+    env MONO_PATH="$APP/dotnet" ${LATE[@]+"${LATE[@]}"} "$MONO/cross/mono-aot-cross" \
         --aot="static,asmonly,direct-icalls,full,interp,$TRIPLE$TRAMP,outfile=$W/aot/$name.s" "$dll" > "$W/aot/$name.log" 2>&1 \
         || { echo "precompiling $name failed"; tail -20 "$W/aot/$name.log"; exit 1; }
     "${CC[@]}" -c "$W/aot/$name.s" -o "$W/aot/$name.o"

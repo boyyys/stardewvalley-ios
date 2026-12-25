@@ -103,3 +103,37 @@ edit("src/mono/mono/mini/aot-runtime.c", [
 			GList *l;
 """),
 ])
+
+# The start code of a class whose static fields have start values (static int[] A = {...}) may run
+# any time before the first use of such a field. .NET runs it right at the first use. Precompiled
+# code runs it as soon as a method that mentions the field is called for the first time, whether it
+# gets that far or not. Mods count on .NET's way: Calamity's list of plants asks tModLoader for the
+# numbers of its own tiles, got 0 for all of them because they didn't exist yet, and 0 is dirt, so
+# dirt was treated like a plant and drawn wrong. With TERRARIA_LAZY_STATICS set, mono-aot-cross
+# puts the check in front of every use, as it does for classes with a static constructor, and at
+# run time the fields of mods (anything outside the default load context) no longer start it early.
+edit("src/mono/mono/mini/method-to-ir.c", [
+    ("""	if (mono_class_is_before_field_init (klass)) {
+		if (cfg->method == method)
+			return FALSE;
+	}
+
+	if (!mono_class_needs_cctor_run (klass, method))
+		return FALSE;
+""", """	if (cfg->compile_aot && mono_class_is_before_field_init (klass) && g_hasenv ("TERRARIA_LAZY_STATICS"))
+		return mono_class_needs_cctor_run (klass, method);
+
+	if (mono_class_is_before_field_init (klass)) {
+		if (cfg->method == method)
+			return FALSE;
+	}
+
+	if (!mono_class_needs_cctor_run (klass, method))
+		return FALSE;
+"""),
+])
+edit("src/mono/mono/mini/mini-runtime.c", [
+    ("""		if (!vtable->initialized && !mono_class_is_before_field_init (vtable->klass) && (!method || mono_class_needs_cctor_run (vtable->klass, method)))
+""", """		if (!vtable->initialized && (!mono_class_is_before_field_init (vtable->klass) || mono_image_get_alc (m_class_get_image (vtable->klass)) != mono_alc_get_default ()) && (!method || mono_class_needs_cctor_run (vtable->klass, method)))
+"""),
+])

@@ -264,7 +264,7 @@ jobs:
           for mod in CalamityMod CalamityModMusic MoreAccessories; do
             [ -f "$W/save/Mods/$mod.tmod" ] || continue
             python3 terraria-scout/untmod.py "$W/save/Mods/$mod.tmod" "$mod.dll" "$W/modsaot/$mod.dll"
-            bash terraria-scout/aot.sh "$PWD/out-mono" "$FW" "$SEARCH:$W/modsaot" "$W/modsaot/$mod.dll"
+            TERRARIA_LAZY_STATICS=1 bash terraria-scout/aot.sh "$PWD/out-mono" "$FW" "$SEARCH:$W/modsaot" "$W/modsaot/$mod.dll"
           done
       - name: Use the iPhone app's graphics library (keeps pixel art at half size in memory)
         run: bash terraria-scout/client/build_fna3d.sh "$RUNNER_TEMP/w"
@@ -349,7 +349,7 @@ jobs:
           bash terraria-scout/aot.sh "$PWD/out-mono" "$FW" "$T" "$FW/System.Private.CoreLib.dll" \
             $(sed "s|^|$FW/|" terraria/phonetest/precompile-libraries.txt) \
             $(sed "s|^|$T/|" terraria/phonetest/precompile-app.txt)
-          bash terraria-scout/aot.sh "$PWD/out-mono" "$FW" "$T" "$T/mods/MiniMod.dll"
+          TERRARIA_LAZY_STATICS=1 bash terraria-scout/aot.sh "$PWD/out-mono" "$FW" "$T" "$T/mods/MiniMod.dll"
       - name: Interpreter only
         run: |
           W="$RUNNER_TEMP/w"; MONOMOD_DMDType=dynamicmethod MONO_ENV_OPTIONS=--interpreter timeout 600 "$W/dotnet-mono/dotnet" "$W/phonetest/PhoneTest.dll" | tail -40 || true

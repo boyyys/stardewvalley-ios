@@ -217,7 +217,8 @@ def precompile(name, app, work, kit, tools, library=None):
     began = time.time()
     asm, obj, lib = work / f"{name}.s", work / f"{name}.o", app / "Frameworks" / f"lib{name}.dylib"
     out = run([tools / "mono-aot-cross", f"--aot=static,asmonly,full,interp,{kit['triple']}{kit['trampolines']},outfile={asm}",
-               library or app / "dotnet" / f"{name}.dll"], log=work / f"{name}.log", env={"MONO_PATH": str(app / "dotnet")})
+               library or app / "dotnet" / f"{name}.dll"], log=work / f"{name}.log",
+              env={"MONO_PATH": str(app / "dotnet"), **({"TERRARIA_LAZY_STATICS": "1"} if library else {})})
     simulator = kit["target"].startswith("iossimulator")
     target = f"{kit['cpu']}-apple-ios{kit['min_ios']}" + ("-simulator" if simulator else "")
     run(["clang", "-target", target, "-c", asm, "-o", obj])
