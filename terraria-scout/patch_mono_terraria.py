@@ -234,6 +234,7 @@ edit("src/mono/mono/mini/interp/transform.c", [
 edit("src/mono/mono/metadata/threads.c", [
     ("""#else /* !HOST_WIN32 and not HOST_FUCHSIA */
 """, """#elif defined(HOST_DARWIN)
+	extern int pthread_main_np (void);      /* the header hides it with _XOPEN_SOURCE */
 	if (pthread_main_np () || !pthread_equal (thread_get_tid (internal), pthread_self ()))
 		return;
 	pthread_set_qos_class_self_np (priority > MONO_THREAD_PRIORITY_NORMAL ? QOS_CLASS_USER_INTERACTIVE :
