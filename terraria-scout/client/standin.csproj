@@ -11,6 +11,7 @@
   <ItemGroup>
     <Compile Include="../../terraria/app/Host/Inset.cs" Link="Inset.cs" Condition="'$(WITH_INSET)' == '1'" />
     <Compile Include="../../terraria/app/Host/Cleanup.cs" Link="Cleanup.cs" Condition="'$(WITH_INSET)' == '1'" />
+    <Compile Include="../../terraria/app/Host/Balance.cs" Link="Balance.cs" Condition="'$(WITH_INSET)' == '1'" />
     <Compile Include="../../terraria/app/Host/GameActions.cs" Link="GameActions.cs" Condition="'$(WITH_INSET)' == '1'" />
   </ItemGroup>
   <PropertyGroup Condition="'$(WITH_INSET)' == '1'">

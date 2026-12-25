@@ -17,13 +17,14 @@ public class ModEnemy : Entity
     }
 }
 
-// Its start value may only be worked out when it's first used, not when a method that mentions it runs.
-internal static class Late { public static readonly int[] Numbers = { Mod.Tiles, 7 }; }
+// Its start value may only be worked out when it's first used, not when a method that mentions it
+// runs, an object is made or its other method called.
+public class Late { public static readonly int[] Numbers = { Mod.Tiles, 7 }; public int Other() => 3; }
 
 public static class Mod
 {
     public static int Tiles;
-    public static int AskLate(bool really) => really ? Late.Numbers[0] : -1;
+    public static int AskLate(bool really) => really ? Late.Numbers[0] : new Late().Other();
 
     public static int PlayerUpdates;
     private static Hook? updateHook;

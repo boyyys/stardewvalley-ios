@@ -159,7 +159,73 @@ static class Copies
         return f;
     }
 
-    static int cells;
+    static int cells, standins;
+
+    static MethodDefinition Standin(ModuleDefinition module, string name, MethodReference like)
+    {
+        var method = new MethodDefinition(name, MethodAttributes.Public | MethodAttributes.Static | MethodAttributes.HideBySig, Own(module, module.ImportReference(like.ReturnType)));
+        foreach (var p in like.Parameters)
+            method.Parameters.Add(new ParameterDefinition(Own(module, module.ImportReference(p.ParameterType))));
+        Holder(module).Methods.Add(method);
+        return method;
+    }
+
+    // Calls the delegate that comes last with the arguments before it.
+    static MethodDefinition PassOn(ModuleDefinition module, MethodReference like)
+    {
+        var method = Standin(module, like.Name.Split('#')[0] + "#" + standins++, like);
+        var last = method.Parameters[^1];
+        if (last.ParameterType is TypeSpecification)
+            throw new Exception("a delegate of a general kind");
+        var invoke = new MethodReference("Invoke", method.ReturnType, last.ParameterType) { HasThis = true };
+        var il = method.Body.GetILProcessor();
+        il.Emit(OpCodes.Ldarg, last);
+        foreach (var p in method.Parameters.SkipLast(1))
+        {
+            invoke.Parameters.Add(new ParameterDefinition(p.ParameterType));
+            il.Emit(OpCodes.Ldarg, p);
+        }
+        il.Emit(OpCodes.Callvirt, invoke);
+        il.Emit(OpCodes.Ret);
+        method.Body.OptimizeMacros();
+        return method;
+    }
+
+    // Calls a mod's static method through a delegate, which Baked.cs fills in.
+    static MethodDefinition OfMod(ModuleDefinition module, MethodReference like)
+    {
+        int n = standins++;
+        var method = Standin(module, CodeLines.Mod + CodeLines.Full(like) + "#" + n, like);
+        var type = Delegate(module, "T" + n, method.ReturnType, method.Parameters.Select(p => p.ParameterType));
+        var field = new FieldDefinition("M" + n, FieldAttributes.Public | FieldAttributes.Static, type);
+        Holder(module).Fields.Add(field);
+        var il = method.Body.GetILProcessor();
+        il.Emit(OpCodes.Ldsfld, field);
+        foreach (var p in method.Parameters)
+            il.Emit(OpCodes.Ldarg, p);
+        il.Emit(OpCodes.Callvirt, type.Methods.First(m => m.Name == "Invoke"));
+        il.Emit(OpCodes.Ret);
+        method.Body.OptimizeMacros();
+        return method;
+    }
+
+    static TypeReference Library(ModuleDefinition module, string space, string name, bool value = false) =>
+        module.GetTypeReferences().FirstOrDefault(t => t.Namespace == space && t.Name == name) ?? new TypeReference(space, name, module, module.TypeSystem.CoreLibrary, value);
+
+    static TypeDefinition Delegate(ModuleDefinition module, string name, TypeReference returns, IEnumerable<TypeReference> takes)
+    {
+        var type = new TypeDefinition("", name, TypeAttributes.NestedPublic | TypeAttributes.Sealed, Library(module, "System", "MulticastDelegate"));
+        var make = new MethodDefinition(".ctor", MethodAttributes.Public | MethodAttributes.HideBySig | MethodAttributes.SpecialName | MethodAttributes.RTSpecialName, module.TypeSystem.Void) { ImplAttributes = MethodImplAttributes.Runtime };
+        make.Parameters.Add(new ParameterDefinition(module.TypeSystem.Object));
+        make.Parameters.Add(new ParameterDefinition(module.TypeSystem.IntPtr));
+        type.Methods.Add(make);
+        var invoke = new MethodDefinition("Invoke", MethodAttributes.Public | MethodAttributes.HideBySig | MethodAttributes.Virtual | MethodAttributes.NewSlot, returns) { ImplAttributes = MethodImplAttributes.Runtime };
+        foreach (var t in takes)
+            invoke.Parameters.Add(new ParameterDefinition(t));
+        type.Methods.Add(invoke);
+        Holder(module).NestedTypes.Add(type);
+        return type;
+    }
 
     // <method>__edited: the method with a mod's changes (Recorder in Baked.cs wrote them down).
     // "" when it worked, otherwise why not.
@@ -194,6 +260,9 @@ static class Copies
             copy.Body.Variables.Add(new VariableDefinition(Own(module, module.ImportReference(v.VariableType, copy))));
         object Import(object o) => o switch
         {
+            MethodReference { DeclaringType.FullName: "Edits" } x => PassOn(module, x),
+            MethodReference { HasThis: false, DeclaringType: not TypeSpecification } x when x is not GenericInstanceMethod
+                && !known.Contains(x.DeclaringType.Scope.Name) && !x.DeclaringType.Scope.Name.StartsWith("System") => OfMod(module, x),
             MethodReference x => Own(module.ImportReference(x, copy)), FieldReference x => Own(module.ImportReference(x, copy)),
             TypeReference x => Own(module, module.ImportReference(x, copy)), _ => o,
         };
@@ -346,10 +415,7 @@ static class Copies
     {
         var module = asm.MainModule;
         var holder = Holder(module);
-        TypeReference Library(string space, string name, bool value = false) =>
-            module.GetTypeReferences().FirstOrDefault(t => t.Namespace == space && t.Name == name) ?? new TypeReference(space, name, module, module.TypeSystem.CoreLibrary, value);
-        var delegates = Library("System", "MulticastDelegate");
-        var handle = Library("System", "RuntimeMethodHandle", true);
+        var handle = Library(module, "System", "RuntimeMethodHandle", true);
         var fast = new Dictionary<MethodDefinition, MethodDefinition>();
         var handles = new List<MethodDefinition?>();
         var untouched = new HashSet<MethodDefinition>();                // mods look for the calls in these
@@ -360,18 +426,8 @@ static class Copies
             if (!Possible(m))
                 continue;
             int n = handles.Count / 6;
-            var type = new TypeDefinition("", "D" + n, TypeAttributes.NestedPublic | TypeAttributes.Sealed, delegates);
-            var make = new MethodDefinition(".ctor", MethodAttributes.Public | MethodAttributes.HideBySig | MethodAttributes.SpecialName | MethodAttributes.RTSpecialName, module.TypeSystem.Void) { ImplAttributes = MethodImplAttributes.Runtime };
-            make.Parameters.Add(new ParameterDefinition(module.TypeSystem.Object));
-            make.Parameters.Add(new ParameterDefinition(module.TypeSystem.IntPtr));
-            type.Methods.Add(make);
-            var invoke = new MethodDefinition("Invoke", MethodAttributes.Public | MethodAttributes.HideBySig | MethodAttributes.Virtual | MethodAttributes.NewSlot, m.ReturnType) { ImplAttributes = MethodImplAttributes.Runtime };
-            if (m.HasThis)
-                invoke.Parameters.Add(new ParameterDefinition("self", ParameterAttributes.None, m.DeclaringType));
-            foreach (var p in m.Parameters)
-                invoke.Parameters.Add(new ParameterDefinition(p.Name, p.Attributes & (ParameterAttributes.In | ParameterAttributes.Out), p.ParameterType));
-            type.Methods.Add(invoke);
-            holder.NestedTypes.Add(type);
+            var type = Delegate(module, "D" + n, m.ReturnType, (m.HasThis ? new TypeReference[] { m.DeclaringType } : Array.Empty<TypeReference>()).Concat(m.Parameters.Select(p => p.ParameterType)));
+            var invoke = type.Methods.First(x => x.Name == "Invoke");
             var field = new FieldDefinition("S" + n, FieldAttributes.Public | FieldAttributes.Static, type);
             holder.Fields.Add(field);
 

@@ -111,7 +111,8 @@ edit("src/mono/mono/mini/aot-runtime.c", [
 # numbers of its own tiles, got 0 for all of them because they didn't exist yet, and 0 is dirt, so
 # dirt was treated like a plant and drawn wrong. With TERRARIA_LAZY_STATICS set, mono-aot-cross
 # puts the check in front of every use, as it does for classes with a static constructor, and at
-# run time the fields of mods (anything outside the default load context) no longer start it early.
+# run time the classes of mods (anything outside the default load context) no longer start early:
+# not when code that mentions their fields is loaded, not when an object is made or a method called.
 edit("src/mono/mono/mini/method-to-ir.c", [
     ("""	if (mono_class_is_before_field_init (klass)) {
 		if (cfg->method == method)
@@ -131,9 +132,95 @@ edit("src/mono/mono/mini/method-to-ir.c", [
 	if (!mono_class_needs_cctor_run (klass, method))
 		return FALSE;
 """),
+    # Fields that exist once per thread are read without that check.
+    ("""				int idx, static_data_reg, array_reg, dreg;
+
+""", """				int idx, static_data_reg, array_reg, dreg;
+
+				if (cfg->compile_aot && !context_used && mono_class_is_before_field_init (klass) && g_hasenv ("TERRARIA_LAZY_STATICS") && mono_class_needs_cctor_run (klass, method))
+					emit_class_init (cfg, klass, TRUE);
+
+"""),
+])
+edit("src/mono/mono/mini/mini-runtime.h", [
+    ("""typedef void (*MonoRuntimeInitCallback) (void);
+""", """gboolean mini_class_starts_late (MonoClass *klass);
+
+typedef void (*MonoRuntimeInitCallback) (void);
+"""),
 ])
 edit("src/mono/mono/mini/mini-runtime.c", [
+    ("""static guint32 default_opt = 0;
+""", """/* A mod's class whose static fields have start values: only using such a field starts it. */
+gboolean
+mini_class_starts_late (MonoClass *klass)
+{
+	return mono_class_is_before_field_init (klass) && mono_image_get_alc (m_class_get_image (klass)) != mono_alc_get_default ();
+}
+
+static guint32 default_opt = 0;
+"""),
+    ("""		g_assert (vtable);
+		if (!mono_runtime_class_init_full (vtable, error))
+			return NULL;
+
+		code = MINI_ADDR_TO_FTNPTR (info->code_start);
+""", """		g_assert (vtable);
+		if (!mini_class_starts_late (method->klass) && !mono_runtime_class_init_full (vtable, error))
+			return NULL;
+
+		code = MINI_ADDR_TO_FTNPTR (info->code_start);
+"""),
+    ("""				mono_error_assert_ok (error);
+				if (!mono_runtime_class_init_full (vtable, error))
+					return NULL;
+""", """				mono_error_assert_ok (error);
+				if (!mini_class_starts_late (method->klass) && !mono_runtime_class_init_full (vtable, error))
+					return NULL;
+"""),
+    ("""	if (!mono_runtime_class_init_full (info->vtable, error)) {
+""", """	if (!mini_class_starts_late (info->vtable->klass) && !mono_runtime_class_init_full (info->vtable, error)) {
+"""),
     ("""		if (!vtable->initialized && !mono_class_is_before_field_init (vtable->klass) && (!method || mono_class_needs_cctor_run (vtable->klass, method)))
-""", """		if (!vtable->initialized && (!mono_class_is_before_field_init (vtable->klass) || mono_image_get_alc (m_class_get_image (vtable->klass)) != mono_alc_get_default ()) && (!method || mono_class_needs_cctor_run (vtable->klass, method)))
+""", """		if (!vtable->initialized && (!mono_class_is_before_field_init (vtable->klass) || mini_class_starts_late (vtable->klass)) && (!method || mono_class_needs_cctor_run (vtable->klass, method)))
+"""),
+])
+edit("src/mono/mono/mini/aot-runtime.c", [
+    ("""	} else if (from_plt && klass_to_run_ctor && !mono_class_is_gtd (klass_to_run_ctor)) {
+""", """	} else if (from_plt && klass_to_run_ctor && !mono_class_is_gtd (klass_to_run_ctor) && !mini_class_starts_late (klass_to_run_ctor)) {
+"""),
+])
+edit("src/mono/mono/mini/interp/interp.c", [
+    ("""			if (!is_ok (error) || !mono_runtime_class_init_full (vtable, error)) {
+				MonoException *exc = interp_error_convert_to_exception (frame, error, ip);
+""", """			if (!is_ok (error) || (!mini_class_starts_late (newobj_class) && !mono_runtime_class_init_full (vtable, error))) {
+				MonoException *exc = interp_error_convert_to_exception (frame, error, ip);
+"""),
+])
+edit("src/mono/mono/mini/interp/transform.c", [
+    ("""	if (!method_class_vt->initialized) {
+		mono_runtime_class_init_full (method_class_vt, error);
+""", """	if (!method_class_vt->initialized && !mini_class_starts_late (imethod->method->klass)) {
+		mono_runtime_class_init_full (method_class_vt, error);
+"""),
+    ("""	push_simple_type (td, STACK_TYPE_MP);
+	if (mono_class_field_is_special_static (field)) {
+		guint32 offset = GPOINTER_TO_UINT (mono_special_static_field_get_offset (field, error));
+""", """	push_simple_type (td, STACK_TYPE_MP);
+	if (mono_class_field_is_special_static (field)) {
+		mono_runtime_class_init_full (vtable, error);
+		return_if_nok (error);
+		guint32 offset = GPOINTER_TO_UINT (mono_special_static_field_get_offset (field, error));
+"""),
+    ("""	if (mono_class_field_is_special_static (field)) {
+		guint32 offset = GPOINTER_TO_UINT (mono_special_static_field_get_offset (field, error));
+		mono_error_assert_ok (error);
+		g_assert (offset && (offset & 0x80000000) == 0);
+""", """	if (mono_class_field_is_special_static (field)) {
+		mono_runtime_class_init_full (vtable, error);
+		return_if_nok (error);
+		guint32 offset = GPOINTER_TO_UINT (mono_special_static_field_get_offset (field, error));
+		mono_error_assert_ok (error);
+		g_assert (offset && (offset & 0x80000000) == 0);
 """),
 ])

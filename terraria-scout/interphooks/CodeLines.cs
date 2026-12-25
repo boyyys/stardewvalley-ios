@@ -25,8 +25,17 @@ public static class CodeLines
         _ => t.FullName,
     };
 
+    // Two kinds of calls in edited code have a stand-in in HookSlots, because tModLoader can't
+    // refer to them: a mod's own static method (the stand-in's name holds the real one's), and the
+    // method without a class that MonoMod makes to call a delegate ("pass on" in both).
+    public const string Mod = "mod ", PassOn = "pass on ";
+
     public static string Full(MethodReference m)
     {
+        if (m.DeclaringType == null)
+            return PassOn + m.Parameters.Count;
+        if (m.DeclaringType.FullName is Slots or "Edits" && (m.Name.StartsWith(Mod, StringComparison.Ordinal) || m.Name.StartsWith(PassOn, StringComparison.Ordinal)))
+            return m.Name.Split('#')[0][(m.Name.StartsWith(Mod, StringComparison.Ordinal) ? Mod.Length : 0)..];
         string name = m.Name.EndsWith("__fast", StringComparison.Ordinal) ? m.Name[..^6] : m.Name;
         string generic = m is GenericInstanceMethod g ? "<" + string.Join(",", g.GenericArguments.Select(Full)) + ">" : "";
         return $"{Full(m.DeclaringType)}::{name}{generic}({m.Parameters.Count})";

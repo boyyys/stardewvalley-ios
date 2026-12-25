@@ -16,6 +16,7 @@ if [ ! -f "$TML/standin.dll" ]; then
         "call:Terraria.Program::RunGame=$W/standin/standin.dll|StandIn::Early" \
         "call:Terraria.Main::InitTMLContentManager=$W/standin/standin.dll|StandIn::Run" \
         "call:Terraria.Main::DoDraw=$W/standin/standin.dll|StandIn::Frame" \
+        "call:Terraria.Main::DoDraw=$W/standin/standin.dll|Balance::Before" \
         "nothrow:Terraria.Mount::Initialize" \
         "adjust:Terraria.GameInput.PlayerInput::SetZoom_UI>Terraria.Main::screenWidth=$W/standin/standin.dll|Inset::Width" \
         "adjust:Terraria.GameInput.PlayerInput::SetZoom_UI>Terraria.Main::mouseX=$W/standin/standin.dll|Inset::Mouse" \

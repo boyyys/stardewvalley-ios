@@ -34,7 +34,10 @@ public static class Baked
         {
             var source = (MethodBase)state.GetType().GetField("Source")!.GetValue(state)!;
             if (record != null)
-                Recorder.Note(source, edited.Definition, record);
+            {
+                try { Recorder.Note(source, edited.Definition, record); }
+                catch (Exception e) { Console.WriteLine($"[edits] {source.DeclaringType}::{source.Name}: {e}"); }
+            }
             else if (FastHooks.Find(source) is { } slot)
             {
                 MethodInfo? copy = null, start = null;
@@ -86,6 +89,7 @@ public static class Baked
         public readonly List<string> Lines = new();
         public readonly List<string> Cells = new();                 // names of the fields (copy)
         public readonly List<(int, int)> References = new();        // MonoMod's numbers (edited)
+        public readonly Dictionary<int, MethodReference> Calls = new();     // by line
         public string Frame = "";
     }
 
@@ -119,6 +123,12 @@ public static class Baked
             FieldInfo field = FastHooks.SlotsType!.GetField(b.Cells[i])!;
             field.SetValue(null, DynamicReferenceManager.GetValue(new DynamicReferenceCell(a.References[i].Item1, a.References[i].Item2)));
         }
+        foreach (var (line, call) in b.Calls)
+            if (call.DeclaringType?.FullName == CodeLines.Slots && call.Name.StartsWith(CodeLines.Mod))
+            {
+                FieldInfo field = FastHooks.SlotsType!.GetField("M" + call.Name.Split('#')[1])!;
+                field.SetValue(null, Delegate.CreateDelegate(field.FieldType, (MethodInfo)a.Calls[line].ResolveReflection()));
+            }
         return true;
     }
 
@@ -154,6 +164,8 @@ public static class Baked
         foreach (var (i, text) in kept)
         {
             var targets = CodeLines.Targets(i);
+            if (i.Operand is MethodReference call)
+                code.Calls[code.Lines.Count] = call;
             code.Lines.Add((text ?? CodeLines.Line(i, m.HasThis)) + (targets.Length == 0 ? "" : " -> " + string.Join(",", targets.Select(At))));
         }
         code.Frame = string.Join(",", body.Variables.Select(v => CodeLines.Full(v.VariableType))) + " | " + string.Join(",",
@@ -272,9 +284,15 @@ internal static class Recorder
     private static Instruction Copy(Instruction i, MethodDefinition to, Instruction stop)
     {
         var copy = Instruction.Create(Mono.Cecil.Cil.OpCodes.Nop);
-        copy.OpCode = i.OpCode;
+        copy.OpCode = i.OpCode.Code == Code.Ldc_I4_S ? Mono.Cecil.Cil.OpCodes.Ldc_I4 : i.OpCode;
+        if (i.OpCode.Code == Code.Ldc_I4_S)
+        {
+            copy.Operand = Convert.ToInt32(i.Operand);
+            return copy;
+        }
         copy.Operand = i.Operand switch
         {
+            MethodReference { DeclaringType: null } m => Standin(m),
             Instruction => stop,
             Instruction[] many => many.Select(_ => stop).ToArray(),
             ParameterDefinition p => to.Parameters[p.Index],
@@ -287,6 +305,18 @@ internal static class Recorder
         return copy;
     }
 
+    private static MethodReference Standin(MethodReference m)
+    {
+        var standin = new MethodDefinition(CodeLines.Full(m) + "#" + holder!.Methods.Count,
+            Mono.Cecil.MethodAttributes.Public | Mono.Cecil.MethodAttributes.Static, module!.ImportReference(m.ReturnType));
+        foreach (var p in m.Parameters)
+            standin.Parameters.Add(new ParameterDefinition(module.ImportReference(p.ParameterType)));
+        standin.Body.Instructions.Add(Instruction.Create(Mono.Cecil.Cil.OpCodes.Ldnull));
+        standin.Body.Instructions.Add(Instruction.Create(Mono.Cecil.Cil.OpCodes.Throw));
+        holder.Methods.Add(standin);
+        return standin;
+    }
+
     // The libraries that something is from, its type arguments included.
     private static void Where(MemberReference? used, SortedSet<string> names)
     {
@@ -297,9 +327,17 @@ internal static class Recorder
             case TypeSpecification s: Where(s.ElementType, names); return;
             case TypeReference t: names.Add(t.Scope?.Name ?? "?"); return;
             case GenericInstanceMethod g: foreach (var t in g.GenericArguments) Where(t, names); break;
+            // Calls of a mod's static method get a stand-in; what matters is what they take.
+            case MethodReference { HasThis: false } m when m is not GenericInstanceMethod && (m.DeclaringType == null || IsMod(m.DeclaringType)):
+                foreach (var p in m.Parameters) Where(p.ParameterType, names);
+                Where(m.ReturnType, names);
+                return;
         }
         Where(used.DeclaringType, names);
     }
+
+    private static bool IsMod(TypeReference t) => t is not TypeSpecification && t.Scope?.Name is { } name
+        && !name.StartsWith("System") && name is not ("tModLoader" or "FNA" or "ReLogic" or "MonoMod.Utils" or "mscorlib" or "netstandard");
 
     private static int number, written;
 

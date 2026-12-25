@@ -185,6 +185,7 @@ EDITS = {
         "true:Terraria.Social.Steam.SteamedWraps::TryInitViaGameServer",
         f"swap:{IOS}::IsOSPlatform=HOST|TerrariaHost::IsOSPlatform",
         "call:Terraria.Main::DoDraw=HOST|TerrariaHost::Frame",
+        "call:Terraria.Main::DoDraw=HOST|Balance::Before",
         "after:Terraria.Main::DoDraw=HOST|Pace::DrawEnds",
         "call:Terraria.Main::DoUpdate=HOST|FastHooks::Refresh",
         "call:Terraria.Main::DoUpdate=HOST|Pace::UpdateBegins",
@@ -213,7 +214,7 @@ EDITS = {
     # The short way through hooks and the precompiled copies of methods that mods edit
     # (terraria-scout/interphooks/FastHooks.cs and Baked.cs).
     "MonoMod.RuntimeDetour": ["copies:MonoMod.RuntimeDetour.DetourManager/ManagedDetourState::UpdateEndOfChain=HOST|Baked::Generate"],
-    "MonoMod.Utils": ["public:MonoMod.Utils.FastDelegateInvokers", "nohash:MonoMod.Utils.DynamicReferenceManager::GetCell"],
+    "MonoMod.Utils": ["public:MonoMod.Cil.FastDelegateInvokers", "nohash:MonoMod.Utils.DynamicReferenceManager::GetCell"],
 }
 
 
