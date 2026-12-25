@@ -42,6 +42,12 @@ public static class StandIn
     // it. The iPhone app gets to this mode by tModLoader's own check of the owner's Terraria program.
     public static void Early()
     {
+        // tModLoader only logs the innermost line of errors that the game swallows.
+        AppDomain.CurrentDomain.FirstChanceException += (_, e) =>
+        {
+            if (e.Exception is IndexOutOfRangeException or NullReferenceException or MissingMethodException or MethodAccessException or InvalidProgramException && swallowed++ < 8)
+                Say($"{e.Exception.GetType().Name}: {e.Exception.Message}\n{string.Join("\n", new StackTrace(1).ToString().Split('\n').Take(30))}");
+        };
         if (Dir != "")
             hooks.Add(new Hook(typeof(SocialAPI).GetMethod(nameof(SocialAPI.Initialize))!,
                 (Action<SocialMode?> orig, SocialMode? mode) => orig(SocialMode.None)));
@@ -185,7 +191,7 @@ public static class StandIn
         (lastMenu, lastReport, lastFrames, slowest, lastCpu) = (Main.menuMode, now, frames, 0, Cpu());
     }
 
-    private static int ownPeak, splashes;
+    private static int ownPeak, splashes, swallowed;
 
     // Memory that isn't just a copy of a file, in MB: about what iOS counts for its limit.
     private static long Own()
