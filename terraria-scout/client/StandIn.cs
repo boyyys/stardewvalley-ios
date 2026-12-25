@@ -187,7 +187,7 @@ public static class StandIn
         Say($"frame {frames}, menu {Main.menuMode}, in menu {Main.gameMenu}, splash {Main.showSplash}, " +
             $"{(frames - lastFrames) / Math.Max(0.001, now - lastReport):0} fps, slowest {slowest * 1000:0} ms, " +
             $"game's own work {(Cpu() - lastCpu) * 1000 / Math.Max(1, frames - lastFrames):0.0} ms per frame, " +
-            $"{(OperatingSystem.IsIOS() ? 0 : Process.GetCurrentProcess().WorkingSet64) / 1048576} MB, own {Own()} MB, at most {ownPeak} MB, .NET objects {GC.GetTotalMemory(false) / 1048576} MB, stand-ins: {string.Join(", ", made.Select(k => $"{k.Value} {k.Key}"))}");
+            $"{(OperatingSystem.IsIOS() ? 0 : Process.GetCurrentProcess().WorkingSet64) / 1048576} MB, own {Own()} MB, at most {ownPeak} MB, .NET objects {GC.GetTotalMemory(false) / 1048576} MB, cleanups {GC.CollectionCount(0)}/{GC.CollectionCount(1)}, stand-ins: {string.Join(", ", made.Select(k => $"{k.Value} {k.Key}"))}");
         (lastMenu, lastReport, lastFrames, slowest, lastCpu) = (Main.menuMode, now, frames, 0, Cpu());
     }
 

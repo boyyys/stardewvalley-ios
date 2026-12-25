@@ -94,6 +94,16 @@ public static class AutoPlay
             for (int i = 0; i < times; i++) a();
             return watch.Elapsed.TotalMilliseconds / times;
         }
+        // The short cleanups of .NET, which happen all the time while playing.
+        double small = 0; object?[] keep = new object?[2000];
+        for (int i = 0; i < 6; i++)
+        {
+            for (int j = 0; j < 40000; j++) keep[j % keep.Length] = new byte[64];
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            GC.Collect(0);
+            small += watch.Elapsed.TotalMilliseconds / 6;
+        }
+        say($"[play] a short cleanup takes {small:0.0} ms; {GC.CollectionCount(0)} so far, {GC.CollectionCount(1)} long ones; {Main.instance.TargetElapsedTime.TotalMilliseconds:0.0} ms a step");
         var light = new Terraria.Graphics.Light.TileLightScanner();
         double a = Time(5, () =>
         {
