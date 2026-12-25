@@ -27,6 +27,9 @@ public static class AutoPlay
     private static int startItem;
 
     private static double runUntil;
+    private static int swings = -1, lastSwing;
+    private static bool enemy, bagGiven, rested;
+    [DllImport("libcoreclr")] private static extern void app_test_touch(int x, int y, int down);
 
     // How dirt that has dirt on all sides is drawn: which part of its picture each block shows. The
     // middle ones are 1,1 2,1 and 3,1; others have an open side. And what the game offers for later use.
@@ -314,6 +317,76 @@ public static class AutoPlay
                     return;
                 }
                 People(say);
+                Next(now);
+                return;
+            case 15:                                                    // holding on keeps a sword swinging
+            {
+                Player p = Main.LocalPlayer;
+                if (swings < 0)
+                {
+                    swings = 0;
+                    p.Teleport(new Microsoft.Xna.Framework.Vector2(Main.spawnTileX * 16, Main.spawnTileY * 16 - 48), 1);
+                    p.inventory[0].SetDefaults(3507);                   // Copper Shortsword
+                    p.selectedItem = 0;
+                }
+                if (t < 1) return;
+                Axis(5, 1); Axis(2, 0.7f);
+                KeepHitting(1);
+                if (p.itemAnimation > lastSwing) swings++;
+                lastSwing = p.itemAnimation;
+                if (t < 5) return;
+                Axis(5, -1); Axis(2, 0);
+                KeepHitting(0);
+                say($"[play] held for 4 s with {p.HeldItem.Name}: {swings} swings");
+                Next(now);
+                return;
+            }
+            case 16:                                                    // lock-on
+                if (t < 0.5)
+                {
+                    foreach (NPC n in Main.npc) if (n.active && !n.townNPC) n.active = false;
+                    return;
+                }
+                if (!enemy)
+                {
+                    enemy = true;
+                    NPC.NewNPC(new Terraria.DataStructures.EntitySource_WorldEvent(), (int)Main.LocalPlayer.Center.X + 220, (int)Main.LocalPlayer.Center.Y - 20, 3);
+                }
+                Axis(0, t < 1 ? 0.5f : 0);
+                Button(2, t > 1.2 && t < 1.5);
+                if (t < 2) return;
+                say($"[play] lock-on: {LockOnHelper.Enabled}, at {LockOnHelper.AimedTarget?.FullName ?? "nothing"}, pad in use: {PlayerInput.UsingGamepad}");
+                Next(now);
+                return;
+            case 17:                                                    // a finger that rests on a bag, and one that taps
+            {
+                if (!OperatingSystem.IsIOS()) { Next(now); return; }
+                Player p = Main.LocalPlayer;
+                if (!bagGiven)
+                {
+                    bagGiven = true;
+                    p.inventory[10].SetDefaults(ModLoader.TryGetMod("CalamityMod", out Mod? m) && m.TryFind("StarterBag", out ModItem? bag) ? bag!.Type : 3093);
+                    say($"[play] a {p.inventory[10].Name} in the bag");
+                    if (!Main.playerInventory) Do(32);
+                }
+                // The first slot of the second row, and the first of all, in the window's own measure.
+                double k = (double)Main.instance.Window.ClientBounds.Width / Main.graphics.GraphicsDevice.PresentationParameters.BackBufferWidth;
+                int x = (int)((Shift() + 44) * k), second = (int)(91 * k), top = (int)(43 * k);
+                bool rest = t > 1.5 && t < 2.6, tap = t > 4 && t < 4.12;
+                app_test_touch(x, t < 3.5 ? second : top, rest || tap ? 1 : 0);
+                if (t > 3 && !rested)
+                {
+                    rested = true;
+                    say($"[play] finger rested on it: {(p.inventory[10].IsAir ? "opened" : "still there: " + p.inventory[10].Name)}; the bag holds {p.inventory.Count(i => !i.IsAir)} kinds of things, held by the pointer: \"{Main.mouseItem.Name}\"");
+                }
+                if (t < 5) return;
+                say($"[play] tapped on the first slot: the pointer holds \"{Main.mouseItem.Name}\"");
+                app_test_touch(0, 0, -1);
+                if (Main.playerInventory) Do(32);
+                Next(now);
+                return;
+            }
+            case 18:
                 if (Environment.GetEnvironmentVariable("STANDIN_SOAK") != "1")
                     say("[play] finished");
                 else
@@ -491,6 +564,15 @@ public static class AutoPlay
         GameActions.Do(pressed, pinch);
 #else
         Type.GetType("GameActions, TerrariaHost")!.GetMethod("Do")!.Invoke(null, new object[] { pressed, pinch });
+#endif
+    }
+
+    private static void KeepHitting(int now)
+    {
+#if WITH_INSET
+        GameActions.KeepHitting(now);
+#else
+        Type.GetType("GameActions, TerrariaHost")!.GetMethod("KeepHitting")!.Invoke(null, new object[] { now });
 #endif
     }
 

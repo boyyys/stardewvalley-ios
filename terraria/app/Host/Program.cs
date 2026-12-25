@@ -49,6 +49,10 @@ public static class TerrariaHost
             GameActions.Do(now, pinch);
             pressed |= now;
         }
+        GameActions.KeepHitting(app_hitting());
+        if (frame == 0)
+            GameActions.Settings();
+        Pace.DrawBegins();
         if (frame % 60 == 0)
             margin = app_inset_lines(720);
         Inset.Update(margin);
@@ -61,7 +65,8 @@ public static class TerrariaHost
         inMenu ??= Flag("gameMenu");
         map ??= Flag("mapFullscreen");
         windows ??= new[] { Flag("playerInventory"), Flag("ingameOptionsWindow"), Flag("inFancyUI"), Flag("drawingPlayerChat") };
-        app_frame((bool)inMenu.GetValue(null)! ? 0 : (bool)map.GetValue(null)! ? 3 : Array.Exists(windows, w => (bool)w.GetValue(null)!) ? 2 : 1);
+        app_frame((bool)inMenu.GetValue(null)! ? 0 : (bool)map.GetValue(null)! ? 3 : Array.Exists(windows, w => (bool)w.GetValue(null)!) ? 2 : 1,
+            ((bool)windows[0].GetValue(null)! ? 1 : 0) | (GameActions.LockedOn() ? 2 : 0));
     }
 
     // The player went to another app or locked the phone. Drawing has to stop there, and iOS may close
@@ -192,7 +197,8 @@ public static class TerrariaHost
     private static FieldInfo Flag(string name) => Assembly.GetEntryAssembly()!.GetType("Terraria.Main")!
         .GetField(name, BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static) ?? throw new MissingFieldException(name);
 
-    [DllImport("libcoreclr")] private static extern void app_frame(int playing);
+    [DllImport("libcoreclr")] private static extern void app_frame(int playing, int flags);
+    [DllImport("libcoreclr")] private static extern int app_hitting();
 
     /// <summary>iOS has no text colours; the exception would keep tModLoader's error box from showing.</summary>
     public static void SetColor(ConsoleColor color) { }

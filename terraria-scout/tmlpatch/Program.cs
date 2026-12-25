@@ -4,6 +4,8 @@
 //                                          only works on Microsoft's CoreCLR runtime)
 //   call:Type::Method=<dll>|Type::Method   calls another assembly's static method first
 //   after:Type::Method=<dll>|Type::Method  the same, but last, wherever the method returns
+//   unless:Type::Method=<dll>|Type::Method the method returns at once (with a blank value) when
+//                                          another assembly's static method says true
 //   adjust:Type::Method>Type::field=<dll>|Type::Method
 //                                          before the method returns, a static field gets the value
 //                                          that another assembly's static method makes of it
@@ -211,6 +213,36 @@ foreach (string spec in args.Skip(2))
         Console.WriteLine($"{swapped} calls to {from[0]} now go to {what[1]}{(only != null ? " in " + only.FullName : "")}");
         if (swapped == 0)
             failed++;
+        continue;
+    }
+    if (spec.StartsWith("unless:"))
+    {
+        string[] halves = spec.Substring(7).Split('='), what = halves[1].Split('|'), callee = what[1].Split("::");
+        MethodDefinition? m = FindMethod(halves[0]);
+        using var other = AssemblyDefinition.ReadAssembly(what[0]);
+        var ask = other.MainModule.GetType(callee[0])?.Methods.FirstOrDefault(x => x.Name == callee[1] && x.IsStatic && x.ReturnType.MetadataType == MetadataType.Boolean);
+        if (m == null || ask == null)
+        {
+            Console.Error.WriteLine($"not found: {spec}");
+            failed++;
+            continue;
+        }
+        var il = m.Body.GetILProcessor();
+        var first = m.Body.Instructions[0];
+        var start = new List<Instruction> { il.Create(OpCodes.Call, asm.MainModule.ImportReference(ask)), il.Create(OpCodes.Brfalse, first) };
+        if (m.ReturnType.MetadataType != MetadataType.Void)
+        {
+            var blank = new VariableDefinition(m.ReturnType);
+            m.Body.Variables.Add(blank);
+            m.Body.InitLocals = true;
+            start.Add(il.Create(OpCodes.Ldloca, blank));
+            start.Add(il.Create(OpCodes.Initobj, m.ReturnType));
+            start.Add(il.Create(OpCodes.Ldloc, blank));
+        }
+        start.Add(il.Create(OpCodes.Ret));
+        foreach (var i in start)
+            il.InsertBefore(first, i);
+        Console.WriteLine($"asks first: {m.FullName}");
         continue;
     }
     if (spec.StartsWith("true:"))
