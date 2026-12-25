@@ -3,6 +3,7 @@
 // (an SDL virtual game controller; FNA and Terraria treat it like a real one).
 // Active with STANDIN_PLAY=1.
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
@@ -35,7 +36,7 @@ public static class AutoPlay
     // middle ones are 1,1 2,1 and 3,1; others have an open side. And what the game offers for later use.
     private static void Frames(Action<string> say)
     {
-        var count = new System.Collections.Generic.Dictionary<string, int>();
+        var count = new Dictionary<string, int>();
         bool Dirt(int x, int y) => Main.tile[x, y].HasTile && Main.tile[x, y].TileType == 0;
         int cx = Main.spawnTileX, cy = Main.spawnTileY;
         for (int x = cx - 150; x < cx + 150; x++)
