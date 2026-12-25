@@ -30,6 +30,6 @@ dotnet "$W/tmlpatch/tmlpatch.dll" "$TML/tModLoader.dll" "$W/tModLoader.patched.d
 # What is needed for the short way through hooks and for precompiled copies of edited methods.
 dotnet "$W/tmlpatch/tmlpatch.dll" "$DETOUR" "$W/detour.dll" "$COPIES"
 mv "$W/detour.dll" "$DETOUR"
-dotnet "$W/tmlpatch/tmlpatch.dll" "$UTILS" "$W/utils.dll" "nohash:MonoMod.Utils.DynamicReferenceManager::GetCell"
+dotnet "$W/tmlpatch/tmlpatch.dll" "$UTILS" "$W/utils.dll" "public:MonoMod.Cil.FastDelegateInvokers" "nohash:MonoMod.Utils.DynamicReferenceManager::GetCell"
 mv "$W/utils.dll" "$UTILS"
 mv "$W/tModLoader.patched.dll" "$TML/tModLoader.dll"

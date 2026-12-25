@@ -260,7 +260,7 @@ internal static class Recorder
                 if (targets.Length > 0)
                     jumps.Add(targets.Prepend(i).ToArray());
                 part.Body.Instructions.Add(Copy(line, part, stop));
-                if (line.Operand is MemberReference used)
+                if (line.Operand is MemberReference used && line.OpCode.OperandType != OperandType.InlineNone)
                     Where(used, outside);
             }
             part.Body.Instructions.Add(stop);
@@ -285,6 +285,8 @@ internal static class Recorder
     {
         var copy = Instruction.Create(Mono.Cecil.Cil.OpCodes.Nop);
         copy.OpCode = i.OpCode.Code == Code.Ldc_I4_S ? Mono.Cecil.Cil.OpCodes.Ldc_I4 : i.OpCode;
+        if (i.OpCode.OperandType == OperandType.InlineNone)
+            return copy;
         if (i.OpCode.Code == Code.Ldc_I4_S)
         {
             copy.Operand = Convert.ToInt32(i.Operand);

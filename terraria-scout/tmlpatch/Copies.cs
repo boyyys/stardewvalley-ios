@@ -510,6 +510,34 @@ static class Copies
         return fast.Count == 0 ? 1 : 0;
     }
 
+    // public:<type>: everybody may use a type and what is in it, and the type still finds its own
+    // methods, which it looks up as private ones.
+    public static int Public(AssemblyDefinition asm, string name)
+    {
+        var type = asm.MainModule.GetType(name);
+        if (type == null)
+        {
+            Console.Error.WriteLine($"not found: {name}");
+            return 1;
+        }
+        type.Attributes = type.Attributes & ~TypeAttributes.VisibilityMask | TypeAttributes.Public;
+        foreach (var t in type.NestedTypes)
+            t.Attributes = t.Attributes & ~TypeAttributes.VisibilityMask | TypeAttributes.NestedPublic;
+        foreach (var m in type.Methods.Where(m => !m.IsConstructor))
+            m.Attributes = m.Attributes & ~MethodAttributes.MemberAccessMask | MethodAttributes.Public;
+        int looks = 0;
+        const int hidden = (int)(System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static), any = hidden | (int)System.Reflection.BindingFlags.Public;
+        foreach (var i in type.Methods.Where(m => m.HasBody).SelectMany(m => m.Body.Instructions))
+            if (i.Next?.Operand is MethodReference { Name: "GetMethod" } && CodeLines.Plain(i, false) is ("ldc.i4", hidden))
+            {
+                i.OpCode = OpCodes.Ldc_I4;
+                i.Operand = any;
+                looks++;
+            }
+        Console.WriteLine($"{name}: public, with {type.NestedTypes.Count} types and {type.Methods.Count} methods; {looks} of its own looks changed");
+        return looks > 0 ? 0 : 1;
+    }
+
     // nohash:<Type::Method>: DynamicReferenceManager compares an object's hash code each time it is
     // looked up, which Mono works out slowly. It then compares the expected number with itself.
     public static int NoHash(MethodDefinition? m)

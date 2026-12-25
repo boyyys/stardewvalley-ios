@@ -54,6 +54,9 @@ public static class CodeLines
             case Code.Ldc_I4_5: case Code.Ldc_I4_6: case Code.Ldc_I4_7: case Code.Ldc_I4_8: return ("ldc.i4", i.OpCode.Code - Code.Ldc_I4_0);
             case Code.Ldc_I4_S: return ("ldc.i4", Convert.ToInt32(i.Operand, CultureInfo.InvariantCulture));
         }
+        // Some edits turn an instruction into "nop" and forget what it worked on.
+        if (i.OpCode.OperandType == OperandType.InlineNone)
+            return (op, null);
         if (op.EndsWith(".s", StringComparison.Ordinal))
             op = op[..^2];
         return (op, i.Operand switch
@@ -84,7 +87,7 @@ public static class CodeLines
         };
     }
 
-    public static Instruction?[] Targets(Instruction i) => i.Operand switch
+    public static Instruction?[] Targets(Instruction i) => i.OpCode.OperandType == OperandType.InlineNone ? Array.Empty<Instruction?>() : i.Operand switch
     {
         Instruction one => new Instruction?[] { one },
         Instruction[] many => many,
