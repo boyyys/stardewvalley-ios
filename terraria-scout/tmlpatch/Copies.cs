@@ -404,8 +404,6 @@ static class Copies
                 }
             }
         }
-        foreach (var self in asm.MainModule.AssemblyReferences.Where(r => r.Name == asm.Name.Name).ToList())
-            asm.MainModule.AssemblyReferences.Remove(self);
         Console.WriteLine($"{asm.Name.Name}: {plain} methods that mods edit have a precompiled copy, {edited} of them with the mods' edits, {cells} objects in them");
         return 0;
     }

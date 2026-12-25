@@ -307,9 +307,10 @@ internal static class Recorder
 
     private static MethodReference Standin(MethodReference m)
     {
+        MethodInfo real = ((DynamicMethodReference)m).DynamicMethod;
         var standin = new MethodDefinition(CodeLines.Full(m) + "#" + holder!.Methods.Count,
-            Mono.Cecil.MethodAttributes.Public | Mono.Cecil.MethodAttributes.Static, module!.ImportReference(m.ReturnType));
-        foreach (var p in m.Parameters)
+            Mono.Cecil.MethodAttributes.Public | Mono.Cecil.MethodAttributes.Static, module!.ImportReference(real.ReturnType));
+        foreach (var p in real.GetParameters())
             standin.Parameters.Add(new ParameterDefinition(module.ImportReference(p.ParameterType)));
         standin.Body.Instructions.Add(Instruction.Create(Mono.Cecil.Cil.OpCodes.Ldnull));
         standin.Body.Instructions.Add(Instruction.Create(Mono.Cecil.Cil.OpCodes.Throw));
