@@ -40,6 +40,7 @@ public static class TerrariaHost
     {
         if (frame == 0)
             InterfaceSize();
+        StartScreen();
         if (app_hidden() != 0)
             Hidden();
         unsafe
@@ -145,6 +146,29 @@ public static class TerrariaHost
     }
 
     [DllImport("libcoreclr")] private static extern int app_screen_width(int height);
+
+    /// <summary>Until its start screen (the Re-Logic picture) is over, the game takes the window's size
+    /// for the picture's. On a phone the window is counted in points, fewer than the picture has
+    /// pixels, so the start screen was small and in a corner. Give it the picture's size.</summary>
+    public static void StartScreen()
+    {
+        if (started)
+            return;
+        Type main = Assembly.GetEntryAssembly()!.GetType("Terraria.Main")!;
+        FieldInfo width = main.GetField("screenWidth")!, height = main.GetField("screenHeight")!;
+        started = !(bool)main.GetField("showSplash")!.GetValue(null)!;
+        object graphics = main.GetField("graphics")!.GetValue(null)!;
+        object device = graphics.GetType().GetProperty("GraphicsDevice")!.GetValue(graphics)!;
+        object view = device.GetType().GetProperty("Viewport")!.GetValue(device)!;
+        int w = (int)view.GetType().GetProperty("Width")!.GetValue(view)!, h = (int)view.GetType().GetProperty("Height")!.GetValue(view)!;
+        if ((int)width.GetValue(null)! == w && (int)height.GetValue(null)! == h)
+            return;
+        Console.WriteLine($"[host] start screen: {width.GetValue(null)} x {height.GetValue(null)}, now {w} x {h}");
+        width.SetValue(null, w);
+        height.SetValue(null, h);
+        Assembly.GetEntryAssembly()!.GetType("Terraria.GameInput.PlayerInput")!.GetMethod("CacheOriginalScreenDimensions")!.Invoke(null, null);
+    }
+    private static bool started;
 
     /// <summary>Called every frame (Main.HandleIME), after the game has decided whether it takes text.
     /// It never asks for a keyboard, since computers have one; Frame shows iOS's.</summary>

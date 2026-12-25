@@ -186,6 +186,7 @@ EDITS = {
         f"swap:{IOS}::IsOSPlatform=HOST|TerrariaHost::IsOSPlatform",
         "call:Terraria.Main::DoDraw=HOST|TerrariaHost::Frame",
         "call:Terraria.Main::DoDraw=HOST|Balance::Before",
+        "call?:Terraria.Main::DrawSplash=HOST|TerrariaHost::StartScreen",
         "after:Terraria.Main::DoDraw=HOST|Pace::DrawEnds",
         "call:Terraria.Main::DoUpdate=HOST|FastHooks::Refresh",
         "call:Terraria.Main::DoUpdate=HOST|Pace::UpdateBegins",

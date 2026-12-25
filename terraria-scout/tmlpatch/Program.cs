@@ -70,9 +70,10 @@ foreach (string spec in args.Skip(2))
 {
     // call:<Type::Method>=<assembly path>|<Type::Method>  inserts a call to a public static
     // parameterless method of another assembly at the start of the first method.
-    if (spec.StartsWith("call:"))
+    // call?: the same, if the first method exists.
+    if (spec.StartsWith("call:") || spec.StartsWith("call?:"))
     {
-        string[] halves = spec.Substring(5).Split('=');
+        string[] halves = spec.Substring(spec.IndexOf(':') + 1).Split('=');
         string[] where = halves[0].Split("::");
         string[] what = halves[1].Split('|');
         string[] callee = what[1].Split("::");
@@ -82,7 +83,7 @@ foreach (string spec in args.Skip(2))
         if (target == null || calleeDef == null)
         {
             Console.Error.WriteLine($"not found: {spec}");
-            failed++;
+            if (!spec.StartsWith("call?:") || calleeDef == null) failed++;
             continue;
         }
         var il = target.Body.GetILProcessor();
