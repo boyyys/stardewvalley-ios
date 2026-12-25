@@ -50,7 +50,7 @@ for i in $(seq 1 $((SECONDS_MAX / 10))); do
         ls "$W" | grep -i "nettrace\|speedscope"
         F=$(ls "$W"/run*.speedscope.json 2>/dev/null | head -1)
         FPS=$(grep "in menu False" "$W/client.out" | tail -3 | grep -o "[0-9]* fps" | tr -dc '0-9\n' | awk '{s+=$1} END {print s/NR}')
-        [ -n "$F" ] && python3 "$HERE/profile.py" "$F" "$(echo "$FPS * 20" | bc)" > "$SHOTS/profile.txt" 2>&1; head -150 "$SHOTS/profile.txt"
+        [ -n "$F" ] && python3 "$HERE/profile.py" "$F" "$(echo "$FPS * 20" | bc)" > "$SHOTS/profile.txt" 2>&1; head -150 "$SHOTS/profile.txt"; [ -n "$F" ] && gzip -c "$F" > "$SHOTS/run.speedscope.json.gz"
     fi
     # "Continue" on the message about the missing sound device, then "OK" on tModLoader's welcome;
     # also shows that clicks arrive.
