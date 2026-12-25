@@ -46,6 +46,11 @@ def stop(text):
     sys.exit(1)
 
 
+# How large a small method may be to be built into the methods that call it (Mono's own: 20 and 60).
+# Together with "tiles:" a world is made in three quarters of the time (terraria/PLAN.md, "Speed").
+BUILD_IN = {"MONO_INLINELIMIT": "60", "MONO_INLINECOST": "120"}
+
+
 def run(cmd, log=None, env=None, cwd=None):
     p = subprocess.run([str(c) for c in cmd], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
                        errors="replace", env={**os.environ, **(env or {})}, cwd=cwd)
@@ -225,7 +230,7 @@ def precompile(name, app, work, kit, tools, library=None):
     asm, obj, lib = work / f"{name}.s", work / f"{name}.o", app / "Frameworks" / f"lib{name}.dylib"
     out = run([tools / "mono-aot-cross", f"--aot=static,asmonly,full,interp,{kit['triple']}{kit['trampolines']},outfile={asm}",
                library or app / "dotnet" / f"{name}.dll"], log=work / f"{name}.log",
-              env={"MONO_PATH": str(app / "dotnet"), **({"TERRARIA_LAZY_STATICS": "1"} if library else {})})
+              env={"MONO_PATH": str(app / "dotnet"), **BUILD_IN, **({"TERRARIA_LAZY_STATICS": "1"} if library else {})})
     simulator = kit["target"].startswith("iossimulator")
     target = f"{kit['cpu']}-apple-ios{kit['min_ios']}" + ("-simulator" if simulator else "")
     run(["clang", "-target", target, "-c", asm, "-o", obj])
@@ -316,7 +321,8 @@ def main():
     patcher = tools / "tmlpatch" / "tmlpatch"
     # Methods that mods hook have to stay out of the precompiled code (terraria/PLAN.md).
     keep = [f"interp:{f}" for f in (HERE / "hook-list.txt", Path(a.test_keep or "-")) if f.is_file()]
-    copies = [f"bake:{HERE / 'hook-list.txt'}|{HERE / 'edits' / 'edits.json'}", f"slots:{HERE / 'hook-list.txt'}"]
+    copies = [f"bake:{HERE / 'hook-list.txt'}|{HERE / 'edits' / 'edits.json'}", f"slots:{HERE / 'hook-list.txt'}",
+              "tiles:", "unpainted:"]
     edits_for = {"tModLoader": a.test_edit + EDITS["tModLoader"] + keep + copies, "FNA": EDITS["FNA"] + keep, "ReLogic": keep,
                  **{name: EDITS[name] for name in EDITS if name.startswith("MonoMod")}}
     for name, edits in edits_for.items():

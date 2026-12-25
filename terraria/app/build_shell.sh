@@ -50,7 +50,8 @@ printf 'extern void mono_aot_register_module(void **info);\n' > "$W/aot/modules.
 CALLS=""
 for name in System.Private.CoreLib $(sed 's/\.dll$//' "$ROOT/terraria/phonetest/precompile-libraries.txt"); do
     sym="mono_aot_module_$(echo "$name" | sed 's/[^A-Za-z0-9]/_/g')_info"
-    MONO_PATH="$APP/dotnet" "$MONO/cross/mono-aot-cross" \
+    # The two limits: as BUILD_IN in pack.py
+    MONO_INLINELIMIT=60 MONO_INLINECOST=120 MONO_PATH="$APP/dotnet" "$MONO/cross/mono-aot-cross" \
         --aot="static,asmonly,direct-icalls,full,interp,$TRIPLE$TRAMP,outfile=$W/aot/$name.s" "$APP/dotnet/$name.dll" > "$W/aot/$name.log" 2>&1 \
         || { echo "precompiling $name failed"; tail -20 "$W/aot/$name.log"; exit 1; }
     "${CC[@]}" -c "$W/aot/$name.s" -o "$W/aot/$name.o"; rm "$W/aot/$name.s"

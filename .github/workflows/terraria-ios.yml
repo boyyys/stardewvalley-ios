@@ -260,9 +260,9 @@ jobs:
       - name: Prepare the iPhone way (patched Mono, precompiled code + interpreter)
         run: |
           W="$RUNNER_TEMP/w"; chmod +x out-mono/cross/*
-          case "${{ inputs.kit }}" in *INLINE=*)      # INLINE=<size>/<cost>: see patch_mono_terraria.py
-            I=$(echo "${{ inputs.kit }}" | grep -o "INLINE=[0-9/]*" | cut -d= -f2); export MONO_INLINELIMIT=${I%/*} MONO_INLINECOST=${I#*/}; echo "inline $I";;
-          esac
+          I=60/120                                    # as in terraria/app/pack.py; INLINE=<size>/<cost> for others
+          case "${{ inputs.kit }}" in *INLINE=*) I=$(echo "${{ inputs.kit }}" | grep -o "INLINE=[0-9/]*" | cut -d= -f2);; esac
+          export MONO_INLINELIMIT=${I%/*} MONO_INLINECOST=${I#*/}; echo "inline $I"
           bash terraria-scout/make_mono_dotnet2.sh "$W" linux-arm64 "$DOTNET_VERSION" "$PWD/out-mono"
           FW=$(cat "$W/mono-fw.txt")
           bash terraria/scripts/patch_tml.sh "$W" "$FW"
@@ -276,7 +276,7 @@ jobs:
             *) cat terraria/app/hook-list.txt >> "$W/keep.txt";;
           esac
           # Precompiled copies of the methods that mods edit and the short way through hooks; NOCOPIES=1 leaves them out.
-          COPIES=("bake:$W/keep.txt|$W/edits/edits.json" "slots:$W/keep.txt")
+          COPIES=("bake:$W/keep.txt|$W/edits/edits.json" "slots:$W/keep.txt" "tiles:" "unpainted:")
           case "${{ inputs.kit }}" in *NOCOPIES=1*) COPIES=();; esac
           for dll in "$W/tml/tModLoader.dll" $(find "$W/tml/Libraries" -name ReLogic.dll) $(find "$W/tml/Libraries" -name FNA.dll); do
             dotnet "$W/tmlpatch/tmlpatch.dll" "$dll" "$W/marked.dll" "interp:$W/keep.txt" $([ "$(basename "$dll")" = tModLoader.dll ] && printf '%s\n' "${COPIES[@]}") && mv "$W/marked.dll" "$dll"
