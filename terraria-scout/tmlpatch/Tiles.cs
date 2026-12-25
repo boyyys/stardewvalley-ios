@@ -98,7 +98,7 @@ static class Tiles
                 continue;
             }
             var asset = (GenericInstanceType)((ArrayType)field.FieldType).ElementType;
-            var value = m.ImportReference(new MethodReference("get_Value", asset.ElementType.GenericParameters.Count > 0 ? asset.ElementType.GenericParameters[0] : asset.Resolve().GenericParameters[0], asset) { HasThis = true });
+            var value = new MethodReference("get_Value", asset.ElementType.GenericParameters.Count > 0 ? asset.ElementType.GenericParameters[0] : asset.Resolve().GenericParameters[0], asset) { HasThis = true };
             ILProcessor il = method.Body.GetILProcessor();
             Instruction old = method.Body.Instructions[0];
             var lines = new List<Instruction> { il.Create(OpCodes.Ldarg, paint) };
