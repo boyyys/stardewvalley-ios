@@ -193,6 +193,7 @@ internal sealed class InterpCoreDetour : ICoreDetour
                 applied++;
                 keepAlive.Add(Target);
                 IsApplied = true;
+                FastHooks.Changed();
             }
             else
             {
@@ -209,6 +210,7 @@ internal sealed class InterpCoreDetour : ICoreDetour
             return;
         lock (gate)
         {
+            FastHooks.Changed();
             RedirectMethod(Handle(Source), IntPtr.Zero);
             IsApplied = false;
             undone++;
@@ -229,7 +231,7 @@ internal sealed class InterpCoreDetour : ICoreDetour
     public static void PrintSummary()
     {
         lock (gate)
-            Console.WriteLine($"[interp-hooks] summary: {applied} hooks applied, {failed} failed, {undone} undone");
+            Console.WriteLine($"[interp-hooks] summary: {applied} hooks applied, {failed} failed, {undone} undone; {FastHooks.Report()}");
     }
 
     private static IntPtr Handle(MethodBase method)

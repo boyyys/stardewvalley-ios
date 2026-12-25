@@ -26,6 +26,7 @@ dotnet publish "$ROOT/terraria-scout/tmlpatch/tmlpatch.csproj" -c Release -r osx
     -p:DebugType=none -o "$KIT/tools/tmlpatch" --nologo -v q
 cp "$MONO/cross/$CROSS" "$KIT/tools/mono-aot-cross"
 cp "$HERE/pack.py" "$HERE/hook-list.txt" "$KIT/"
+if [ -d "${EDITS:-}" ]; then cp -R "$EDITS" "$KIT/edits"; fi      # get_edits.sh
 cp "$ROOT/terraria/scripts/patch_monomod.sh" "$W/"
 
 # ---- .NET ------------------------------------------------------------------------------------

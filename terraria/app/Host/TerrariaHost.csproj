@@ -9,6 +9,6 @@
   <ItemGroup>
     <!-- Same version as tModLoader ships; at run time its own copy is used. -->
     <PackageReference Include="MonoMod.RuntimeDetour" Version="25.3.2" />
-    <Compile Include="../../../terraria-scout/interphooks/StartupHook.cs" Link="StartupHook.cs" />
+    <Compile Include="../../../terraria-scout/interphooks/*.cs" LinkBase="hooks" />
   </ItemGroup>
 </Project>

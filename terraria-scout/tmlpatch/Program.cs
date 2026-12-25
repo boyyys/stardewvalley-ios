@@ -31,6 +31,14 @@
 //                                          a fifth part, for methods that mods only wrap and don't edit,
 //                                          the method's own code moves to <method>__body, which can
 //                                          still be precompiled; the method itself only calls that.
+//   bake:<list>|<edits.json>               precompiled copies of the methods in that list that mods
+//                                          edit, with the mods' edits (interphooks/Baked.cs)
+//   slots:<list>                           a short way through the hooks of those methods, which
+//                                          the assembly's own calls then use (interphooks/FastHooks.cs)
+//   copies:Type::Method=<dll>|Type::Method calls of DynamicMethodDefinition.Generate() in a method go
+//                                          to another assembly's static method, with "this" as well
+//   public:<type>                          makes a type and everything in it public
+//   nohash:Type::Method                    drops the comparison of an object's hash code
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -318,6 +326,51 @@ foreach (string spec in args.Skip(2))
         Console.WriteLine($"no hook: {method.FullName} ({creations.Count}x)");
         continue;
     }
+    if (spec.StartsWith("bake:"))
+    {
+        string[] f = spec.Substring(5).Split('|');
+        failed += Copies.Bake(asm, f[0], f.Length > 1 ? f[1] : null);
+        continue;
+    }
+    if (spec.StartsWith("slots:"))
+    {
+        failed += Copies.Slots(asm, spec.Substring(6));
+        continue;
+    }
+    if (spec.StartsWith("public:"))
+    {
+        failed += Copies.Public(asm, spec.Substring(7));
+        continue;
+    }
+    if (spec.StartsWith("nohash:"))
+    {
+        failed += Copies.NoHash(FindMethod(spec.Substring(7)));
+        continue;
+    }
+    if (spec.StartsWith("copies:"))
+    {
+        string[] halves = spec.Substring(7).Split('=');
+        string[] what = halves[1].Split('|');
+        string[] callee = what[1].Split("::");
+        using var other = AssemblyDefinition.ReadAssembly(what[0]);
+        var target = other.MainModule.GetType(callee[0])?.Methods.FirstOrDefault(m => m.Name == callee[1] && m.IsStatic);
+        MethodDefinition? method = FindMethod(halves[0]);
+        var makes = method?.Body.Instructions.Where(i => i.Operand is MethodReference { Name: "Generate", Parameters.Count: 0 }).ToList();
+        if (target == null || makes is not { Count: > 0 })
+        {
+            Console.Error.WriteLine($"not found: {spec}");
+            failed++;
+            continue;
+        }
+        foreach (Instruction i in makes)
+        {
+            method!.Body.GetILProcessor().InsertBefore(i, Instruction.Create(OpCodes.Ldarg_0));
+            i.OpCode = OpCodes.Call;
+            i.Operand = asm.MainModule.ImportReference(target);
+        }
+        Console.WriteLine($"{method!.FullName} makes its methods with {what[1]}");
+        continue;
+    }
     if (spec.StartsWith("interp:"))
     {
         int marked = 0, missing = 0, wrapped = 0;
@@ -443,24 +496,6 @@ static bool MoveBody(MethodDefinition m)
     return true;
 }
 
-static string[] SplitTypes(string list)
-{
-    var parts = new List<string>();
-    int depth = 0, start = 0;
-    for (int i = 0; i < list.Length; i++)
-    {
-        if (list[i] == '[') depth++;
-        else if (list[i] == ']') depth--;
-        else if (list[i] == ',' && depth == 0)
-        {
-            parts.Add(list[start..i]);
-            start = i + 1;
-        }
-    }
-    parts.Add(list[start..]);
-    return parts.ToArray();
-}
-
 // tModLoader references assemblies it doesn't ship (e.g. JetBrains.Annotations); nothing here
 // needs them, so a reference that can't be found is left unresolved.
 sealed class LenientResolver : DefaultAssemblyResolver
@@ -469,5 +504,26 @@ sealed class LenientResolver : DefaultAssemblyResolver
     {
         try { return base.Resolve(name); }
         catch (AssemblyResolutionException) { return null; }
+    }
+}
+
+partial class Program
+{
+    internal static string[] SplitTypes(string list)
+    {
+        var parts = new List<string>();
+        int depth = 0, start = 0;
+        for (int i = 0; i < list.Length; i++)
+        {
+            if (list[i] == '[') depth++;
+            else if (list[i] == ']') depth--;
+            else if (list[i] == ',' && depth == 0)
+            {
+                parts.Add(list[start..i]);
+                start = i + 1;
+            }
+        }
+        parts.Add(list[start..]);
+        return parts.ToArray();
     }
 }

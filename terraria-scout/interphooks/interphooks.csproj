@@ -1,5 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- Build with -p:MonoModCore=<tModLoader's MonoMod.Core.dll> -p:MonoModUtils=<its MonoMod.Utils.dll> -->
+  <!-- Build with -p:MonoModCore=<tModLoader's MonoMod.Core.dll> -p:MonoModUtils=<its MonoMod.Utils.dll>
+       -p:MonoModDetour=<its MonoMod.RuntimeDetour.dll> -p:Cecil=<its Mono.Cecil.dll> -->
   <PropertyGroup>
     <TargetFramework>net8.0</TargetFramework>
     <Nullable>enable</Nullable>
@@ -10,6 +11,14 @@
   <ItemGroup>
     <Reference Include="MonoMod.Core">
       <HintPath>$(MonoModCore)</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="MonoMod.RuntimeDetour">
+      <HintPath>$(MonoModDetour)</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Mono.Cecil">
+      <HintPath>$(Cecil)</HintPath>
       <Private>false</Private>
     </Reference>
     <Reference Include="MonoMod.Utils">

@@ -52,6 +52,9 @@ jobs:
     name: app-${{ matrix.os }}-${{ matrix.arch }}
     runs-on: ${{ inputs.mac }}
     timeout-minutes: 150
+    permissions:
+      actions: read
+      contents: read
     strategy:
       fail-fast: false
       matrix:
@@ -94,7 +97,13 @@ jobs:
         with:
           path: out-fnalibs
           key: ${{ steps.fna.outputs.cache-primary-key }}
+      - name: Get what Calamity changes in the game's methods
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash terraria/scripts/get_edits.sh "$RUNNER_TEMP/edits"
       - name: Build the kit
+        env:
+          EDITS: ${{ runner.temp }}/edits
         run: bash terraria/app/build_shell.sh ${{ matrix.os }} ${{ matrix.arch }} out-mono out-fnalibs "$RUNNER_TEMP/shell" "$RUNNER_TEMP/tModLoader-iPhone-kit"
       - uses: actions/upload-artifact@v4
         if: matrix.os == 'ios'
@@ -225,8 +234,19 @@ jobs:
           EXTRA: ${{ inputs.kit }}
         run: |
           for s in $EXTRA; do export "$s"; done
+          if ${{ startsWith(inputs.what, 'client-mods') }}; then
+            bash terraria-scout/install_adapter.sh "$RUNNER_TEMP/w" "$RUNNER_TEMP/w/tml" record
+            export HOOKS_RECORD="$RUNNER_TEMP/w/edits"
+          fi
           if [ -n "${NORMAL:-}" ]; then export STANDIN_PLAY=1 STANDIN_INSET=79 CLIENT_LINES=150; LIMIT=${NORMAL_LIMIT:-600}; fi
           bash terraria-scout/client/run_client.sh "$RUNNER_TEMP/w" dotnet ${LIMIT:-${{ startsWith(inputs.what, 'client-mods') && 200 || 90 }}} out-client/1-normal
+          ls -la "$RUNNER_TEMP/w/edits" || true
+      - uses: actions/upload-artifact@v4
+        if: startsWith(inputs.what, 'client-mods')
+        with:
+          name: mod-edits
+          path: ${{ runner.temp }}/w/edits/
+          retention-days: 90
       - if: inputs.what == 'client-mods-heap'
         run: exit 1      # that was all
       - id: cache
@@ -252,13 +272,17 @@ jobs:
             *NOWRAP=1*) cut -f1-4 terraria/app/hook-list.txt >> "$W/keep.txt";;
             *) cat terraria/app/hook-list.txt >> "$W/keep.txt";;
           esac
+          # Precompiled copies of the methods that mods edit and the short way through hooks; NOCOPIES=1 leaves them out.
+          COPIES=("bake:$W/keep.txt|$W/edits/edits.json" "slots:$W/keep.txt")
+          case "${{ inputs.kit }}" in *NOCOPIES=1*) COPIES=();; esac
           for dll in "$W/tml/tModLoader.dll" $(find "$W/tml/Libraries" -name ReLogic.dll) $(find "$W/tml/Libraries" -name FNA.dll); do
-            dotnet "$W/tmlpatch/tmlpatch.dll" "$dll" "$W/marked.dll" "interp:$W/keep.txt" && mv "$W/marked.dll" "$dll"
+            dotnet "$W/tmlpatch/tmlpatch.dll" "$dll" "$W/marked.dll" "interp:$W/keep.txt" $([ "$(basename "$dll")" = tModLoader.dll ] && printf '%s\n' "${COPIES[@]}") && mv "$W/marked.dll" "$dll"
           done
           SEARCH="$W/tml"
           for d in $(find "$W/tml/Libraries" -name '*.dll' -exec dirname {} \; | sort -u); do SEARCH="$SEARCH:$d"; done
           bash terraria-scout/aot.sh "$PWD/out-mono" "$FW" "$SEARCH" "$FW/System.Private.CoreLib.dll" "$W/tml/tModLoader.dll" \
             $(find "$W/tml/Libraries" -name FNA.dll) $(find "$W/tml/Libraries" -name ReLogic.dll) \
+            $(find "$W/tml/Libraries" -name MonoMod.Utils.dll -path '*lib*' | sort -V | tail -1) \
             $(sed "s|^|$FW/|" terraria/phonetest/precompile-libraries.txt)
           mkdir -p "$W/modsaot"
           for mod in CalamityMod CalamityModMusic MoreAccessories; do

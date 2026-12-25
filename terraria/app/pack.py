@@ -186,6 +186,7 @@ EDITS = {
         f"swap:{IOS}::IsOSPlatform=HOST|TerrariaHost::IsOSPlatform",
         "call:Terraria.Main::DoDraw=HOST|TerrariaHost::Frame",
         "after:Terraria.Main::DoDraw=HOST|Pace::DrawEnds",
+        "call:Terraria.Main::DoUpdate=HOST|FastHooks::Refresh",
         "call:Terraria.Main::DoUpdate=HOST|Pace::UpdateBegins",
         "after:Terraria.Main::DoUpdate=HOST|Pace::UpdateEnds",
         "unless:Terraria.Main::DrawCursor=HOST|GameActions::HidePointer",
@@ -209,6 +210,10 @@ EDITS = {
         "str:MonoMod.Core.Platforms.Runtimes.MonoRuntime::.cctor=mhandle|_mhandle",
         f"empty:{TRIPLE}::get_Current", f"first:{TRIPLE}::GetIdentifiable", f"{TRIPLE}::Compile",
     ],
+    # The short way through hooks and the precompiled copies of methods that mods edit
+    # (terraria-scout/interphooks/FastHooks.cs and Baked.cs).
+    "MonoMod.RuntimeDetour": ["copies:MonoMod.RuntimeDetour.DetourManager/ManagedDetourState::UpdateEndOfChain=HOST|Baked::Generate"],
+    "MonoMod.Utils": ["public:MonoMod.Utils.FastDelegateInvokers", "nohash:MonoMod.Utils.DynamicReferenceManager::GetCell"],
 }
 
 
@@ -309,7 +314,9 @@ def main():
     patcher = tools / "tmlpatch" / "tmlpatch"
     # Methods that mods hook have to stay out of the precompiled code (terraria/PLAN.md).
     keep = [f"interp:{f}" for f in (HERE / "hook-list.txt", Path(a.test_keep or "-")) if f.is_file()]
-    edits_for = {"tModLoader": a.test_edit + EDITS["tModLoader"] + keep, "FNA": EDITS["FNA"] + keep, "ReLogic": keep, "MonoMod.Core": EDITS["MonoMod.Core"]}
+    copies = [f"bake:{HERE / 'hook-list.txt'}|{HERE / 'edits' / 'edits.json'}", f"slots:{HERE / 'hook-list.txt'}"]
+    edits_for = {"tModLoader": a.test_edit + EDITS["tModLoader"] + keep + copies, "FNA": EDITS["FNA"] + keep, "ReLogic": keep,
+                 **{name: EDITS[name] for name in EDITS if name.startswith("MonoMod")}}
     for name, edits in edits_for.items():
         if not edits:
             continue
