@@ -39,20 +39,24 @@ if [ -n "${CLIENT_HEAP:-}" ]; then
     for i in $(seq 1 150); do sleep 1; grep -q "memory cleanup, mods loaded" "$W/client.out" && break; done
     grep "memory cleanup" "$W/client.out"; bash "$HERE/heap.sh" $PID "$W"
 fi
+trace() {      # <name> <seconds>
+    export PATH="$PATH:$HOME/.dotnet/tools"; which dotnet-trace >/dev/null || dotnet tool install -g dotnet-trace 2>&1 | tail -1
+    local how out="$W/$1.nettrace" f fps span; span=$(printf '00:%02d:%02d' $(($2 / 60)) $(($2 % 60)))
+    for how in "--profile dotnet-sampled-thread-time" "--providers Microsoft-DotNETCore-SampleProfiler"; do
+        (cd "$W" && DISPLAY= dotnet-trace collect -p $PID --duration $span $how --format Speedscope -o "$out" 2>&1 | tail -3)
+        f=$(ls "$W/$1"*.speedscope.json 2>/dev/null | head -1); [ -n "$f" ] && break
+    done
+    [ -n "$f" ] || { echo "no profile"; return; }
+    fps=$(grep "in menu False" "$W/client.out" | tail -3 | grep -o "[0-9]* fps" | tr -dc '0-9\n' | awk '{s+=$1} END {print NR ? s/NR : 0}')
+    python3 "$HERE/profile.py" "$f" "$(echo "$fps * $2" | bc)" > "$SHOTS/profile-$1.txt" 2>&1; head -60 "$SHOTS/profile-$1.txt"
+    gzip -c "$f" > "$SHOTS/$1.speedscope.json.gz"
+}
 for i in $(seq 1 $((SECONDS_MAX / 10))); do
     sleep 10
-    # Where the time goes while the practice player runs around (STANDIN_RUN=seconds).
-    if [ -n "${CLIENT_TRACE:-}" ] && [ -z "${TRACED:-}" ] && grep -q "\[play\] running" "$W/client.out"; then
-        TRACED=1; export PATH="$PATH:$HOME/.dotnet/tools"
-        dotnet tool install -g dotnet-trace 2>&1 | tail -1
-        A=$(grep -o "frame [0-9]*, menu" "$W/client.out" | tail -1 | tr -dc 0-9)
-        (cd "$W" && DISPLAY= dotnet-trace collect -p $PID --duration 00:00:20 --profile dotnet-sampled-thread-time --format Speedscope -o "$W/run.nettrace" 2>&1 | tail -3 ||
-         dotnet-trace collect -p $PID --duration 00:00:20 --providers Microsoft-DotNETCore-SampleProfiler --format Speedscope -o "$W/run.nettrace" 2>&1 | tail -3)
-        ls "$W" | grep -i "nettrace\|speedscope"
-        F=$(ls "$W"/run*.speedscope.json 2>/dev/null | head -1)
-        FPS=$(grep "in menu False" "$W/client.out" | tail -3 | grep -o "[0-9]* fps" | tr -dc '0-9\n' | awk '{s+=$1} END {print s/NR}')
-        [ -n "$F" ] && python3 "$HERE/profile.py" "$F" "$(echo "$FPS * 20" | bc)" > "$SHOTS/profile.txt" 2>&1; head -150 "$SHOTS/profile.txt"; [ -n "$F" ] && gzip -c "$F" > "$SHOTS/run.speedscope.json.gz"
-    fi
+    # Where the time goes: CLIENT_TRACE=run while the practice player runs around (STANDIN_RUN=seconds,
+    # STANDIN_FIGHT=1 for a crowded fight), CLIENT_TRACE=world while it makes a world, or run,world.
+    case "${CLIENT_TRACE:-}" in *world*) [ -z "${TRACED_WORLD:-}" ] && grep -q "\[play\] making a" "$W/client.out" && { TRACED_WORLD=1; trace world 200; } ;; esac
+    case "${CLIENT_TRACE:-}" in *run*|1) [ -z "${TRACED:-}" ] && grep -q "\[play\] running" "$W/client.out" && { TRACED=1; sleep 8; trace run 24; } ;; esac
     # "Continue" on the message about the missing sound device, then "OK" on tModLoader's welcome;
     # also shows that clicks arrive.
     if [ $i -ge 3 ] && tail -n 3 "$W/client.out" | grep -q "menu 888"; then

@@ -432,6 +432,7 @@ public static class AutoPlay
             case 97:                                                    // up and down the country, to measure
                 Axis(0, t % 12 < 6 ? 1 : -1); Axis(4, t % 1.5 > 1 ? 1 : -1);
                 Main.dayTime = true; Main.time = 20000;
+                if (Environment.GetEnvironmentVariable("STANDIN_FIGHT") == "1") Fight(t, say);
                 if (now < runUntil) return;
                 Axis(0, 0); Axis(4, -1);
                 say("[play] finished");
@@ -487,6 +488,30 @@ public static class AutoPlay
     private static int at;
     private static double next;
     private static string kept = "";
+    // A crowded fight, to measure: one of Calamity's big bosses at a time, 25 smaller enemies, a gun.
+    private static void Fight(double t, Action<string> say)
+    {
+        Player p = Main.LocalPlayer;
+        p.immune = true; p.immuneTime = 60;
+        p.statLife = p.statLifeMax2;
+        if (p.inventory[0].type != 98)
+        {
+            p.inventory[0].SetDefaults(98);                             // Minishark
+            p.inventory[54].SetDefaults(97); p.inventory[54].stack = 9999;
+            p.selectedItem = 0;
+        }
+        Axis(5, 1); Axis(2, 0.7f);
+        if (t < next) return;
+        next = t + 12;
+        foreach (NPC n in Main.npc) if (n.active && !n.townNPC) n.active = false;
+        string[] big = { "SupremeCalamitas", "DevourerofGodsHead", "Providence", "Yharon", "AstrumDeusHead" };
+        int kind = ModLoader.TryGetMod("CalamityMod", out Mod? mod) && mod.TryFind(big[at++ % big.Length], out ModNPC? boss) ? boss!.Type : 262;
+        int who = NPC.NewNPC(new Terraria.DataStructures.EntitySource_WorldEvent(), (int)p.Center.X + 300, (int)p.Center.Y - 200, kind, Target: p.whoAmI);
+        for (int i = 0; i < 25; i++)
+            NPC.NewNPC(new Terraria.DataStructures.EntitySource_WorldEvent(), (int)p.Center.X - 600 + i * 50, (int)p.Center.Y - 100, i % 3 == 0 ? 6 : i % 3 == 1 ? 3 : 2);
+        say($"[play] fight: {(who < Main.maxNPCs ? Main.npc[who].FullName : "none")}, {Main.npc.Count(n => n.active)} enemies, {Main.projectile.Count(q => q.active)} shots");
+    }
+
     private static void Tour(double now, double t, Action<string> say)
     {
         Player p = Main.LocalPlayer;

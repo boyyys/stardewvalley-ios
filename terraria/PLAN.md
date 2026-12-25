@@ -178,7 +178,8 @@ that a phone's graphics chip does, running up and down the country:
 - The controller hints at the bottom, laid out again each frame, are off.
 - `Host/Pace.cs` writes a line every 10 s to console.txt: frames a second, the slowest frame, what
   drawing and each step cost.
-- `CLIENT_TRACE=1 STANDIN_RUN=70` as `kit` of `client-mods` makes a profile (`run.speedscope.json.gz`).
+- `CLIENT_TRACE=run STANDIN_RUN=70` as `kit` of `client-mods` makes a profile (`run.speedscope.json.gz`); with
+  `STANDIN_FIGHT=1` in a crowded fight, with `CLIENT_TRACE=world` while a world is made.
 
 ### Memory
 
