@@ -40,6 +40,18 @@ if [ -n "${CLIENT_HEAP:-}" ]; then
 fi
 for i in $(seq 1 $((SECONDS_MAX / 10))); do
     sleep 10
+    # Where the time goes while the practice player runs around (STANDIN_RUN=seconds).
+    if [ -n "${CLIENT_TRACE:-}" ] && [ -z "${TRACED:-}" ] && grep -q "\[play\] running" "$W/client.out"; then
+        TRACED=1; export PATH="$PATH:$HOME/.dotnet/tools"
+        dotnet tool install -g dotnet-trace 2>&1 | tail -1
+        A=$(grep -o "frame [0-9]*, menu" "$W/client.out" | tail -1 | tr -dc 0-9)
+        (cd "$W" && DISPLAY= dotnet-trace collect -p $PID --duration 00:00:20 --profile dotnet-sampled-thread-time --format Speedscope -o "$W/run.nettrace" 2>&1 | tail -3 ||
+         dotnet-trace collect -p $PID --duration 00:00:20 --providers Microsoft-DotNETCore-SampleProfiler --format Speedscope -o "$W/run.nettrace" 2>&1 | tail -3)
+        ls "$W" | grep -i "nettrace\|speedscope"
+        F=$(ls "$W"/run*.speedscope.json 2>/dev/null | head -1)
+        FPS=$(grep "in menu False" "$W/client.out" | tail -3 | grep -o "[0-9]* fps" | tr -dc '0-9\n' | awk '{s+=$1} END {print s/NR}')
+        [ -n "$F" ] && python3 "$HERE/profile.py" "$F" "$(echo "$FPS * 20" | bc)" > "$SHOTS/profile.txt" 2>&1; head -150 "$SHOTS/profile.txt"
+    fi
     # "Continue" on the message about the missing sound device, then "OK" on tModLoader's welcome;
     # also shows that clicks arrive.
     if [ $i -ge 3 ] && tail -n 3 "$W/client.out" | grep -q "menu 888"; then

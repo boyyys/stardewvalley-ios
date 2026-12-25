@@ -26,6 +26,29 @@ public static class AutoPlay
     private static float startX, farthest, highest, startY;
     private static int startItem;
 
+    private static double runUntil;
+
+    // How dirt that has dirt on all sides is drawn: which part of its picture each block shows. The
+    // middle ones are 1,1 2,1 and 3,1; others have an open side. And what the game offers for later use.
+    private static void Frames(Action<string> say)
+    {
+        var count = new System.Collections.Generic.Dictionary<string, int>();
+        bool Dirt(int x, int y) => Main.tile[x, y].HasTile && Main.tile[x, y].TileType == 0;
+        int cx = Main.spawnTileX, cy = Main.spawnTileY;
+        for (int x = cx - 150; x < cx + 150; x++)
+            for (int y = cy; y < cy + 60; y++)
+                if (Dirt(x, y) && Dirt(x - 1, y) && Dirt(x + 1, y) && Dirt(x, y - 1) && Dirt(x, y + 1))
+                {
+                    string f = $"{Main.tile[x, y].TileFrameX / 18},{Main.tile[x, y].TileFrameY / 18}";
+                    count[f] = count.GetValueOrDefault(f) + 1;
+                }
+        say("[play] dirt inside dirt: " + string.Join("  ", count.OrderByDescending(p => p.Value).Take(8).Select(p => $"{p.Key} x{p.Value}")));
+        const System.Reflection.BindingFlags any = System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic;
+        say("[play] settings: " + string.Join(", ", typeof(Main).GetFields(any).Where(f => f.Name.Contains("AutoReuse") || f.Name.Contains("GamepadDisable") || f.Name.Contains("ThickMouse")).Select(f => $"{f.Name}={f.GetValue(null)}")));
+        say("[play] lock on: " + string.Join(", ", typeof(Terraria.GameInput.LockOnHelper).GetMembers(any).Where(m => m.MemberType != System.Reflection.MemberTypes.Method || !m.Name.StartsWith("get_")).Select(m => m.Name).Distinct()));
+        say("[play] pad: " + string.Join("; ", PlayerInput.CurrentProfile.InputModes[InputMode.XBoxGamepad].KeyStatus.Where(k => k.Value.Count > 0).Select(k => k.Key + "=" + string.Join("+", k.Value))));
+    }
+
     // How long the parts of drawing take that run for every tile and that Calamity changes.
     private static void Speed(Action<string> say)
     {
@@ -193,6 +216,14 @@ public static class AutoPlay
             case 5:
                 if (t < 8) return;                                      // let the player land
                 Speed(say);
+                Frames(say);
+                if (int.TryParse(Environment.GetEnvironmentVariable("STANDIN_RUN"), out int seconds) && seconds > 0)
+                {
+                    say("[play] running");
+                    runUntil = now + seconds;
+                    stage = 97; since = now;
+                    return;
+                }
                 startX = farthest = Main.LocalPlayer.position.X; startY = highest = Main.LocalPlayer.position.Y;
                 startItem = Main.LocalPlayer.selectedItem;
                 Axis(0, 1);                                             // left stick: right
@@ -288,6 +319,14 @@ public static class AutoPlay
                 else
                     stage = 19;
                 Next(now);
+                return;
+            case 97:                                                    // up and down the country, to measure
+                Axis(0, t % 12 < 6 ? 1 : -1); Axis(4, t % 1.5 > 1 ? 1 : -1);
+                Main.dayTime = true; Main.time = 20000;
+                if (now < runUntil) return;
+                Axis(0, 0); Axis(4, -1);
+                say("[play] finished");
+                stage = 98;
                 return;
             default:
                 if (stage >= 20 && stage < 30) Tour(now, t, say);
