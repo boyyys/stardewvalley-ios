@@ -23,7 +23,7 @@ on:
     inputs:
       what:
         type: choice
-        options: [phonetest, audit, client, client-mods, client-mods-late, client-mods-heap, app, app-mods]
+        options: [phonetest, audit, client, client-mods, client-mods-late, client-mods-heap, app, app-mods, look]
         default: phonetest
       mac:
         description: Kind of Mac for the app (GitHub is often out of one or the other)
@@ -178,7 +178,7 @@ jobs:
           P
 
   client-get-mods:
-    if: startsWith(inputs.what, 'client-mods') || inputs.what == 'app-mods' || (inputs.what == 'app' && inputs.part == 'test-mods')
+    if: startsWith(inputs.what, 'client-mods') || inputs.what == 'app-mods' || inputs.what == 'look' || (inputs.what == 'app' && inputs.part == 'test-mods')
     runs-on: ubuntu-latest      # Steam's download tool only runs on Intel
     timeout-minutes: 20
     steps:
@@ -285,6 +285,39 @@ jobs:
           name: client-pictures
           path: out-client/
           retention-days: 7
+
+  # Shows how a part of a mod works, to find out why it behaves differently on Mono. "kit" names the
+  # classes, separated by commas.
+  look:
+    needs: client-get-mods
+    if: ${{ always() && inputs.what == 'look' && needs.client-get-mods.result == 'success' }}
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            8.0.x
+            9.0.x
+            10.0.x
+      - uses: actions/download-artifact@v4
+        with:
+          name: client-mods
+          path: mods
+      - name: Look
+        env:
+          TYPES: ${{ inputs.kit }}
+        run: |
+          dotnet tool install -g ilspycmd | tail -1; export PATH="$PATH:$HOME/.dotnet/tools" DOTNET_ROLL_FORWARD=Major
+          python3 terraria-scout/untmod.py "$(find mods -name CalamityMod.tmod | head -1)" CalamityMod.dll CalamityMod.dll
+          mkdir look; ilspycmd -l c CalamityMod.dll | grep -i "TileFram\|TileBlend\|MergeableTile\|TilePinger\|GeneralDrawLayer\|PrimitivePixel" | tee look/classes.txt | head -40
+          for t in ${TYPES//,/ }; do ilspycmd -t "$t" CalamityMod.dll > "look/$t.cs" 2>&1 || true; ilspycmd -il -t "$t" CalamityMod.dll > "look/$t.il" 2>&1 || true; wc -l "look/$t.cs"; done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: look
+          path: look/
+          retention-days: 1
 
   phonetest-desktop:
     if: inputs.what == 'phonetest'
