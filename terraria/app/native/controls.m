@@ -105,17 +105,23 @@ static float g_pinch = 1;
 
 // ---- aiming and hitting ----------------------------------------------------------------------------
 // The right stick aims and hits. The hit button only hits: in the direction the player walks, or at
-// the target while the game's lock-on is active, which then does the aiming.
-static BOOL g_stick, g_hit, g_locked;
+// the target while the game's lock-on is active, which then does the aiming, or at the cross while
+// that is moved by hand (smart cursor off). With the cross and a tool or a block in hand, a gentle push
+// of the stick only moves the cross, to pick the block; all the way also digs or places.
+static BOOL g_stick, g_hit, g_locked, g_manual, g_blocks;
 static CGFloat g_aim_x, g_aim_y, g_facing = 1;
+static BOOL stick_hits(void) { return g_stick && (!g_manual || !g_blocks || hypot(g_aim_x, g_aim_y) > 0.75); }
 static void aim(void) {
-    BOOL ahead = g_hit && !g_stick && !g_locked;
+    BOOL ahead = g_hit && !g_stick && !g_locked && !g_manual;
     set_axis(AXIS_RIGHT_X, g_stick ? g_aim_x : ahead ? g_facing * 0.7 : 0);
     set_axis(AXIS_RIGHT_Y, g_stick ? g_aim_y : 0);
-    set_axis(AXIS_RIGHT_TRIGGER, g_stick || g_hit ? 1 : -1);
+    set_axis(AXIS_RIGHT_TRIGGER, stick_hits() || g_hit ? 1 : -1);
 }
-// 1: the right stick is held, 2: the hit button is. Host/GameActions.cs keeps every weapon swinging.
-int app_hitting(void) { return (g_stick ? 1 : 0) | (g_hit ? 2 : 0); }
+// 1: the right stick hits, 2: the hit button does. Host/GameActions.cs keeps every weapon swinging.
+int app_hitting(void) { return (stick_hits() ? 1 : 0) | (g_hit ? 2 : 0); }
+
+// The practice player's thumb on the right stick (terraria-scout/client/AutoPlay.cs).
+void app_test_stick(float x, float y, int held) { g_stick = held; g_aim_x = x; g_aim_y = y; aim(); }
 
 // ---- a finger that rests is a right click ----------------------------------------------------------
 // In the inventory only: opens bags, splits stacks, puts equipment on. So there a tap has to click
@@ -188,7 +194,8 @@ unsigned app_mouse(int *x, int *y) {
     self.closes = NO;
     return self;
 }
-// Shows a cross while its window is open.
+// Shows its second icon: a cross to close while its window is open, or the one given here.
+- (void)second:(const char *const *)icon pixel:(CGFloat)pixel { _close.image = icon_view(icon, pixel).image; }
 - (void)setCloses:(BOOL)closes { _icon.hidden = closes; _close.hidden = !closes; }
 - (BOOL)lit { return !_glow.hidden; }
 - (void)setLit:(BOOL)lit { _glow.hidden = !lit; }
@@ -279,6 +286,7 @@ CGFloat app_inset(void) {
 @property (nonatomic) int state;   // see app_frame
 @property (nonatomic) BOOL typing; // see app_typing
 - (void)setLocked:(BOOL)locked;
+- (void)setManual:(BOOL)manual;
 @end
 
 @implementation ControlsView {
@@ -296,6 +304,7 @@ CGFloat app_inset(void) {
     _hook = [[PadButton alloc] initWithIcon:ICON_HOOK button:PAD_B diameter:58 pixel:2.25];
     _mount = [[PadButton alloc] initWithIcon:ICON_RIDE button:PAD_A diameter:48 pixel:2];
     _smart = [[PadButton alloc] initWithIcon:ICON_SMART button:PAD_LEFT_STICK diameter:48 pixel:2];
+    [_smart second:ICON_BY_HAND pixel:2];
     _hit = [[PadButton alloc] initWithIcon:ICON_HIT button:DO_HIT diameter:66 pixel:2.6];
     _lock = [[PadButton alloc] initWithIcon:ICON_LOCK button:PAD_X diameter:48 pixel:2];
     _bag = [[PadButton alloc] initWithIcon:ICON_BAG button:ACTION + DO_BAG diameter:46 pixel:2];
@@ -356,6 +365,7 @@ CGFloat app_inset(void) {
     [self setNeedsLayout];
 }
 - (void)setLocked:(BOOL)locked { _lock.lit = locked; }
+- (void)setManual:(BOOL)manual { _smart.closes = manual; }
 - (void)setTyping:(BOOL)typing {
     if (_typing != typing)
         [self show:@[_keyboard] when:typing];
@@ -399,7 +409,8 @@ int app_inset_lines(int height) {
 }
 
 // playing: 0 menus, 1 in the world, 2 the inventory or another window is open, 3 the full map is open
-// flags: 1 the inventory is open, 2 the game's lock-on is active
+// flags: 1 the inventory is open, 2 the game's lock-on is active, 4 the cross is moved by hand (no smart
+// cursor), 8 a tool or a block is in hand
 static ControlsView *controls;
 void app_frame(int playing, int flags) {
     if (!controls) {
@@ -424,9 +435,11 @@ void app_frame(int playing, int flags) {
     }
     controls.state = g_pad ? playing : 0;
     g_rest_is_right = playing == 2 && (flags & 1);
-    if (g_locked != ((flags & 2) != 0)) {
-        g_locked = !g_locked;
-        [controls setLocked:g_locked];
+    BOOL locked = (flags & 2) != 0, manual = (flags & 4) != 0, blocks = (flags & 8) != 0;
+    if (g_locked != locked || g_manual != manual || g_blocks != blocks) {
+        g_locked = locked; g_manual = manual; g_blocks = blocks;
+        [controls setLocked:locked];
+        [controls setManual:manual];
         aim();
     }
 }

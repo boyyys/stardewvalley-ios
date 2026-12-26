@@ -471,6 +471,7 @@ public static class AutoPlay
                 return;
             }
             case 18:
+                if (OperatingSystem.IsIOS() && Stick(t, say)) return;
                 if (Environment.GetEnvironmentVariable("STANDIN_SOAK") != "1")
                     say("[play] finished");
                 else
@@ -503,7 +504,7 @@ public static class AutoPlay
     // gun, a pickaxe and a block in hand, with smart cursor off and on, and tells where the pointer is
     // from the player, which way the player faces and what is chosen.
     private static readonly (int Item, int Ammo)[] aimed = { (3507, 0), (4, 0), (39, 40), (98, 97), (3509, 0), (2, 0) };
-    private static readonly (string Name, float X, float Y)[] ways = { ("right", 0.9f, 0), ("left", -0.9f, 0), ("up left", -0.6f, -0.7f), ("down", 0, 0.9f), ("let go", 0, 0) };
+    private static readonly (string Name, float X, float Y, float Walk)[] ways = { ("right", 0.9f, 0, 0), ("left", -0.9f, 0, 0), ("right, walking left", 0.9f, 0, -0.6f), ("left, walking right", -0.9f, 0, 0.6f), ("down", 0, 0.9f, 0), ("let go", 0, 0, 0) };
     private static int aimStep = -1, aimLook;
     private static double aimSince;
     private static string aimLine = "";
@@ -542,14 +543,14 @@ public static class AutoPlay
             if (aimed[item].Ammo > 0) { p.inventory[54].SetDefaults(aimed[item].Ammo); p.inventory[54].stack = 999; }
             p.selectedItem = 0;
         }
-        (string name, float x, float y) = ways[way];
-        Axis(2, x); Axis(3, y); Axis(5, name == "let go" ? -1 : 1);
+        (string name, float x, float y, float walk) = ways[way];
+        Axis(0, walk); Axis(2, x); Axis(3, y); Axis(5, name == "let go" ? -1 : 1);
         KeepHitting(name == "let go" ? 0 : 1);
         if (aimLine == "") aimLine = $"[play] aim {(round == 0 ? "before" : "after")} the press, {p.inventory[0].Name}, {name}:";
         double[] looks = { 0.1, 0.4, 0.9, 1.5 };
         if (since < looks[aimLook]) return true;
         var from = Main.MouseScreen - (p.Center - Main.screenPosition);
-        aimLine += $"  {from.X:0},{from.Y:0} faces {(p.direction > 0 ? "right" : "left")} swing {p.itemAnimation}/{p.itemAnimationMax} block {Player.tileTargetX - (int)(p.Center.X / 16)},{Player.tileTargetY - (int)(p.Center.Y / 16)};";
+        aimLine += $"  {from.X:0},{from.Y:0} faces {(p.direction > 0 ? "right" : "left")} swing {p.itemAnimation}/{p.itemAnimationMax} block {Player.tileTargetX - (int)(p.Center.X / 16)},{Player.tileTargetY - (int)(p.Center.Y / 16)}{(Main.SmartCursorIsUsed ? " smart" : "")}{(Main.SmartCursorShowing ? $" picks {Main.SmartCursorX - (int)(p.Center.X / 16)},{Main.SmartCursorY - (int)(p.Center.Y / 16)}" : "")}{(Hidden() ? "" : " pointer")};";
         if (++aimLook < looks.Length) return true;
         say(aimLine);
         (aimLine, aimLook, aimSince) = ("", 0, t);
@@ -748,6 +749,46 @@ public static class AutoPlay
 #else
         Type.GetType("GameActions, TerrariaHost")!.GetMethod("KeepHitting")!.Invoke(null, new object[] { now });
 #endif
+    }
+
+    private static bool Hidden() =>
+#if WITH_INSET
+        GameActions.HidePointer();
+#else
+        (bool)Type.GetType("GameActions, TerrariaHost")!.GetMethod("HidePointer")!.Invoke(null, null)!;
+#endif
+
+    // The app's own right stick: aims, turns the player, and with the cross and a pickaxe a gentle push
+    // only moves the cross. Each part takes some frames as well as some time.
+    [DllImport("libcoreclr")] private static extern void app_test_stick(float x, float y, int held);
+    private static readonly (string Name, float X, float Y, bool Press)[] pushes =
+        { ("circle, right", 0.9f, 0, false), ("circle, left", -0.9f, 0, false), ("", 0, 0, true), ("cross, gently right", 0.5f, 0, false), ("cross, all the way right", 1, 0, false), ("", 0, 0, true) };
+    private static int push, pushFrames, pushSwings, pushLast;
+    private static double pushSince = -1;
+    private static float pushFrom;
+    private static bool Stick(double t, Action<string> say)
+    {
+        if (push >= pushes.Length)
+            return false;
+        Player p = Main.LocalPlayer;
+        (string name, float x, float y, bool press) = pushes[push];
+        float at = Main.mouseX + Main.screenPosition.X - p.Center.X;
+        if (pushSince < 0)
+        {
+            (pushSince, pushFrames, pushSwings, pushFrom) = (t, 0, 0, at);
+            if (push == 0) { p.inventory[0].SetDefaults(3509); p.selectedItem = 0; }
+        }
+        pushFrames++;
+        if (press) Button(7, t - pushSince < 0.7 || pushFrames < 3);
+        app_test_stick(x, y, press ? 0 : 1);
+        if (p.itemAnimation > pushLast) pushSwings++;
+        pushLast = p.itemAnimation;
+        if (t - pushSince < (press ? 2 : 3) || pushFrames < 8) return true;
+        if (!press)
+            say($"[play] stick, {name}: faces {(p.direction > 0 ? "right" : "left")}, pointer from {pushFrom:0} to {at:0}, {(Hidden() ? "hidden" : "shown")}, {pushSwings} swings, smart cursor {Main.SmartCursorIsUsed}");
+        app_test_stick(0, 0, 0);
+        push++; pushSince = -1;
+        return true;
     }
 
     private static void Button(int button, bool down) => SDL_JoystickSetVirtualButton(pad, button, (byte)(down ? 1 : 0));

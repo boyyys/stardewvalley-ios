@@ -63,11 +63,8 @@ public static class TerrariaHost
             return;
         Keyboard((pressed & 64) != 0);
         pressed = 0;
-        inMenu ??= Flag("gameMenu");
-        map ??= Flag("mapFullscreen");
-        windows ??= new[] { Flag("playerInventory"), Flag("ingameOptionsWindow"), Flag("inFancyUI"), Flag("drawingPlayerChat") };
-        app_frame((bool)inMenu.GetValue(null)! ? 0 : (bool)map.GetValue(null)! ? 3 : Array.Exists(windows, w => (bool)w.GetValue(null)!) ? 2 : 1,
-            ((bool)windows[0].GetValue(null)! ? 1 : 0) | (GameActions.LockedOn() ? 2 : 0));
+        app_frame(GameActions.State(), (GameActions.BagOpen() ? 1 : 0) | (GameActions.LockedOn() ? 2 : 0)
+            | (GameActions.Manual() ? 4 : 0) | (GameActions.ForBlocks() ? 8 : 0));
     }
 
     // The player went to another app or locked the phone. Drawing has to stop there, and iOS may close
@@ -117,7 +114,6 @@ public static class TerrariaHost
     [DllImport("SDL2")] private static extern void SDL_PauseAudioDevice(uint device, int pause);
 
     private static int margin;
-    private static FieldInfo? map;
     [DllImport("libcoreclr")] private static extern unsafe int app_actions(float* pinch);
     [DllImport("libcoreclr")] private static extern int app_inset_lines(int height);
 
@@ -217,7 +213,6 @@ public static class TerrariaHost
 
     private static int frame;
     private static FieldInfo? inMenu;
-    private static FieldInfo[]? windows;
     private static FieldInfo Flag(string name) => Assembly.GetEntryAssembly()!.GetType("Terraria.Main")!
         .GetField(name, BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static) ?? throw new MissingFieldException(name);
 
