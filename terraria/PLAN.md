@@ -201,6 +201,19 @@ aren't ours: Calamity's `StormWeaverFlashSky.Draw` (one lost frame) and the game
 Desert Scourge comes. The Re-Logic start screen took the window's points for the picture's pixels
 (`TerrariaHost.StartScreen`).
 
+### Aiming (December 26)
+
+He plays Calamity on his iPhone with the kit above: "it's working well". Two wishes from that:
+
+- **The right stick turns the player.** Terraria turns the player only by walking, and in tModLoader a weapon
+  that goes on by itself never lets go, so a held stick kept hitting the first way. Now every swing or
+  shot starts towards the pointer (`GameActions.TurnAtStart`, `TurnWhile`), also while walking the other
+  way. `STANDIN_AIM=1` measures it for six kinds of items, both ways of aiming.
+- **The circle and the cross are back.** Only the mouse's arrow stays hidden. The button shows which one is
+  on: circle, the game's smart cursor (on at each start, as in the game), or cross, moved by hand. With the
+  cross and a tool or block in hand a gentle push only moves it; all the way, or the hit button, also
+  digs or places.
+
 ### Memory
 
 iOS closes the app at about 3.5 GB. Measured on ARM Linux, blank stand-ins for Terraria's own art:
