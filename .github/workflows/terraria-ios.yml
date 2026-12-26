@@ -247,7 +247,7 @@ jobs:
           name: mod-edits
           path: ${{ runner.temp }}/w/edits/
           retention-days: 90
-      - if: inputs.what == 'client-mods-heap'
+      - if: inputs.what == 'client-mods-heap' || contains(inputs.kit, 'ONLY=1')
         run: exit 1      # that was all
       - id: cache
         uses: actions/cache@v4

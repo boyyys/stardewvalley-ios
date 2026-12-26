@@ -283,6 +283,7 @@ public static class AutoPlay
                 return;
             case 5:
                 if (t < 8) return;                                      // let the player land
+                if (Environment.GetEnvironmentVariable("STANDIN_AIM") == "1") { stage = 95; since = now; return; }
                 Speed(say);
                 Frames(say);
                 if (int.TryParse(Environment.GetEnvironmentVariable("STANDIN_RUN"), out int seconds) && seconds > 0)
@@ -476,6 +477,11 @@ public static class AutoPlay
                     stage = 19;
                 Next(now);
                 return;
+            case 95:                                                    // where the right stick aims
+                if (Aim(t, say)) return;
+                say("[play] finished");
+                stage = 98;
+                return;
             case 97:                                                    // up and down the country, to measure
                 Axis(0, t % 12 < 6 ? 1 : -1); Axis(4, t % 1.5 > 1 ? 1 : -1);
                 Main.dayTime = true; Main.time = 20000;
@@ -491,6 +497,64 @@ public static class AutoPlay
                 if (stage >= 20 && stage < 30) Tour(now, t, say);
                 return;
         }
+    }
+
+    // STANDIN_AIM=1: holds the right stick right, left, up to the left and down with a sword, a bow, a
+    // gun, a pickaxe and a block in hand, with smart cursor off and on, and tells where the pointer is
+    // from the player, which way the player faces and what is chosen.
+    private static readonly (int Item, int Ammo)[] aimed = { (3507, 0), (4, 0), (39, 40), (98, 97), (3509, 0), (2, 0) };
+    private static readonly (string Name, float X, float Y)[] ways = { ("right", 0.9f, 0), ("left", -0.9f, 0), ("up left", -0.6f, -0.7f), ("down", 0, 0.9f), ("let go", 0, 0) };
+    private static int aimStep = -1, aimLook;
+    private static double aimSince;
+    private static string aimLine = "";
+    private static bool Aim(double t, Action<string> say)
+    {
+        const BindingFlags any = BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
+        string Named(Type type, params string[] parts) => string.Join(", ",
+            type.GetFields(any).Where(f => parts.Any(p => f.Name.Contains(p)) && (f.FieldType.IsPrimitive || f.FieldType.IsValueType)).Select(f => $"{f.Name}={f.GetValue(null)}")
+            .Concat(type.GetProperties(any).Where(f => parts.Any(p => f.Name.Contains(p)) && f.GetIndexParameters().Length == 0).Select(f => $"{f.Name}()={f.GetValue(null)}")));
+        Player p = Main.LocalPlayer;
+        p.immune = true; p.immuneTime = 60; p.statLife = p.statLifeMax2;
+        Main.dayTime = true; Main.time = 20000;
+        int perItem = ways.Length;
+        if (aimStep < 0)
+        {
+            say("[play] aim, Main: " + Named(typeof(Main), "SmartCursor", "GamepadCursor"));
+            say("[play] aim, PlayerInput: " + Named(typeof(PlayerInput), "Gamepad", "mart", "Cursor"));
+            aimStep = 0; aimSince = t; aimLook = 0;
+        }
+        int round = aimStep / (perItem * aimed.Length), item = aimStep / perItem % aimed.Length, way = aimStep % perItem;
+        if (round > 1)
+            return false;
+        double since = t - aimSince;
+        if (way == 0 && aimLook == 0 && aimLine == "")
+        {
+            if (item == 0)
+            {
+                Button(7, round == 1);                                  // the left stick pressed: smart cursor
+                if (since < 0.5) return true;
+                Button(7, false);
+                if (since < 1) return true;
+                aimSince = t; since = 0;
+                say($"[play] aim, round {round + 1}: " + Named(typeof(Main), "SmartCursor", "GamepadCursor"));
+            }
+            p.inventory[0].SetDefaults(aimed[item].Item); p.inventory[0].stack = Math.Min(p.inventory[0].maxStack, 500);
+            if (aimed[item].Ammo > 0) { p.inventory[54].SetDefaults(aimed[item].Ammo); p.inventory[54].stack = 999; }
+            p.selectedItem = 0;
+        }
+        (string name, float x, float y) = ways[way];
+        Axis(2, x); Axis(3, y); Axis(5, name == "let go" ? -1 : 1);
+        KeepHitting(name == "let go" ? 0 : 1);
+        if (aimLine == "") aimLine = $"[play] aim {(round == 0 ? "before" : "after")} the press, {p.inventory[0].Name}, {name}:";
+        double[] looks = { 0.1, 0.4, 0.9, 1.5 };
+        if (since < looks[aimLook]) return true;
+        var from = Main.MouseScreen - (p.Center - Main.screenPosition);
+        aimLine += $"  {from.X:0},{from.Y:0} faces {(p.direction > 0 ? "right" : "left")} swing {p.itemAnimation}/{p.itemAnimationMax} block {Player.tileTargetX - (int)(p.Center.X / 16)},{Player.tileTargetY - (int)(p.Center.Y / 16)};";
+        if (++aimLook < looks.Length) return true;
+        say(aimLine);
+        (aimLine, aimLook, aimSince) = ("", 0, t);
+        aimStep++;
+        return true;
     }
 
     // STANDIN_WORLDS=small:1,medium:2,large:3 (size:seed) only makes these worlds, one after the other,
