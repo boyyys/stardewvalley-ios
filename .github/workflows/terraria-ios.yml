@@ -325,8 +325,8 @@ jobs:
             rm -rf "$W/save/Worlds" "$W/save/Players"
             compile=1
             case "$step" in
-              jit*) export MONO_ENV_OPTIONS=--hybrid-aot TERRARIA_TEST_DUALMAP=${step#jit}; compile=;;
-              purejit*) export TERRARIA_TEST_DUALMAP=${step#purejit}; unset MONO_ENV_OPTIONS; compile=;;
+              jit*) export MONO_ENV_OPTIONS=--hybrid-aot TERRARIA_TEST_DUALMAP=${step#jit} MONO_INLINELIMIT=60 MONO_INLINECOST=120; compile=;;
+              purejit*) export TERRARIA_TEST_DUALMAP=${step#purejit} MONO_INLINELIMIT=60 MONO_INLINECOST=120; unset MONO_ENV_OPTIONS; compile=;;
               interp) export MONO_ENV_OPTIONS=--full-aot-interp; unset TERRARIA_TEST_DUALMAP; compile=;;
               */*) export MONO_INLINELIMIT=${step%/*} MONO_INLINECOST=${step#*/};;
               *) dotnet "$W/tmlpatch/tmlpatch.dll" "$W/tml/tModLoader.dll" "$W/marked.dll" "$step"
