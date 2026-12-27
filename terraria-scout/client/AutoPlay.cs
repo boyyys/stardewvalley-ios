@@ -484,14 +484,14 @@ public static class AutoPlay
             case 18:
                 if (OperatingSystem.IsIOS() && Stick(t, say)) return;
                 if (Environment.GetEnvironmentVariable("STANDIN_SOAK") != "1")
-                    say("[play] finished");
+                    { Engine(say); say("[play] finished"); }
                 else
                     stage = 19;
                 Next(now);
                 return;
             case 95:                                                    // where the right stick aims
                 if (Aim(t, say)) return;
-                say("[play] finished");
+                { Engine(say); say("[play] finished"); }
                 stage = 98;
                 return;
             case 97:                                                    // up and down the country, to measure
@@ -502,7 +502,7 @@ public static class AutoPlay
                 Axis(0, 0); Axis(4, -1);
                 Paint(say);
                 Speed(say);
-                say("[play] finished");
+                { Engine(say); say("[play] finished"); }
                 stage = 98;
                 return;
             default:
@@ -590,7 +590,7 @@ public static class AutoPlay
         if (++worldsMade >= wantedWorlds.Length)
         {
             say($"[play] {worldsGood} of {wantedWorlds.Length} worlds made");
-            say("[play] finished");
+            { Engine(say); say("[play] finished"); }
             stage = 98;
             return true;
         }
@@ -734,7 +734,7 @@ public static class AutoPlay
                 return;
             case 28:
                 if (t < 30) return;
-                say("[play] finished");
+                { Engine(say); say("[play] finished"); }
                 stage = 98;
                 return;
         }
