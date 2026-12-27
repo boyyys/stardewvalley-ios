@@ -289,8 +289,12 @@ CGFloat app_inset(void) {
 - (void)setManual:(BOOL)manual;
 @end
 
+extern int app_jit_on(void);        // jit.m
+extern NSString *app_jit_why(void);
+
 @implementation ControlsView {
     NSArray<UIView *> *_playing, *_onMap;
+    UILabel *_engine;
     PadStick *_move, *_aim;
     PadButton *_jump, *_bag, *_map, *_hook, *_mount, *_previous, *_next, *_smart, *_heal, *_mana, *_buff, *_zoomIn, *_zoomOut, *_keyboard, *_hit, *_lock;
 }
@@ -323,6 +327,23 @@ CGFloat app_inset(void) {
     _onMap = @[_zoomIn, _zoomOut];
     for (UIView *v in [[_playing arrayByAddingObjectsFromArray:_onMap] arrayByAddingObjectsFromArray:@[_bag, _map]])
         [self addSubview:v];
+    // In the menus: which mode is running.
+    _engine = [[UILabel alloc] initWithFrame:CGRectZero];
+    _engine.userInteractionEnabled = NO;
+    _engine.numberOfLines = 0;
+    NSString *off = app_jit_why().length ? [@"\n" stringByAppendingString:app_jit_why()] : @"";
+    NSMutableAttributedString *text = [[NSMutableAttributedString alloc]
+        initWithString:app_jit_on() ? @"\u25CF Engine: JIT" : [@"\u25CF Engine: normal, JIT off" stringByAppendingString:off]
+        attributes:@{ NSFontAttributeName: [UIFont monospacedSystemFontOfSize:13 weight:UIFontWeightBold], NSForegroundColorAttributeName: UIColor.whiteColor }];
+    [text addAttribute:NSForegroundColorAttributeName value:app_jit_on() ? UIColor.systemGreenColor : UIColor.systemOrangeColor range:NSMakeRange(0, 1)];
+    if (off.length)
+        [text addAttribute:NSFontAttributeName value:[UIFont systemFontOfSize:11] range:NSMakeRange(text.length - off.length, off.length)];
+    _engine.attributedText = text;
+    _engine.layer.shadowOpacity = 1;
+    _engine.layer.shadowRadius = 1.5;
+    _engine.layer.shadowOffset = CGSizeZero;
+    [_engine sizeToFit];
+    [self addSubview:_engine];
     _state = -1;
     self.state = 0;
     return self;
@@ -351,6 +372,7 @@ CGFloat app_inset(void) {
     _bag.center = CGPointMake(inset + (_state == 2 ? 600 : 463) * pt + 34, 34);
     _keyboard.center = CGPointMake(r - 26, 40);
     _map.center = CGPointMake(w - inset - 292 * pt - 32, 90 * pt + 24);
+    _engine.frame = CGRectMake(MAX(l, 20), 14, _engine.bounds.size.width, _engine.bounds.size.height);
 }
 - (void)setState:(int)state {
     if (_state == state)
@@ -362,6 +384,7 @@ CGFloat app_inset(void) {
     [self show:@[_map] when:state == 1 || state == 3];
     _bag.closes = state == 2;
     _map.closes = state == 3;
+    _engine.hidden = state != 0;
     [self setNeedsLayout];
 }
 - (void)setLocked:(BOOL)locked { _lock.lit = locked; }

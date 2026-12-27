@@ -1,6 +1,6 @@
 // The iPhone app around tModLoader: SDL2 provides the window, touch and sound, the patched Mono
-// runs the game's .NET code (precompiled code from Frameworks/ + interpreter, nothing is compiled
-// at run time), and TerrariaHost.dll starts the game.
+// runs the game's .NET code (precompiled code from Frameworks/ + interpreter, or + JIT when StikDebug
+// allows it, see jit.m), and TerrariaHost.dll starts the game.
 //
 // In the app: dotnet/ all .NET assemblies, game/Content tModLoader's own content,
 // game/Terraria the owner's Terraria (Content and program file), added by pack.py.
@@ -30,6 +30,7 @@ static NSString *g_logs, *g_saves, *g_run;
 extern short app_pad_axis(void *controller, int axis);              // controls.m
 extern unsigned char app_pad_button(void *controller, int button);
 extern unsigned app_mouse(int *x, int *y);
+extern int app_jit_start(void);                                     // jit.m
 
 static const void *pinvoke_override(const char *library, const char *name) {
     static const char *linked[] = { "SDL2", "FNA3D", "FAudio", "libtheorafile", "libcoreclr", "libSystem.Native",
@@ -247,7 +248,13 @@ static int game_main(int argc, char *argv[]) {
             strdup([g_run stringByAppendingString:@"/"].UTF8String), APP_RID, strdup(override_ptr), "true", "false", "false", "false" };
         app_register_precompiled();
         register_game_code();
-        mono_jit_set_aot_mode(MONO_AOT_MODE_INTERP);
+        BOOL jit = app_jit_start();
+        if (jit) {
+            // As when the game was precompiled: BUILD_IN in pack.py
+            setenv("MONO_INLINELIMIT", "60", 1);
+            setenv("MONO_INLINECOST", "120", 1);
+        }
+        mono_jit_set_aot_mode(jit ? MONO_AOT_MODE_HYBRID : MONO_AOT_MODE_INTERP);
         int rc = monovm_initialize(sizeof keys / sizeof *keys, keys, values);
         int (*run)(void) = NULL;
         if (!rc)

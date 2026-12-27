@@ -88,6 +88,7 @@ public static class AutoPlay
     [DllImport("libcoreclr")] private static extern void mono_sv_get_jit_arena_stats(out nint used, out nint total, out nint chunks);
     private static void Engine(Action<string> say)
     {
+        if (Type.GetType("Mono.RuntimeStructs") == null) return;            // normal .NET
         mono_sv_get_jit_arena_stats(out nint used, out nint total, out nint chunks);
         say(total == 0 ? "[play] engine: precompiled code + interpreter" : $"[play] engine: JIT, {used / 1048576.0:0.0} of {total / 1048576} MB in use, {chunks} pieces");
     }
