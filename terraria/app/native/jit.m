@@ -116,7 +116,8 @@ static BOOL use(void *runs, void *written, size_t size, const char *how) {
     return YES;
 }
 
-// Memory from the debugger counts as used, all of it, so not more than needed.
+// Memory from the debugger counts as used, all of it, so not more than needed: Calamity takes 13 MB
+// (Stardew, which compiles everything, asks for 124).
 static const size_t sizes[] = { APP_JIT_MB, 32 };
 
 static BOOL with_stikdebug(void) {

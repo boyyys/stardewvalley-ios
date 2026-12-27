@@ -85,7 +85,7 @@ echo "native functions: $(sed -E 's/^(SDL|FNA3D|FAudio|FACT|[A-Za-z0-9]+Native|B
 "${CC[@]}" -O2 -Wno-incompatible-library-redeclaration -c "$W/syms.c" -o "$W/syms.o"
 "${CC[@]}" -O2 -fobjc-arc -Wall -DAPP_RID="\"$OS-$ARCH\"" -I"$NATIVE/include/mono-2.0" -c "$HERE/native/main.m" -o "$W/main.o"
 "${CC[@]}" -O2 -fobjc-arc -Wall -Wno-deprecated-declarations -c "$HERE/native/controls.m" -o "$W/controls.o"
-"${CC[@]}" -O2 -fobjc-arc -Wall -DAPP_JIT_MB=96 -c "$HERE/native/jit.m" -o "$W/jit.o"
+"${CC[@]}" -O2 -fobjc-arc -Wall -DAPP_JIT_MB=48 -c "$HERE/native/jit.m" -o "$W/jit.o"
 EXTRA=(); for f in "$NATIVE"/libbrotli*.a "$NATIVE"/libz.a; do [ -f "$f" ] && EXTRA+=("$f"); done
 "${CC[@]}" -o "$APP/ModLoaderApp" "$W/main.o" "$W/controls.o" "$W/jit.o" "$W/syms.o" "$W"/aot/*.o \
     "$MONO/lib/libmonosgen-2.0.a" "$MONO/lib/libmono-component-marshal-ilgen-static.a" \

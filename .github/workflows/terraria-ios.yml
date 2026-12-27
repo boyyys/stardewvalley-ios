@@ -312,6 +312,8 @@ jobs:
           export MONO_ENV_OPTIONS=--full-aot-interp MONOMOD_DMDType=dynamicmethod TERRARIA_AOT_MODS="$W/modsaot" STANDIN_PLAY=1 CLIENT_LINES=150 STANDIN_INSET=79
           for s in $EXTRA; do export "$s"; done
           rm -rf "$W/save/Worlds" "$W/save/Players"      # from the run on normal .NET
+          # JIT=<MB>: with the JIT from the start, see "jit<MB>" below
+          if [ -n "${JIT:-}" ]; then export MONO_ENV_OPTIONS=--hybrid-aot TERRARIA_TEST_DUALMAP=$JIT MONO_INLINELIMIT=60 MONO_INLINECOST=120; fi
           if [ "${{ inputs.what }}" = client-mods-late ]; then echo '[]' > "$W/save/Mods/enabled.json"; export STANDIN_LATE_MODS=1; fi
           bash terraria-scout/client/run_client.sh "$W" "$W/dotnet-mono/dotnet" ${PLAY_LIMIT:-${{ startsWith(inputs.what, 'client-mods') && 900 || 600 }}} out-client/2-iphone-way
           # AB=<step>,<step>...: again on the same machine, each time with one more change, to compare:
