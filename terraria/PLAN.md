@@ -214,6 +214,33 @@ He plays Calamity on his iPhone with the kit above: "it's working well". Two wis
   cross and a tool or block in hand a gentle push only moves it; all the way, or the hit button, also
   digs or places.
 
+### JIT mode (December 26)
+
+Opened with StikDebug and its script universal.js, the app gets memory that may hold code
+(`native/jit.m`, taken over from Stardew's `native/bridge.m`), gives it to Mono and sends StikDebug away.
+Opened normally, or when anything about that fails, everything is as before. The menu shows
+"Engine: JIT" (green) or "Engine: normal, JIT off" (orange, with the reason), console.txt too.
+
+- **The precompiled code stays in use; the JIT replaces only the interpreter** (Mono's hybrid mode).
+  Stardew compiles everything. Compared on one ARM Linux machine with Calamity:
+
+  | | Interpreter | JIT beside precompiled code | JIT for everything |
+  |---|---|---|---|
+  | Game's own work a frame, running around, ms (middle value) | 15.6 | 14.3 | 14.6 |
+  | The same in a fight with 28 enemies | 31 | 22 | 24 |
+  | Making a medium world, s | 141 | 136 | 154 |
+  | Code made while running, MB | - | 13 | 54-62 |
+
+- A hooked method is never precompiled (`interp:`), so the JIT compiles it and hooks write a jump at its
+  start. A method that has precompiled code can't be hooked, in either mode.
+- The JIT may build the game's small methods into others (Stardew's may not), but never MonoMod's own
+  placeholders: with the app's limits of 60/120 it did, and the game stopped at the start.
+- Mods' classes start late with the JIT, too (dirt!).
+- Tests: `AB=jit48,purejit124` compares, `JIT=48` runs `client-mods` with the JIT from the start, both in a
+  region mapped twice as on the iPhone (one view runs, one is written). The tour of all bosses, places
+  and items passes, 13.2 of 48 MB used. `JIT=1` as `kit` of `app`, `test-mods` does it in a simulated
+  iPhone, on Apple-chip Macs only. **None was free, so on Apple's system it is untested.**
+
 ### Memory
 
 iOS closes the app at about 3.5 GB. Measured on ARM Linux, blank stand-ins for Terraria's own art:
