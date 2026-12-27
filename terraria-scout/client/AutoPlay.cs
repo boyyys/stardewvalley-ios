@@ -84,6 +84,14 @@ public static class AutoPlay
         }
     }
 
+    // With the JIT: how much of its region is in use (native/jit.m).
+    [DllImport("libcoreclr")] private static extern void mono_sv_get_jit_arena_stats(out nint used, out nint total, out nint chunks);
+    private static void Engine(Action<string> say)
+    {
+        mono_sv_get_jit_arena_stats(out nint used, out nint total, out nint chunks);
+        say(total == 0 ? "[play] engine: precompiled code + interpreter" : $"[play] engine: JIT, {used / 1048576.0:0.0} of {total / 1048576} MB in use, {chunks} pieces");
+    }
+
     // The game keeps a painted copy of the picture of each kind of block it has drawn. How many are
     // there, how large, and how many are "painted" with no paint at all?
     private static void Paint(Action<string> say)
@@ -127,6 +135,7 @@ public static class AutoPlay
             GC.Collect(0);
             small += watch.Elapsed.TotalMilliseconds / 6;
         }
+        Engine(say);
         say($"[play] a short cleanup takes {small:0.0} ms; {GC.CollectionCount(0)} so far, {GC.CollectionCount(1)} long ones; {Main.instance.TargetElapsedTime.TotalMilliseconds:0.0} ms a step");
         var light = new Terraria.Graphics.Light.TileLightScanner();
         double a = Time(5, () =>
@@ -252,6 +261,7 @@ public static class AutoPlay
                     return;
                 }
                 say($"[play] world made in {t:0} s");
+                Engine(say);
                 Next(now);
                 return;
             case 3:

@@ -257,3 +257,113 @@ edit("src/mono/mono/mini/method-to-ir.c", [
 	}
 	if ((costs >= 0 && costs < cost_limit) || inline_always ||"""),
 ])
+
+# ---- JIT mode ------------------------------------------------------------------------------------
+# With StikDebug attached at the start, an iPhone lets the app make code while it runs
+# (terraria/app/native/jit.m), into one region that patch-mono.ps1 taught Mono to use. The Stardew
+# app then compiles everything that way. Terraria with Calamity has several times as much code, so
+# here the precompiled code stays in use and the JIT does what the interpreter does otherwise
+# ("hybrid" in Mono, --hybrid-aot on the command line).
+
+# Mono takes code compiled with "full" only when it can't compile anything itself. The hybrid mode
+# is made for code compiled with "hybrid", which differs from "full" in nothing but this mark.
+edit("src/mono/mono/mini/aot-runtime.c", [
+    ("""	if (!mono_aot_only && full_aot) {
+""", """	if (!mono_aot_only && full_aot && mono_aot_mode != MONO_AOT_MODE_HYBRID) {
+"""),
+])
+
+edit("src/mono/mono/mini/method-to-ir.c", [
+    # The Stardew app builds none of the game's methods into others, because any of them may be
+    # hooked. Here those that mods hook are marked NoInlining beforehand (tmlpatch interp:).
+    ("""		gboolean allow_inline = FALSE;
+""", """		gboolean allow_inline = TRUE;
+"""),
+    # NoOptimization only means "not in the precompiled code" here (see above).
+    ("""		cfg->disable_inline = (method->iflags & METHOD_IMPL_ATTRIBUTE_NOOPTIMIZATION) || is_jit_optimizer_disabled (method);
+""", """		cfg->disable_inline = (cfg->compile_aot && (method->iflags & METHOD_IMPL_ATTRIBUTE_NOOPTIMIZATION)) || is_jit_optimizer_disabled (method);
+"""),
+    # Mods' classes start at the first use of a static field with the JIT, too (see "The start code
+    # of a class" above), neither when a method that mentions the field is compiled nor before one
+    # of the class's methods is built into another.
+    ("""	if (cfg->compile_aot && mono_class_is_before_field_init (klass) && g_hasenv ("TERRARIA_LAZY_STATICS"))
+		return mono_class_needs_cctor_run (klass, method);
+""", """	if (cfg->compile_aot && mono_class_is_before_field_init (klass) && g_hasenv ("TERRARIA_LAZY_STATICS"))
+		return mono_class_needs_cctor_run (klass, method);
+
+	if (!cfg->compile_aot && mini_class_starts_late (klass))
+		return mono_class_needs_cctor_run (klass, method);
+"""),
+    ("""				if (cfg->compile_aot && !context_used && mono_class_is_before_field_init (klass) && g_hasenv ("TERRARIA_LAZY_STATICS") && mono_class_needs_cctor_run (klass, method))
+""", """				if (!context_used && mono_class_needs_cctor_run (klass, method) &&
+					(cfg->compile_aot ? mono_class_is_before_field_init (klass) && g_hasenv ("TERRARIA_LAZY_STATICS") : mini_class_starts_late (klass)))
+"""),
+    ("""				if (!cfg->compile_aot) {
+					if (!mono_runtime_class_init_full (vtable, error)) {
+						mono_error_cleanup (error);
+						return FALSE;
+""", """				if (!cfg->compile_aot) {
+					if (!m_class_get_runtime_vtable (method->klass) || (mini_class_starts_late (method->klass) && !vtable->initialized))
+						return FALSE;
+					if (!mono_runtime_class_init_full (vtable, error)) {
+						mono_error_cleanup (error);
+						return FALSE;
+"""),
+])
+
+# Precompiled code is part of the signed app and can't be changed, so a method that has some can't
+# be hooked with the JIT either. Say so instead of crashing.
+edit("src/mono/mono/mini/interp/interp.c", [
+    ("""	guint8 *from_addr = (guint8 *)MINI_FTNPTR_TO_ADDR (from_code);
+""", """	guint8 *from_addr = (guint8 *)MINI_FTNPTR_TO_ADDR (from_code);
+	MonoJitInfo *from_ji = mono_jit_info_table_find_internal (from_addr, TRUE, FALSE);
+	if (from_ji && from_ji->from_aot)
+		return -1;
+"""),
+])
+
+# For the tests on ARM Linux: TERRARIA_TEST_DUALMAP=<MB> gives Mono a region like the iPhone's, one
+# view of it that runs but can't be written and one that can be written but doesn't run.
+edit("src/mono/mono/utils/mono-codeman.c", [
+    ("""#if defined(__APPLE__)
+#include <stdio.h>
+#include <mach/mach.h>
+#include <sys/mman.h>
+#endif
+""", """#if defined(__APPLE__)
+#include <stdio.h>
+#include <mach/mach.h>
+#include <sys/mman.h>
+#elif defined(__linux__)
+#include <stdio.h>
+#include <stdlib.h>
+#include <sys/mman.h>
+#include <sys/syscall.h>
+#include <unistd.h>
+#endif
+"""),
+    ("""#if defined(__APPLE__) && defined(__aarch64__)
+	if (!no_exec && !sv_jit_rx_base) {
+""", """#if defined(__linux__) && defined(__aarch64__)
+	const char *test_size = no_exec || sv_jit_rx_base ? NULL : getenv ("TERRARIA_TEST_DUALMAP");
+	if (test_size) {
+		gsize size = (gsize)atoi (test_size) << 20;
+		int fd = (int)syscall (SYS_memfd_create, "jit", 0);
+		void *rx = MAP_FAILED, *rw = MAP_FAILED;
+		if (fd >= 0 && !ftruncate (fd, (off_t)size)) {
+			rx = mmap (NULL, size, PROT_READ | PROT_EXEC, MAP_SHARED, fd, 0);
+			rw = mmap (NULL, size, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
+		}
+		if (rx == MAP_FAILED || rw == MAP_FAILED) {
+			fprintf (stderr, "[terraria] no region for the JIT\\n");
+			abort ();
+		}
+		close (fd);
+		mono_sv_set_jit_arena (rx, rw, size);
+		fprintf (stderr, "[terraria] JIT region of %s MB, runs at %p, written at %p\\n", test_size, rx, rw);
+	}
+#endif
+#if defined(__APPLE__) && defined(__aarch64__)
+	if (!no_exec && !sv_jit_rx_base) {
+"""),
+])
