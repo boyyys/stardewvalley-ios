@@ -23,7 +23,14 @@ WORLD=small; [ -d "$APP/game/Mods" ] && WORLD=medium
 export SIMCTL_CHILD_STANDIN_DIR=auto SIMCTL_CHILD_STANDIN_CLOSE_MESSAGES=1 SIMCTL_CHILD_FNA_GRAPHICS_ENABLE_HIGHDPI=0 \
     SIMCTL_CHILD_STANDIN_PLAY=1 SIMCTL_CHILD_STANDIN_WORLD=$WORLD \
     SIMCTL_CHILD_APP_TEST_INSET=50      # this small phone has no island; as if it had one
-xcrun simctl launch "$DEV" $ID
+# Now and then the simulator doesn't answer at all; then once more, after restarting it.
+for try in 1 2 3; do
+    xcrun simctl launch "$DEV" $ID & LAUNCH=$!
+    for w in $(seq 1 180); do kill -0 $LAUNCH 2>/dev/null || break; sleep 1; done
+    kill -0 $LAUNCH 2>/dev/null || break
+    echo "the simulator doesn't start the app (try $try); app running: $(pgrep -x ModLoaderApp | tr '\n' ' ')"
+    kill $LAUNCH; xcrun simctl shutdown "$DEV"; sleep 10; xcrun simctl boot "$DEV"; xcrun simctl bootstatus "$DEV" -b | tail -1; sleep 20
+done
 SECONDS=0
 while [ $SECONDS -lt "$LIMIT" ]; do
     sleep 10
