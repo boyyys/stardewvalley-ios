@@ -276,8 +276,12 @@ edit("src/mono/mono/mini/aot-runtime.c", [
 edit("src/mono/mono/mini/method-to-ir.c", [
     # The Stardew app builds none of the game's methods into others, because any of them may be
     # hooked. Here those that mods hook are marked NoInlining beforehand (tmlpatch interp:).
+    # Not so what MonoMod makes while the game runs: each of its hooks goes through a tiny method
+    # that only says "should've been detoured!" until it is.
     ("""		gboolean allow_inline = FALSE;
 """, """		gboolean allow_inline = TRUE;
+		if (method->dynamic || method->wrapper_type == MONO_WRAPPER_DYNAMIC_METHOD)
+			return FALSE;
 """),
     # NoOptimization only means "not in the precompiled code" here (see above).
     ("""		cfg->disable_inline = (method->iflags & METHOD_IMPL_ATTRIBUTE_NOOPTIMIZATION) || is_jit_optimizer_disabled (method);
