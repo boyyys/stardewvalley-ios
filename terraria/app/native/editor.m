@@ -82,6 +82,7 @@
     UIButton *b = [UIButton buttonWithType:UIButtonTypeCustom];
     b.titleLabel.font = [UIFont systemFontOfSize:13 weight:UIFontWeightBold];
     b.titleLabel.adjustsFontSizeToFitWidth = YES;
+    b.contentEdgeInsets = UIEdgeInsetsMake(0, 7, 0, 7);
     b.layer.cornerRadius = 7;
     b.layer.borderWidth = 1.5;
     b.layer.borderColor = rgb(DARK, 1).CGColor;
@@ -167,7 +168,7 @@
     [self paint:_sticks on:g_look.noSticks];
     [self paint:_grid on:g_look.grid];
     [self paint:_map on:controls.editsMap];
-    [_reset setTitle:_sure ? @"Tap again to reset" : @"Reset all" forState:UIControlStateNormal];
+    [_reset setTitle:_sure ? @"Sure? Tap again" : @"Reset all" forState:UIControlStateNormal];
     [_away setTitle:c.off ? @"Show" : @"Hide" forState:UIControlStateNormal];
     [self paint:_away on:c.off];
     _back.enabled = c.moved || c.factor != 1 || c.see != 0 || c.off;
