@@ -28,6 +28,13 @@
     XCTAssertNotEqual(r.location, NSNotFound, @"%@ in %@", name, line);
     return r.location == NSNotFound ? -999 : [line substringFromIndex:NSMaxRange(r)].intValue;
 }
+// Waits for it: on a slow machine the line may still be a moment behind the finger.
+- (void)expect:(NSString *)name is:(int)wanted why:(NSString *)why {
+    int now = 0;
+    for (int i = 0; i < 12 && (now = [self value:name]) != wanted; i++)
+        [NSThread sleepForTimeInterval:0.25];
+    XCTAssertEqual(now, wanted, @"%@: %@", name, why);
+}
 - (XCUIElement *)control:(NSString *)key { return [_app descendantsMatchingType:XCUIElementTypeAny][key]; }
 - (CGPoint)middle:(NSString *)key {
     CGRect f = [self control:key].frame;
@@ -46,18 +53,18 @@
     [self start:1 fresh:YES];
     [self picture:@"01 playing"];
     [[self at:[self middle:@"heal"]] tap];
-    XCTAssertEqual([self value:@"actions"] & 1, 1, @"heal");
+    [self expect:@"actions" is:1 why:@"heal"];
     [[self at:[self middle:@"cursor"]] tap];
     [self picture:@"02 cross instead of circle"];
-    XCTAssertEqual([self value:@"touches"], 0);
+    [self expect:@"touches" is:0 why:@""];
     [[self at:CGPointMake(480, 200)] tap];
-    XCTAssertEqual([self value:@"touches"], 1, @"beside the controls a touch is the game's");
+    [self expect:@"touches" is:1 why:@"beside the controls a touch is the game's"];
     [[self at:[self middle:@"map"]] tap];
-    XCTAssertEqual([self value:@"state"], 3);
+    [self expect:@"state" is:3 why:@""];
     [self picture:@"03 full map"];
     [[self at:[self middle:@"map"]] tap];
     [[self at:[self middle:@"bag"]] tap];
-    XCTAssertEqual([self value:@"state"], 2);
+    [self expect:@"state" is:2 why:@""];
     [self picture:@"04 bag open"];
 }
 
@@ -65,7 +72,7 @@
     [self start:0 fresh:YES];
     [self picture:@"05 in the menus"];
     [[self at:[self middle:@"edit"]] tap];
-    XCTAssertEqual([self value:@"editing"], 1);
+    [self expect:@"editing" is:1 why:@""];
     [self picture:@"06 the menu to change the controls"];
     int before = [self value:@"touches"];
 
@@ -103,10 +110,10 @@
     [self picture:@"12 map buttons"];
     XCTAssertEqualWithAccuracy([self middle:@"zoom in"].x, zoom.x - 90, 8);
     [self press:@"Done"];
-    XCTAssertEqual([self value:@"editing"], 0);
-    XCTAssertEqual([self value:@"touches"], before, @"nothing of this reached the game");
-    XCTAssertEqual([self value:@"actions"], 0);
-    XCTAssertEqual([self value:@"jump"], 0);
+    [self expect:@"editing" is:0 why:@""];
+    [self expect:@"touches" is:before why:@"nothing of this reached the game"];
+    [self expect:@"actions" is:0 why:@""];
+    [self expect:@"jump" is:0 why:@""];
 
     // Started again: all as he left it, and the sticks work without being seen.
     [_app terminate];
@@ -119,10 +126,10 @@
     [self drag:stick by:CGVectorMake(60, 0)];
     XCTAssertGreaterThan([self value:@"farX"], 95, @"to the right, all the way");
     XCTAssertLessThan(abs([self value:@"farY"]), 15);
-    XCTAssertEqual([self value:@"move"], 0, @"let go");
+    [self expect:@"move" is:0 why:@"let go"];
     [[self at:CGPointMake(stick.x, stick.y - 60)] pressForDuration:0.3];
     XCTAssertLessThan([self value:@"farY"], -60, @"landing near the edge is a push that way");
-    XCTAssertEqual([self value:@"touches"], 0, @"an invisible stick keeps its touches");
+    [self expect:@"touches" is:0 why:@"an invisible stick keeps its touches"];
 }
 
 - (void)test3Reset {
@@ -134,7 +141,7 @@
     [self picture:@"15 reset"];
     [self press:@"Done"];
     [[self at:[self middle:@"bag"]] tap];
-    XCTAssertEqual([self value:@"state"], 1);
+    [self expect:@"state" is:1 why:@""];
     XCTAssertTrue([self control:@"mana"].exists);
     [self picture:@"16 playing after the reset"];
 }
