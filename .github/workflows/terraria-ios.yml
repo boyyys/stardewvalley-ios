@@ -7,6 +7,8 @@ name: Terraria iOS (tModLoader port, work in progress)
 #             with placeholder content
 #  app-mods   pack.py --mods on a Mac, with a kit that is already built and the real mods from the
 #             Steam Workshop, up to the finished .ipa; everything is deleted with the machine
+#  controls   only the touch controls and the menu that changes them, without the game: a simulated
+#             finger tries them (terraria/app/controls-test)
 #  phonetest  a small app that checks, on a real iPhone, everything the port relies on:
 #             precompiled and interpreted code together, MonoMod hooks, a mod loaded from memory,
 #             threads and memory cleanup, and speed (terraria/phonetest, no game or mod files).
@@ -23,7 +25,7 @@ on:
     inputs:
       what:
         type: choice
-        options: [phonetest, audit, client, client-mods, client-mods-late, client-mods-heap, app, app-mods, look]
+        options: [phonetest, audit, client, client-mods, client-mods-late, client-mods-heap, app, app-mods, controls, look]
         default: phonetest
       mac:
         description: Kind of Mac for the app (GitHub is often out of one or the other)
@@ -136,6 +138,21 @@ jobs:
         with:
           name: app-pictures
           path: out-app/
+          retention-days: 7
+
+  controls:
+    if: inputs.what == 'controls'
+    runs-on: ${{ inputs.mac }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: A finger on the touch controls, in a simulated iPhone
+        run: bash terraria/app/controls-test/run.sh out-controls
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: controls-pictures
+          path: out-controls/
           retention-days: 7
 
   app-mods:

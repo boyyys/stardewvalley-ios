@@ -41,8 +41,26 @@ public static class GameActions
         return !On(menu!) && (Of(Pick) > 0 || Of(Axe) > 0 || Of(Hammer) > 0 || Of(Block) >= 0 || Of(Wall) > 0);
     }
 
+    /// <summary>Whether the player stands next to something to open or somebody to talk to, so the
+    /// hook's button does that instead (the game marks it with a yellow outline).</summary>
+    public static bool ToUse() { Find(); return !On(menu!) && On(use!); }
+
+    /// <summary>While the menu to change the touch controls is open the world stands still: with the
+    /// game's own auto-pause, which works while a window such as the inventory is open.</summary>
+    public static void Wait(bool now)
+    {
+        if (now == waiting)
+            return;
+        Find();
+        waiting = now;
+        if (now)
+            pausedBefore = On(pause!);
+        pause!.SetValue(null, now || pausedBefore);
+    }
+    private static bool waiting, pausedBefore;
+
     private static PropertyInfo? locked, held, padPointer;
-    private static FieldInfo? release, swinging, players, me, menu, map, smart, pointer, corner, place, wide, x, turns;
+    private static FieldInfo? use, pause, release, swinging, players, me, menu, map, smart, pointer, corner, place, wide, x, turns;
     private static FieldInfo[]? numbers, windows;
     private static MethodInfo? turn;
     private const int Damage = 0, Pick = 1, Axe = 2, Hammer = 3, Fishing = 4, Potion = 5, Block = 6, Wall = 7;
@@ -56,6 +74,7 @@ public static class GameActions
         Type main = game.GetType("Terraria.Main")!, player = game.GetType("Terraria.Player")!, item = game.GetType("Terraria.Item")!;
         FieldInfo F(Type t, string name) => t.GetField(name, any) ?? throw new MissingFieldException(t.Name, name);
         (menu, map, players, me, smart) = (F(main, "gameMenu"), F(main, "mapFullscreen"), F(main, "player"), F(main, "myPlayer"), F(main, "SmartCursorWanted_GamePad"));
+        (use, pause) = (F(main, "SmartInteractShowingGenuine"), F(main, "autoPause"));
         windows = Array.ConvertAll(new[] { "playerInventory", "ingameOptionsWindow", "inFancyUI", "drawingPlayerChat" }, n => F(main, n));
         (pointer, corner, place, wide) = (F(main, "mouseX"), F(main, "screenPosition"), F(player, "position"), F(player, "width"));
         x = F(corner.FieldType, "X");

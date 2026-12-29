@@ -1,0 +1,29 @@
+# The touch controls by themselves, without the game, and a finger that tries them: see main.m.
+# xcodegen makes the Xcode project from this.
+name: ControlsTest
+options: { bundleIdPrefix: cv.o.modport }
+settings:
+  base: { CODE_SIGNING_ALLOWED: NO, IPHONEOS_DEPLOYMENT_TARGET: "16.0", CLANG_ENABLE_OBJC_ARC: YES, GCC_WARN_ABOUT_DEPRECATED_FUNCTIONS: NO, TARGETED_DEVICE_FAMILY: "1" }
+targets:
+  ControlsTest:
+    type: application
+    platform: iOS
+    sources: [main.m, ../native/controls.m, ../native/editor.m]
+    info:
+      path: Info.plist
+      properties:
+        UILaunchScreen: {}
+        UIStatusBarHidden: true
+        UIViewControllerBasedStatusBarAppearance: false
+        UIRequiresFullScreen: true
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+  Finger:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [Finger.m]
+    settings: { base: { GENERATE_INFOPLIST_FILE: YES } }
+    dependencies: [{ target: ControlsTest }]
+schemes:
+  Finger:
+    build: { targets: { ControlsTest: all, Finger: [test] } }
+    test: { targets: [Finger] }

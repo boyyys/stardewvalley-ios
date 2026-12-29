@@ -4,8 +4,8 @@
 // controller support; the buttons below are its default controller layout. Everywhere else on the
 // screen, and in every menu, a touch is a mouse click as SDL delivers it.
 //
-// TerrariaHost calls app_frame once per frame, on the main thread.
-#import <UIKit/UIKit.h>
+// TerrariaHost calls app_frame every few frames, on the main thread.
+#import "controls.h"
 #include "controls_art.h"
 
 extern int SDL_JoystickAttachVirtual(int type, int axes, int buttons, int hats);
@@ -70,7 +70,7 @@ static UIImage *picture(int w, int h, UIColor *(^colour)(int x, int y)) {
     }];
 }
 
-static UIColor *rgb(unsigned c, CGFloat alpha) {
+UIColor *rgb(unsigned c, CGFloat alpha) {
     return [UIColor colorWithRed:(c >> 16) / 255.0 green:(c >> 8 & 255) / 255.0 blue:(c & 255) / 255.0 alpha:alpha];
 }
 
@@ -91,9 +91,9 @@ static UIImageView *disc_view(CGFloat d, unsigned fill, CGFloat alpha) {
 }
 
 static UIImageView *icon_view(const char *const *rows, CGFloat pixel) {
-    return pixels(picture(14, 14, ^UIColor *(int x, int y) {
+    return pixels(picture(ICON, ICON, ^UIColor *(int x, int y) {
         return rows[y][x] == ' ' ? nil : rgb(icon_colour(rows[y][x]), 1);
-    }), 14 * pixel, 14 * pixel);
+    }), ICON * pixel, ICON * pixel);
 }
 
 // Done by the .NET side (Host/GameActions.cs): the game has no controller button for these. It has one
@@ -163,10 +163,23 @@ unsigned app_mouse(int *x, int *y) {
     return raw;
 }
 
+// ---- what every control has -----------------------------------------------------------------------
+PadLook g_look = { 1, 0, NO, YES };
+
+@implementation PadControl
+- (instancetype)initWithFrame:(CGRect)frame {
+    self = [super initWithFrame:frame];
+    _size = 1;
+    return self;
+}
+- (void)letGo {}
+@end
+
 // ---- a button ------------------------------------------------------------------------------------
-@interface PadButton : UIView
+@interface PadButton : PadControl
 @property (nonatomic) BOOL closes;
 @property (nonatomic) BOOL lit;
+@property (nonatomic, copy) void (^tapped)(void);    // instead of a button of the game
 @end
 
 @implementation PadButton {
@@ -202,6 +215,8 @@ unsigned app_mouse(int *x, int *y) {
 - (void)press:(BOOL)down {
     _face.alpha = down ? 1 : 0.85;
     _face.transform = down ? CGAffineTransformMakeScale(0.9, 0.9) : CGAffineTransformIdentity;
+    if (_tapped)
+        return;
     if (_button == DO_HIT) {
         g_hit = down;
         aim();
@@ -215,31 +230,55 @@ unsigned app_mouse(int *x, int *y) {
 }
 // A little larger to the finger than to the eye.
 - (BOOL)pointInside:(CGPoint)p withEvent:(UIEvent *)e { return CGRectContainsPoint(CGRectInset(self.bounds, -4, -4), p); }
+- (void)letGo { [self press:NO]; }
 - (void)touchesBegan:(NSSet *)t withEvent:(UIEvent *)e { [self press:YES]; }
-- (void)touchesEnded:(NSSet *)t withEvent:(UIEvent *)e { [self press:NO]; }
+- (void)touchesMoved:(NSSet *)t withEvent:(UIEvent *)e {}
+- (void)touchesEnded:(NSSet *)t withEvent:(UIEvent *)e {
+    [self press:NO];
+    if (_tapped) _tapped();
+}
 - (void)touchesCancelled:(NSSet *)t withEvent:(UIEvent *)e { [self press:NO]; }
 @end
 
 // ---- a stick; the right one also hits for as long as it is touched ---------------------
-@interface PadStick : UIView
+@interface PadStick : PadControl
+@property (nonatomic) BOOL drawn;
 @end
 
 @implementation PadStick {
     int _axis;
-    UIImageView *_knob;
+    UIImageView *_disc, *_knob;
+    CGPoint _middle;
 }
 - (instancetype)initWithAxis:(int)axis diameter:(CGFloat)d {
     self = [super initWithFrame:CGRectMake(0, 0, d, d)];
     _axis = axis;
-    [self addSubview:disc_view(d, 0x3F5297, 0.38)];
+    self.isStick = YES;
+    _disc = disc_view(d, 0x3F5297, 0.38);
+    [self addSubview:_disc];
     _knob = disc_view(d * 0.44, 0x788CE1, 0.85);
     _knob.center = CGPointMake(d / 2, d / 2);
     [self addSubview:_knob];
     return self;
 }
+// Invisible, it works all the same: only the pictures are hidden.
+- (void)setDrawn:(BOOL)drawn { _disc.hidden = _knob.hidden = !drawn; }
+- (BOOL)drawn { return !_disc.hidden; }
+// Without seeing it, a thumb misses the middle: then the middle comes a part of the way to where the
+// thumb lands, and the area is a little larger. Near its edge, landing is still a push that way.
+- (BOOL)pointInside:(CGPoint)p withEvent:(UIEvent *)e {
+    CGFloat more = self.drawn ? 0 : -12;
+    return CGRectContainsPoint(CGRectInset(self.bounds, more, more), p);
+}
+- (void)land:(UITouch *)touch {
+    CGPoint p = [touch locationInView:self];
+    CGFloat r = self.bounds.size.width / 2, x = p.x - r, y = p.y - r, n = hypot(x, y);
+    CGFloat part = self.drawn || n == 0 ? 0 : MIN(n, r * 0.35) / n;
+    _middle = CGPointMake(r + x * part, r + y * part);
+}
 - (void)move:(UITouch *)touch {
     CGPoint p = [touch locationInView:self];
-    CGFloat r = self.bounds.size.width / 2, x = (p.x - r) / (r * 0.75), y = (p.y - r) / (r * 0.75), n = hypot(x, y);
+    CGFloat r = self.bounds.size.width / 2, x = (p.x - _middle.x) / (r * 0.75), y = (p.y - _middle.y) / (r * 0.75), n = hypot(x, y);
     if (n > 1) { x /= n; y /= n; }
     _knob.center = CGPointMake(r + x * r * 0.55, r + y * r * 0.55);
     if (n < 0.2) x = y = 0;
@@ -263,7 +302,7 @@ unsigned app_mouse(int *x, int *y) {
     }
     aim();
 }
-- (void)touchesBegan:(NSSet *)t withEvent:(UIEvent *)e { [self move:t.anyObject]; }
+- (void)touchesBegan:(NSSet *)t withEvent:(UIEvent *)e { [self land:t.anyObject]; [self move:t.anyObject]; }
 - (void)touchesMoved:(NSSet *)t withEvent:(UIEvent *)e { [self move:t.anyObject]; }
 - (void)touchesEnded:(NSSet *)t withEvent:(UIEvent *)e { [self letGo]; }
 - (void)touchesCancelled:(NSSet *)t withEvent:(UIEvent *)e { [self letGo]; }
@@ -282,54 +321,73 @@ CGFloat app_inset(void) {
     return side > 30 ? side - 14 : 0;
 }
 
-@interface ControlsView : UIView <UIGestureRecognizerDelegate>
-@property (nonatomic) int state;   // see app_frame
-@property (nonatomic) BOOL typing; // see app_typing
-- (void)setLocked:(BOOL)locked;
-- (void)setManual:(BOOL)manual;
-@end
-
 extern int app_jit_on(void);        // jit.m
 extern NSString *app_jit_why(void);
 
 @implementation ControlsView {
-    NSArray<UIView *> *_playing, *_onMap;
-    UILabel *_engine;
+    NSArray<PadControl *> *_playing, *_onMap, *_all;
+    UILabel *_engine, *_editText;
+    UIView *_shade;
+    ControlsEditor *_editor;
     PadStick *_move, *_aim;
-    PadButton *_jump, *_bag, *_map, *_hook, *_mount, *_previous, *_next, *_smart, *_heal, *_mana, *_buff, *_zoomIn, *_zoomOut, *_keyboard, *_hit, *_lock;
+    PadButton *_jump, *_bag, *_map, *_hook, *_mount, *_previous, *_next, *_smart, *_heal, *_mana, *_buff, *_zoomIn, *_zoomOut, *_keyboard, *_hit, *_lock, *_edit;
 }
+static id named(PadControl *c, NSString *key, NSString *name, NSString *about) {
+    c.key = key; c.name = name; c.about = about;
+    c.accessibilityIdentifier = key;
+    return c;
+}
+static UILabel *shadowed(UILabel *label) {
+    label.userInteractionEnabled = NO;
+    label.layer.shadowOpacity = 1;
+    label.layer.shadowRadius = 1.5;
+    label.layer.shadowOffset = CGSizeZero;
+    return label;
+}
+#define THIRDS(n) ((n) / 3.0)      // of a point: whole pixels on a phone
 - (instancetype)initWithFrame:(CGRect)frame {
     self = [super initWithFrame:frame];
     self.multipleTouchEnabled = YES;
     self.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
-    _move = [[PadStick alloc] initWithAxis:AXIS_LEFT_X diameter:148];
-    _aim = [[PadStick alloc] initWithAxis:AXIS_RIGHT_X diameter:148];
-    _jump = [[PadButton alloc] initWithIcon:ICON_JUMP button:TRIGGER + AXIS_LEFT_TRIGGER diameter:76 pixel:3];
-    _hook = [[PadButton alloc] initWithIcon:ICON_HOOK button:PAD_B diameter:58 pixel:2.25];
-    _mount = [[PadButton alloc] initWithIcon:ICON_RIDE button:PAD_A diameter:48 pixel:2];
-    _smart = [[PadButton alloc] initWithIcon:ICON_SMART button:PAD_LEFT_STICK diameter:48 pixel:2];
-    [_smart second:ICON_BY_HAND pixel:2];
-    _hit = [[PadButton alloc] initWithIcon:ICON_HIT button:DO_HIT diameter:66 pixel:2.6];
-    _lock = [[PadButton alloc] initWithIcon:ICON_LOCK button:PAD_X diameter:48 pixel:2];
-    _bag = [[PadButton alloc] initWithIcon:ICON_BAG button:ACTION + DO_BAG diameter:46 pixel:2];
-    _map = [[PadButton alloc] initWithIcon:ICON_MAP button:PAD_START diameter:46 pixel:2];
-    _previous = [[PadButton alloc] initWithIcon:ICON_PREVIOUS button:PAD_LB diameter:46 pixel:1.8];
-    _next = [[PadButton alloc] initWithIcon:ICON_NEXT button:PAD_RB diameter:46 pixel:1.8];
-    _heal = [[PadButton alloc] initWithIcon:ICON_HEAL button:ACTION + DO_HEAL diameter:44 pixel:1.8];
-    _mana = [[PadButton alloc] initWithIcon:ICON_MANA button:ACTION + DO_MANA diameter:44 pixel:1.8];
-    _buff = [[PadButton alloc] initWithIcon:ICON_BUFF button:ACTION + DO_BUFF diameter:44 pixel:1.8];
-    _zoomIn = [[PadButton alloc] initWithIcon:ICON_PLUS button:ACTION + DO_ZOOM_IN diameter:52 pixel:2.2];
-    _zoomOut = [[PadButton alloc] initWithIcon:ICON_MINUS button:ACTION + DO_ZOOM_OUT diameter:52 pixel:2.2];
-    _keyboard = [[PadButton alloc] initWithIcon:ICON_KEYBOARD button:ACTION + DO_KEYBOARD diameter:52 pixel:2.2];
-    _keyboard.hidden = YES;
-    [self addSubview:_keyboard];
+    _shade = [[UIView alloc] initWithFrame:self.bounds];
+    _shade.autoresizingMask = self.autoresizingMask;
+    _shade.userInteractionEnabled = NO;
+    _shade.backgroundColor = [UIColor colorWithWhite:0 alpha:0.55];
+    [self addSubview:_shade];
+    PadButton *(^button)(const char *const *, int, CGFloat, int) = ^(const char *const *icon, int does, CGFloat d, int thirds) {
+        return [[PadButton alloc] initWithIcon:icon button:does diameter:d pixel:THIRDS(thirds)];
+    };
+    _move = named([[PadStick alloc] initWithAxis:AXIS_LEFT_X diameter:148], @"move", @"Move", @"Walks, climbs and flies.");
+    _aim = named([[PadStick alloc] initWithAxis:AXIS_RIGHT_X diameter:148], @"aim", @"Aim", @"Aims, and attacks or digs for as long as you hold it.");
+    _jump = named(button(ICON_JUMP, TRIGGER + AXIS_LEFT_TRIGGER, 76, 8), @"jump", @"Jump", @"Jumps; hold it to go higher or fly.");
+    _hook = named(button(ICON_HOOK, PAD_B, 58, 6), @"hook", @"Hook / use", @"Throws your hook. Next to a chest, a door or a person it turns into a hand: opens or talks.");
+    [_hook second:ICON_HAND pixel:THIRDS(6)];
+    _mount = named(button(ICON_RIDE, PAD_A, 48, 5), @"mount", @"Mount", @"Gets on and off your mount.");
+    _smart = named(button(ICON_SMART, PAD_LEFT_STICK, 48, 5), @"cursor", @"Cursor", @"Circle: the game picks the block. Cross: you pick it with the right stick.");
+    [_smart second:ICON_BY_HAND pixel:THIRDS(5)];
+    _hit = named(button(ICON_HIT, DO_HIT, 66, 7), @"attack", @"Attack", @"Uses what you hold, the way you walk or at the locked enemy.");
+    _lock = named(button(ICON_LOCK, PAD_X, 48, 5), @"lock", @"Lock on", @"Aims at the nearest enemy for you, until you tap it again.");
+    _bag = named(button(ICON_BAG, ACTION + DO_BAG, 46, 5), @"bag", @"Bag", @"Opens and closes your inventory.");
+    _bag.isNeeded = YES;                         // the way to this menu while playing
+    _map = named(button(ICON_MAP, PAD_START, 46, 5), @"map", @"Map", @"Opens and closes the full map.");
+    _previous = named(button(ICON_PREVIOUS, PAD_LB, 46, 5), @"previous", @"Previous", @"Takes the item before this one in your hotbar.");
+    _next = named(button(ICON_NEXT, PAD_RB, 46, 5), @"next", @"Next", @"Takes the next item in your hotbar.");
+    _heal = named(button(ICON_HEAL, ACTION + DO_HEAL, 44, 5), @"heal", @"Heal", @"Drinks a healing potion.");
+    _mana = named(button(ICON_MANA, ACTION + DO_MANA, 44, 5), @"mana", @"Mana", @"Drinks a mana potion.");
+    _buff = named(button(ICON_BUFF, ACTION + DO_BUFF, 44, 5), @"buffs", @"Buffs", @"Drinks one of every other potion you carry.");
+    _zoomIn = named(button(ICON_PLUS, ACTION + DO_ZOOM_IN, 52, 6), @"zoom in", @"Zoom in", @"On the full map.");
+    _zoomOut = named(button(ICON_MINUS, ACTION + DO_ZOOM_OUT, 52, 6), @"zoom out", @"Zoom out", @"On the full map.");
+    _keyboard = named(button(ICON_KEYBOARD, ACTION + DO_KEYBOARD, 52, 6), @"keyboard", @"Keyboard", @"");
+    _edit = named(button(ICON_PAD, 0, 46, 5), @"edit", @"Edit controls", @"");
+    __weak ControlsView *me = self;
+    _edit.tapped = ^{ me.editing = YES; };
     _playing = @[_move, _aim, _jump, _hook, _mount, _smart, _previous, _next, _heal, _mana, _buff, _hit, _lock];
     _onMap = @[_zoomIn, _zoomOut];
-    for (UIView *v in [[_playing arrayByAddingObjectsFromArray:_onMap] arrayByAddingObjectsFromArray:@[_bag, _map]])
+    _all = [[_playing arrayByAddingObjectsFromArray:_onMap] arrayByAddingObjectsFromArray:@[_bag, _map]];
+    for (UIView *v in [_all arrayByAddingObjectsFromArray:@[_keyboard, _edit]])
         [self addSubview:v];
-    // In the menus: which mode is running.
-    _engine = [[UILabel alloc] initWithFrame:CGRectZero];
-    _engine.userInteractionEnabled = NO;
+    // In the menus: which mode is running, and what the button under it is for.
+    _engine = shadowed([[UILabel alloc] initWithFrame:CGRectZero]);
     _engine.numberOfLines = 0;
     NSString *off = app_jit_why().length ? [@"\n" stringByAppendingString:app_jit_why()] : @"";
     NSMutableAttributedString *text = [[NSMutableAttributedString alloc]
@@ -339,67 +397,150 @@ extern NSString *app_jit_why(void);
     if (off.length)
         [text addAttribute:NSFontAttributeName value:[UIFont systemFontOfSize:11] range:NSMakeRange(text.length - off.length, off.length)];
     _engine.attributedText = text;
-    _engine.layer.shadowOpacity = 1;
-    _engine.layer.shadowRadius = 1.5;
-    _engine.layer.shadowOffset = CGSizeZero;
     [_engine sizeToFit];
     [self addSubview:_engine];
-    _state = -1;
-    self.state = 0;
+    _editText = shadowed([[UILabel alloc] initWithFrame:CGRectZero]);
+    _editText.text = _edit.name;
+    _editText.textColor = UIColor.whiteColor;
+    _editText.font = [UIFont systemFontOfSize:13 weight:UIFontWeightBold];
+    [_editText sizeToFit];
+    [self addSubview:_editText];
+    [self load];
+    [self refresh];
     return self;
 }
 - (void)safeAreaInsetsDidChange { [self setNeedsLayout]; }
+
+// What the menu to change the controls shows counts as playing or as the full map.
+- (int)screen { return _editor ? (_editsMap ? 3 : 1) : _state; }
+- (void)refresh {
+    int s = self.screen;
+    [self show:_playing when:s == 1];
+    [self show:_onMap when:s == 3];
+    [self show:@[_bag] when:s == 1 || s == 2];
+    [self show:@[_map] when:s == 1 || s == 3];
+    [self show:@[_keyboard] when:_typing && !_editor];
+    [self show:@[_edit] when:s == 0 || s == 2];
+    _bag.closes = s == 2;
+    _map.closes = s == 3;
+    _engine.hidden = _editText.hidden = s != 0;
+    _shade.hidden = !_editor;
+    [self setNeedsLayout];
+}
+- (void)show:(NSArray<PadControl *> *)controls when:(BOOL)visible {
+    for (PadControl *c in controls) {
+        BOOL hidden = !visible || (c.off && !_editor);
+        if (hidden && !c.hidden)
+            [c letGo];                           // of whatever was held
+        c.hidden = hidden;
+    }
+}
+- (NSArray<PadControl *> *)shown {
+    return [_all filteredArrayUsingPredicate:[NSPredicate predicateWithBlock:^BOOL(PadControl *c, id _) { return !c.hidden; }]];
+}
+
 - (void)layoutSubviews {
+    [super layoutSubviews];
+    int s = self.screen;
     CGFloat w = self.bounds.size.width, h = self.bounds.size.height, inset = app_inset();
     CGFloat side = inset > 0 ? inset + 14 : 12, l = side, r = w - side;
     CGFloat pt = h / 720;                       // one of the game's 720 lines
-    _move.center = CGPointMake(l + 74, h - 86);
-    _aim.center = CGPointMake(r - 74, h - 86);
-    _jump.center = CGPointMake(r - 190, h - 56);
-    _hook.center = CGPointMake(r - 186, h - 134);
-    _hit.center = CGPointMake(r - 266, h - 78);
-    _mount.center = CGPointMake(r - 134, h - 178);
-    _smart.center = CGPointMake(r - 80, h - 194);
-    _lock.center = CGPointMake(r - 24, h - 190);
-    _heal.center = CGPointMake(l + 24, h - 180);
-    _mana.center = CGPointMake(l + 76, h - 194);
-    _buff.center = CGPointMake(l + 128, h - 182);
-    _previous.center = CGPointMake(l + 186, h - 32);
-    _next.center = CGPointMake(l + 240, h - 32);
-    _zoomIn.center = CGPointMake(r - 24, h - 120);
-    _zoomOut.center = CGPointMake(r - 24, h - 56);
-    // Right of the hotbar (the inventory is wider), and left of the minimap.
-    _bag.center = CGPointMake(inset + (_state == 2 ? 600 : 463) * pt + 34, 34);
+    _move.home = CGPointMake(l + 74, h - 86);
+    _aim.home = CGPointMake(r - 74, h - 86);
+    _jump.home = CGPointMake(r - 190, h - 56);
+    _hook.home = CGPointMake(r - 186, h - 134);
+    _hit.home = CGPointMake(r - 266, h - 78);
+    _mount.home = CGPointMake(r - 134, h - 178);
+    _smart.home = CGPointMake(r - 80, h - 194);
+    _lock.home = CGPointMake(r - 24, h - 190);
+    _heal.home = CGPointMake(l + 24, h - 180);
+    _mana.home = CGPointMake(l + 76, h - 194);
+    _buff.home = CGPointMake(l + 128, h - 182);
+    _previous.home = CGPointMake(l + 186, h - 32);
+    _next.home = CGPointMake(l + 240, h - 32);
+    _zoomIn.home = CGPointMake(r - 24, h - 120);
+    _zoomOut.home = CGPointMake(r - 24, h - 56);
+    // Right of the hotbar (the inventory is wider), and left of the minimap: also when larger.
+    CGFloat bag = 23 * _bag.size * g_look.size, map = 23 * _map.size * g_look.size;
+    _bag.home = CGPointMake(inset + (s == 2 ? 600 : 463) * pt + 11 + bag, 11 + bag);
+    _map.home = CGPointMake(w - inset - 292 * pt - 9 - map, 90 * pt + 1 + map);
+    for (PadControl *c in _all) {
+        CGFloat size = c.size * g_look.size;
+        c.transform = CGAffineTransformMakeScale(size, size);
+        // With the inventory open its button stays next to it, or it would cover something.
+        c.center = c.moved && !(c == _bag && s == 2) ? CGPointMake(c.place.x * w, c.place.y * h) : c.home;
+        BOOL gone = c.off || (c.isStick && g_look.noSticks);
+        CGFloat alpha = MAX(0.08, (1 - c.see) * (1 - g_look.see));
+        c.alpha = !_editor ? alpha : gone ? 0.3 : MAX(0.3, alpha);
+    }
+    _move.drawn = _aim.drawn = _editor || !g_look.noSticks;
     _keyboard.center = CGPointMake(r - 26, 40);
-    _map.center = CGPointMake(w - inset - 292 * pt - 32, 90 * pt + 24);
     _engine.frame = CGRectMake(MAX(l, 20), 14, _engine.bounds.size.width, _engine.bounds.size.height);
+    _edit.center = s == 2 ? CGPointMake(CGRectGetMaxX(_bag.frame) + 31, 34) : CGPointMake(MAX(l, 20) + 23, CGRectGetMaxY(_engine.frame) + 33);
+    _editText.center = CGPointMake(CGRectGetMaxX(_edit.frame) + 8 + _editText.bounds.size.width / 2, _edit.center.y);
 }
 - (void)setState:(int)state {
     if (_state == state)
         return;
     _state = state;
-    [self show:_playing when:state == 1];
-    [self show:_onMap when:state == 3];
-    [self show:@[_bag] when:state == 1 || state == 2];
-    [self show:@[_map] when:state == 1 || state == 3];
-    _bag.closes = state == 2;
-    _map.closes = state == 3;
-    _engine.hidden = state != 0;
-    [self setNeedsLayout];
+    [self refresh];
 }
 - (void)setLocked:(BOOL)locked { _lock.lit = locked; }
 - (void)setManual:(BOOL)manual { _smart.closes = manual; }
+- (void)setToUse:(BOOL)toUse { _hook.closes = toUse; }
 - (void)setTyping:(BOOL)typing {
-    if (_typing != typing)
-        [self show:@[_keyboard] when:typing];
+    if (_typing == typing)
+        return;
     _typing = typing;
+    [self refresh];
 }
-- (void)show:(NSArray<UIView *> *)views when:(BOOL)visible {
-    for (UIView *v in views) {
-        if (!visible && !v.hidden)
-            [v touchesCancelled:[NSSet set] withEvent:nil];   // lets go of whatever was held
-        v.hidden = !visible;
+
+// ---- the menu to change the controls (editor.m), and remembering what it changed ---------------------
+- (BOOL)editing { return _editor != nil; }
+- (void)setEditing:(BOOL)editing {
+    if (editing == (_editor != nil))
+        return;
+    for (PadControl *c in _all)
+        [c letGo];
+    _editsMap = NO;
+    [_editor removeFromSuperview];
+    _editor = editing ? [[ControlsEditor alloc] initWithControls:self] : nil;
+    if (_editor)
+        [self addSubview:_editor];
+    [self refresh];
+}
+- (void)setEditsMap:(BOOL)editsMap { _editsMap = editsMap; [self refresh]; [self layoutIfNeeded]; }
+
+#define SAVED @"touch controls"
+- (void)save {
+    NSMutableDictionary *each = [NSMutableDictionary dictionary];
+    for (PadControl *c in _all) {
+        NSMutableDictionary *d = [NSMutableDictionary dictionaryWithDictionary:@{ @"size": @(c.size), @"see": @(c.see), @"off": @(c.off) }];
+        if (c.moved) { d[@"x"] = @(c.place.x); d[@"y"] = @(c.place.y); }
+        each[c.key] = d;
     }
+    [NSUserDefaults.standardUserDefaults setObject:@{ @"size": @(g_look.size), @"see": @(g_look.see), @"noSticks": @(g_look.noSticks), @"grid": @(g_look.grid), @"each": each } forKey:SAVED];
+}
+static CGFloat within(NSNumber *n, CGFloat low, CGFloat high, CGFloat without) {
+    return [n isKindOfClass:NSNumber.class] ? MAX(low, MIN(high, n.doubleValue)) : without;
+}
+- (void)load {
+    NSDictionary *d = [NSUserDefaults.standardUserDefaults dictionaryForKey:SAVED];
+    g_look = (PadLook){ within(d[@"size"], 0.6, 1.6, 1), within(d[@"see"], 0, 0.85, 0), within(d[@"noSticks"], 0, 1, 0) != 0, within(d[@"grid"], 0, 1, 1) != 0 };
+    NSDictionary *each = [d[@"each"] isKindOfClass:NSDictionary.class] ? d[@"each"] : nil;
+    for (PadControl *c in _all) {
+        NSDictionary *e = [each[c.key] isKindOfClass:NSDictionary.class] ? each[c.key] : nil;
+        c.size = within(e[@"size"], 0.6, 2, 1);
+        c.see = within(e[@"see"], 0, 0.85, 0);
+        c.off = !c.isNeeded && within(e[@"off"], 0, 1, 0) != 0;
+        c.moved = e[@"x"] && e[@"y"];
+        c.place = CGPointMake(within(e[@"x"], 0, 1, 0.5), within(e[@"y"], 0, 1, 0.5));
+    }
+}
+- (void)reset {
+    [NSUserDefaults.standardUserDefaults removeObjectForKey:SAVED];
+    [self load];
+    [self refresh];
 }
 // Two fingers on the game itself: zoom, on the map and in the world.
 - (void)pinched:(UIPinchGestureRecognizer *)g {
@@ -409,7 +550,7 @@ extern NSString *app_jit_why(void);
 }
 - (BOOL)gestureRecognizer:(UIGestureRecognizer *)g shouldReceiveTouch:(UITouch *)touch { return ![touch.view isDescendantOfView:self]; }
 - (BOOL)gestureRecognizer:(UIGestureRecognizer *)g shouldRecognizeSimultaneouslyWithGestureRecognizer:(UIGestureRecognizer *)o { return YES; }
-// Anything that isn't a control goes to the game.
+// Anything that isn't a control goes to the game; while the menu is open, nothing does.
 - (UIView *)hitTest:(CGPoint)point withEvent:(UIEvent *)event {
     UIView *hit = [super hitTest:point withEvent:event];
     return hit == self ? nil : hit;
@@ -431,10 +572,14 @@ int app_inset_lines(int height) {
     return (int)(app_inset() * height / MIN(s.width, s.height) + 0.5);
 }
 
+static ControlsView *controls;
+// Whether the menu to change the controls is open: the game waits meanwhile (Host/GameActions.cs).
+int app_editing(void) { return controls.editing; }
+void app_test_edit(int open) { controls.editing = open != 0; }   // the practice player's
+
 // playing: 0 menus, 1 in the world, 2 the inventory or another window is open, 3 the full map is open
 // flags: 1 the inventory is open, 2 the game's lock-on is active, 4 the cross is moved by hand (no smart
-// cursor), 8 a tool or a block is in hand
-static ControlsView *controls;
+// cursor), 8 a tool or a block is in hand, 16 next to something to open or somebody to talk to
 void app_frame(int playing, int flags) {
     if (!controls) {
         UIWindow *window = nil;
@@ -457,6 +602,7 @@ void app_frame(int playing, int flags) {
         [game addGestureRecognizer:pinch];
     }
     controls.state = g_pad ? playing : 0;
+    [controls setToUse:(flags & 16) != 0];
     g_rest_is_right = playing == 2 && (flags & 1);
     BOOL locked = (flags & 2) != 0, manual = (flags & 4) != 0, blocks = (flags & 8) != 0;
     if (g_locked != locked || g_manual != manual || g_blocks != blocks) {

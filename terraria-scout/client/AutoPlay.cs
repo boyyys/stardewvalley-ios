@@ -482,6 +482,12 @@ public static class AutoPlay
                 return;
             }
             case 18:
+                if (!nearDone)
+                {
+                    if (Near(t, say)) return;
+                    nearDone = true; since = now;
+                    return;
+                }
                 if (OperatingSystem.IsIOS() && Stick(t, say)) return;
                 if (Environment.GetEnvironmentVariable("STANDIN_SOAK") != "1")
                     { Engine(say); say("[play] finished"); }
@@ -768,6 +774,85 @@ public static class AutoPlay
 #else
         (bool)Type.GetType("GameActions, TerrariaHost")!.GetMethod("HidePointer")!.Invoke(null, null)!;
 #endif
+
+    // Next to the guide the hook's button talks to him, which the app shows with a hand. And with the
+    // inventory open: the menu that changes the touch controls, during which the world waits.
+    [DllImport("libcoreclr")] private static extern void app_test_edit(int open);
+    private static bool nearDone;
+    private static int nearStep;
+    private static double nearSince, nearTime;
+    private static bool ToUse() =>
+#if WITH_INSET
+        GameActions.ToUse();
+#else
+        (bool)Type.GetType("GameActions, TerrariaHost")!.GetMethod("ToUse")!.Invoke(null, null)!;
+#endif
+    private static bool Near(double t, Action<string> say)
+    {
+        Player p = Main.LocalPlayer;
+        NPC? guide = Main.npc.FirstOrDefault(n => n.active && n.type == NPCID.Guide);
+        void On() { nearStep++; nearSince = t; }
+        double d = t - nearSince;
+        p.immune = true; p.immuneTime = 60;
+        switch (nearStep)
+        {
+            case 0:
+                if (guide == null) { say("[play] near: no guide"); nearStep = 4; return true; }
+                p.Teleport(guide.position + new Microsoft.Xna.Framework.Vector2(20, 0), 1);
+                On();
+                return true;
+            case 1:                                                     // a moment on the pad, then look
+                Axis(0, d < 0.2 ? 0.3f : 0);
+                if (d < 1.5) return true;
+                say($"[play] near the guide, {Math.Abs(guide!.Center.X - p.Center.X) / 16:0.0} blocks: something to use {ToUse()}, pad in use {PlayerInput.UsingGamepad}");
+                On();
+                return true;
+            case 2:
+                Button(1, d < 0.3);
+                if (d < 1) return true;
+                say($"[play] pressed: talks to {(p.talkNPC >= 0 ? Main.npc[p.talkNPC].TypeName : "nobody")}, hooks out {Main.projectile.Count(q => q.active && q.owner == p.whoAmI && Main.projHook[q.type])}");
+                p.SetTalkNPC(-1); Main.npcChatText = "";
+                On();
+                return true;
+            case 3:                                                     // out in the open
+                p.Teleport(p.position + new Microsoft.Xna.Framework.Vector2(16 * 40, -16 * 12), 1);
+                On();
+                return true;
+            case 4:
+                if (d < 2.5) return true;
+                say($"[play] away from him: something to use {ToUse()}");
+                if (!OperatingSystem.IsIOS()) { nearStep = 9; return false; }
+                if (!Main.playerInventory) Do(32);
+                On();
+                return true;
+            case 5:
+                if (d < 2) return true;
+                app_test_edit(1);
+                On();
+                return true;
+            case 6:
+                if (d < 1) return true;
+                nearTime = Main.time;
+                On();
+                return true;
+            case 7:                                                     // long enough for a picture
+                if (d < 14) return true;
+                say($"[play] the controls' menu is open: paused {Main.gamePaused}, the clock went on {Main.time - nearTime:0} ticks, inventory {Main.playerInventory}");
+                app_test_edit(0);
+                nearTime = Main.time;
+                On();
+                return true;
+            case 8:
+                if (d < 1) return true;
+                if (Main.playerInventory) { Do(32); return true; }
+                if (d < 3) return true;
+                say($"[play] closed: paused {Main.gamePaused}, auto-pause {Main.autoPause}, the clock went on {Main.time - nearTime:0} ticks");
+                On();
+                return false;
+            default:
+                return false;
+        }
+    }
 
     // The app's own right stick: aims, turns the player, and with the cross and a pickaxe a gentle push
     // only moves the cross. Each part takes some frames as well as some time.
