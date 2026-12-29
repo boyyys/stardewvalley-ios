@@ -9,7 +9,7 @@
 @property (nonatomic) CGPoint home;                         // where it is by itself
 @property (nonatomic) BOOL moved, off;
 @property (nonatomic) CGPoint place;                        // where he put it, 0 to 1 of the screen
-@property (nonatomic) CGFloat size, see;                    // 1 is as drawn; 0 is not see-through
+@property (nonatomic) CGFloat factor, see;                  // its size, 1 is as drawn; 0 is not see-through
 - (void)letGo;
 @end
 

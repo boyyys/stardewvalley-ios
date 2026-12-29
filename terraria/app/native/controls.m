@@ -169,7 +169,7 @@ PadLook g_look = { 1, 0, NO, YES };
 @implementation PadControl
 - (instancetype)initWithFrame:(CGRect)frame {
     self = [super initWithFrame:frame];
-    _size = 1;
+    _factor = 1;
     return self;
 }
 - (void)letGo {}
@@ -412,9 +412,9 @@ static UILabel *shadowed(UILabel *label) {
 - (void)safeAreaInsetsDidChange { [self setNeedsLayout]; }
 
 // What the menu to change the controls shows counts as playing or as the full map.
-- (int)screen { return _editor ? (_editsMap ? 3 : 1) : _state; }
+- (int)mode { return _editor ? (_editsMap ? 3 : 1) : _state; }
 - (void)refresh {
-    int s = self.screen;
+    int s = self.mode;
     [self show:_playing when:s == 1];
     [self show:_onMap when:s == 3];
     [self show:@[_bag] when:s == 1 || s == 2];
@@ -441,7 +441,7 @@ static UILabel *shadowed(UILabel *label) {
 
 - (void)layoutSubviews {
     [super layoutSubviews];
-    int s = self.screen;
+    int s = self.mode;
     CGFloat w = self.bounds.size.width, h = self.bounds.size.height, inset = app_inset();
     CGFloat side = inset > 0 ? inset + 14 : 12, l = side, r = w - side;
     CGFloat pt = h / 720;                       // one of the game's 720 lines
@@ -461,11 +461,11 @@ static UILabel *shadowed(UILabel *label) {
     _zoomIn.home = CGPointMake(r - 24, h - 120);
     _zoomOut.home = CGPointMake(r - 24, h - 56);
     // Right of the hotbar (the inventory is wider), and left of the minimap: also when larger.
-    CGFloat bag = 23 * _bag.size * g_look.size, map = 23 * _map.size * g_look.size;
+    CGFloat bag = 23 * _bag.factor * g_look.size, map = 23 * _map.factor * g_look.size;
     _bag.home = CGPointMake(inset + (s == 2 ? 600 : 463) * pt + 11 + bag, 11 + bag);
     _map.home = CGPointMake(w - inset - 292 * pt - 9 - map, 90 * pt + 1 + map);
     for (PadControl *c in _all) {
-        CGFloat size = c.size * g_look.size;
+        CGFloat size = c.factor * g_look.size;
         c.transform = CGAffineTransformMakeScale(size, size);
         // With the inventory open its button stays next to it, or it would cover something.
         c.center = c.moved && !(c == _bag && s == 2) ? CGPointMake(c.place.x * w, c.place.y * h) : c.home;
@@ -515,7 +515,7 @@ static UILabel *shadowed(UILabel *label) {
 - (void)save {
     NSMutableDictionary *each = [NSMutableDictionary dictionary];
     for (PadControl *c in _all) {
-        NSMutableDictionary *d = [NSMutableDictionary dictionaryWithDictionary:@{ @"size": @(c.size), @"see": @(c.see), @"off": @(c.off) }];
+        NSMutableDictionary *d = [NSMutableDictionary dictionaryWithDictionary:@{ @"size": @(c.factor), @"see": @(c.see), @"off": @(c.off) }];
         if (c.moved) { d[@"x"] = @(c.place.x); d[@"y"] = @(c.place.y); }
         each[c.key] = d;
     }
@@ -530,7 +530,7 @@ static CGFloat within(NSNumber *n, CGFloat low, CGFloat high, CGFloat without) {
     NSDictionary *each = [d[@"each"] isKindOfClass:NSDictionary.class] ? d[@"each"] : nil;
     for (PadControl *c in _all) {
         NSDictionary *e = [each[c.key] isKindOfClass:NSDictionary.class] ? each[c.key] : nil;
-        c.size = within(e[@"size"], 0.6, 2, 1);
+        c.factor = within(e[@"size"], 0.6, 2, 1);
         c.see = within(e[@"see"], 0, 0.85, 0);
         c.off = !c.isNeeded && within(e[@"off"], 0, 1, 0) != 0;
         c.moved = e[@"x"] && e[@"y"];

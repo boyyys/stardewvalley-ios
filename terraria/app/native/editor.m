@@ -161,7 +161,7 @@
     _title.text = c ? c.name : @"All controls";
     _about.text = c ? c.about : @"Drag a control to move it. Tap one to change only that one.";
     _size.maximumValue = c ? 2 : 1.6;
-    _size.value = c ? c.size : g_look.size;
+    _size.value = c ? c.factor : g_look.size;
     _see.value = c ? c.see : g_look.see;
     [self numbers];
     [self paint:_sticks on:g_look.noSticks];
@@ -170,7 +170,7 @@
     [_reset setTitle:_sure ? @"Tap again to reset" : @"Reset all" forState:UIControlStateNormal];
     [_away setTitle:c.off ? @"Show" : @"Hide" forState:UIControlStateNormal];
     [self paint:_away on:c.off];
-    _back.enabled = c.moved || c.size != 1 || c.see != 0 || c.off;
+    _back.enabled = c.moved || c.factor != 1 || c.see != 0 || c.off;
     _back.alpha = _back.enabled ? 1 : 0.5;
 
     NSMutableArray<UIButton *> *row = [NSMutableArray array];
@@ -223,7 +223,7 @@
         _marks[key].hidden = YES;
 }
 - (void)numbers {
-    _sizeText.text = [NSString stringWithFormat:@"Size: %.0f%%", (_chosen ? _chosen.size : g_look.size) * 100];
+    _sizeText.text = [NSString stringWithFormat:@"Size: %.0f%%", (_chosen ? _chosen.factor : g_look.size) * 100];
     _seeText.text = [NSString stringWithFormat:@"See-through: %.0f%%", (_chosen ? _chosen.see : g_look.see) * 100];
 }
 // After a change that isn't a drag.
@@ -242,7 +242,7 @@
 // ---- the panel ---------------------------------------------------------------------------------------
 - (void)sized {
     CGFloat v = round(_size.value * 20) / 20;
-    if (_chosen) _chosen.size = v; else g_look.size = v;
+    if (_chosen) _chosen.factor = v; else g_look.size = v;
     [self slid];
 }
 - (void)faded {
@@ -264,7 +264,7 @@
 - (void)away { _chosen.off = !_chosen.off; [self changed]; [self keep]; }
 - (void)putBack {
     _chosen.moved = _chosen.off = NO;
-    _chosen.size = 1;
+    _chosen.factor = 1;
     _chosen.see = 0;
     [self changed];
     [self keep];
