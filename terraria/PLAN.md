@@ -106,7 +106,7 @@ a screen, and each boss only got 8 seconds, so not every attack was seen. For th
    iOS and Terraria opens two. Fixed in `build_fnalibs_ios.sh`; that evening it reached the title
    screen on the phone with real art and music, made a medium world in about 3.5 minutes, loaded it in
    about 8 seconds and ran "very smooth".*
-   After that: new touch controls (`controls.m`, `controls_art.h`), the full map, and the game's own
+   After that: new touch controls (`controls.m`, `editor.m`, `controls_art.h`), the full map, and the game's own
    interface moved in past the rounded corners and the island (`Host/Inset.cs`). Seen in the simulated
    iPhone; not on the phone yet.
    The phone allows 3.5 GB; `pack.py --mods` asks for more, which needs an installer that passes it on
@@ -240,6 +240,25 @@ Opened normally, or when anything about that fails, everything is as before. The
   region mapped twice as on the iPhone (one view runs, one is written). The tour of all bosses, places
   and items passes, 13.2 of 48 MB used. `JIT=1` as `kit` of `app`, `test-mods` does it in a simulated
   iPhone, on Apple-chip Macs only. **None was free, so on Apple's system it is untested.**
+
+### Changing the touch controls (December 29)
+
+He asked for a menu like the Stardew app's to change the controls, for clearer icons, and for joysticks
+that can be invisible.
+
+- **The menu** (`native/editor.m`): "Edit controls" at the top left in the game's menus, and the button with
+  the game controller next to the open bag. Drag to move, with or without a grid; tap one to change its
+  size and how see-through it is, to hide it or to put it back; or change all at once. "Map buttons" shows
+  those of the full map. Everything is saved in the app's own settings (`touch controls`), as parts of
+  the screen, and stays when a newer version is installed over the app. The bag can't be hidden: it is the
+  way back to the menu. While the menu is open in a world the game's auto-pause holds the world.
+- **Invisible joysticks** work as before; only the pictures are gone. Since the thumb can't see the middle, it
+  comes to the thumb for up to a third of the way, and the area is 12 points larger.
+- **Icons**: 18 x 18 pixels, drawn for this app. The hook's button is also the game's button to open, use
+  and talk (B on a controller), which nothing showed: next to something to use it turns into a hand.
+- Tests: `what=controls` is the controls by themselves in a small app, in which a simulated finger drags,
+  slides, hides and resets (a few minutes; pictures in `controls-pictures`). In the real game the practice
+  player goes to the guide, sees the hand, talks to him with the button, and opens the menu.
 
 ### Memory
 
