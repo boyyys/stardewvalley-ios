@@ -924,7 +924,7 @@ struct SVModManagerView: View {
                 if state.viewScalePreset == 5 {
                     VStack(alignment: .leading) {
                         Text("Game zoom: \(Int(state.customZoomLevel * 100))%").font(.caption)
-                        Slider(value: $state.customZoomLevel, in: 0.75...2.0, step: 0.05)
+                        Slider(value: $state.customZoomLevel, in: 0.5...2.0, step: 0.05)
                     }
                     VStack(alignment: .leading) {
                         Text("Menu size: \(Int(state.customUiScale * 100))%").font(.caption)

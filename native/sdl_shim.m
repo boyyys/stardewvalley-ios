@@ -730,7 +730,7 @@ int sv_touch_get_view_scale_version(void) {
 void sv_touch_set_view_scale_preset(int preset, float custom_zoom, float custom_ui) {
     pthread_mutex_lock(&g_input_lock);
     if (preset < 0 || preset > 5) preset = 0;
-    if (custom_zoom < 0.75f) custom_zoom = 0.75f;
+    if (custom_zoom < 0.50f) custom_zoom = 0.50f;  // MobileTouchController.MinZoom
     if (custom_zoom > 2.00f) custom_zoom = 2.00f;
     if (custom_ui < 0.75f) custom_ui = 0.75f;
     if (custom_ui > 1.50f) custom_ui = 1.50f;
@@ -755,7 +755,7 @@ int sv_touch_get_view_scale_config(int *out_preset, float *out_custom_zoom, floa
 int sv_touch_sync_view_scale_from_game(int preset, float custom_zoom, float custom_ui) {
     pthread_mutex_lock(&g_input_lock);
     if (preset < 0 || preset > 5) preset = 5;
-    if (custom_zoom < 0.75f) custom_zoom = 0.75f;
+    if (custom_zoom < 0.50f) custom_zoom = 0.50f;  // MobileTouchController.MinZoom
     if (custom_zoom > 2.00f) custom_zoom = 2.00f;
     if (custom_ui < 0.75f) custom_ui = 0.75f;
     if (custom_ui > 1.50f) custom_ui = 1.50f;

@@ -414,7 +414,7 @@ final class SVOverlayState: ObservableObject {
 
     func applySyncedViewScaleFromGame(preset: Int, zoom: Double, ui: Double) {
         let clampedPreset = max(0, min(5, preset))
-        let clampedZoom = max(0.75, min(2.0, zoom))
+        let clampedZoom = max(0.5, min(2.0, zoom))
         let clampedUi = max(0.75, min(1.5, ui))
         suppressViewScalePush = true
         defer { suppressViewScalePush = false }
@@ -451,7 +451,7 @@ final class SVOverlayState: ObservableObject {
             viewScalePreset = preset
         }
         if let z = dto.customZoomLevel {
-            customZoomLevel = max(0.75, min(2.0, z))
+            customZoomLevel = max(0.5, min(2.0, z))
         }
         if let u = dto.customUiScale {
             customUiScale = max(0.75, min(1.5, u))

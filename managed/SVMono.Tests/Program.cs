@@ -42,6 +42,7 @@ if (Environment.GetEnvironmentVariable("SVMONO_TESTS_ONLY") == "mobile")
     SVMono.Tests.MenuDragTests.Run(fixesOnly, Assert);
     SVMono.Tests.SafeAreaTests.Run(fixesOnly, Assert);
     SVMono.Tests.CrashSentinelTests.Run(Assert);
+    SVMono.Tests.ZoomTests.Run(Assert);
     Console.WriteLine(failed == 0 ? "\nALL MOBILE TESTS PASSED!" : $"\n{failed} TEST(S) FAILED!");
     return failed == 0 ? 0 : 1;
 }

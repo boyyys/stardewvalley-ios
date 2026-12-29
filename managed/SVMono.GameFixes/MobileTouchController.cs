@@ -101,6 +101,12 @@ public static partial class MobileTouchController
     private static float expectedAppliedUi = -1f;
     private static int appliedViewScaleGameMode = -1;
     private static bool wasSavingForView;
+    /// <summary>
+    /// Farthest the camera zooms out (pinch or the zoom slider). Stardew's own Options stop at 75%;
+    /// the game draws fine further out, it just shows more of the map (and draws more each frame).
+    /// </summary>
+    public const float MinZoom = 0.50f;
+
     private static int pendingPinchSaveTicks;
     private static float pendingPinchZoom = 1.00f;
     private static int lastZoomTapDownGen = -1;
@@ -1319,13 +1325,13 @@ public static partial class MobileTouchController
                     break;
             }
 
-            // Clamp safely within Stardew Valley 1.6 valid bounds (0.75..2.00 zoom, 0.75..1.50 UI).
+            // Clamp to MinZoom..2.00 zoom (the game's own Options stop at 0.75) and 0.75..1.50 UI.
             // Ensure at least ~820 logical vertical UI pixels on Title/Character Creation so menus never clip.
             float maxSafeUi = Math.Clamp(dh / 820.0f, 0.75f, 1.50f);
             if (preset == 0 && targetUi > maxSafeUi)
                 targetUi = maxSafeUi;
 
-            targetZoom = Math.Clamp(MathF.Round(targetZoom * 20f) / 20f, 0.75f, 2.00f);
+            targetZoom = Math.Clamp(MathF.Round(targetZoom * 20f) / 20f, MinZoom, 2.00f);
             targetUi = Math.Clamp(MathF.Round(targetUi * 20f) / 20f, 0.75f, 1.50f);
 
             // Write singlePlayer*, desired*, AND base* fields so Stardew applies instantaneously on the very next frame!
@@ -1378,7 +1384,7 @@ public static partial class MobileTouchController
         bool isSavingOrTransition,
         int gameMode)
     {
-        if (gameMode != 3 || isSavingOrTransition || expectedZoom < 0.70f || expectedUi < 0.70f)
+        if (gameMode != 3 || isSavingOrTransition || expectedZoom < MinZoom - 0.05f || expectedUi < 0.70f)
             return ViewScaleSyncAction.None;
 
         bool zoomChanged = MathF.Abs(actualZoom - expectedZoom) > 0.015f;
@@ -1401,7 +1407,7 @@ public static partial class MobileTouchController
 
     private static void PersistViewScaleToNativeAndDisk(float zoom, float ui)
     {
-        float cz = Math.Clamp(MathF.Round(zoom * 100f) / 100f, 0.75f, 2.00f);
+        float cz = Math.Clamp(MathF.Round(zoom * 100f) / 100f, MinZoom, 2.00f);
         float cu = Math.Clamp(MathF.Round(ui * 100f) / 100f, 0.75f, 1.50f);
         expectedAppliedZoom = cz;
         expectedAppliedUi = cu;
@@ -1422,7 +1428,7 @@ public static partial class MobileTouchController
     private static void AdjustZoom(object options, float delta)
     {
         float cur = GetFloat(options, zoomLevelProp, spZoomField, 1.0f);
-        float next = Math.Clamp(cur + delta, 0.75f, 2.0f);
+        float next = Math.Clamp(cur + delta, MinZoom, 2.0f);
         if (next == cur)
             return;
 
