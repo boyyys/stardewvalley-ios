@@ -186,17 +186,17 @@
     _title.frame = CGRectMake(in, 8, pw - 130, 21);
     _about.frame = CGRectMake(in, 29, pw - 130, 30);
     _done.frame = CGRectMake(pw - in - 88, 11, 88, 38);
-    _sizeText.frame = CGRectMake(in, 62, 132, 30);
-    _size.frame = CGRectMake(in + 136, 62, pw - 2 * in - 136, 30);
-    _seeText.frame = CGRectMake(in, 94, 132, 30);
-    _see.frame = CGRectMake(in + 136, 94, pw - 2 * in - 136, 30);
+    _sizeText.frame = CGRectMake(in, 60, 132, 30);
+    _size.frame = CGRectMake(in + 136, 60, pw - 2 * in - 136, 30);
+    _seeText.frame = CGRectMake(in, 91, 132, 30);
+    _see.frame = CGRectMake(in + 136, 91, pw - 2 * in - 136, 30);
     for (NSUInteger i = 0; i < row.count; i++)
-        row[i].frame = CGRectMake(in + i * (each + 8), 131, each, 34);
-    CGSize size = CGSizeMake(pw, 176);
+        row[i].frame = CGRectMake(in + i * (each + 8), 126, each, 33);
+    CGSize size = CGSizeMake(pw, 168);
     // Where it covers the least, above all not the one it is about.
     CGFloat best = INFINITY;
     CGRect frame = CGRectZero;
-    for (NSNumber *y in @[@(h * 0.42 - size.height / 2), @8, @(h - size.height - 12)]) {
+    for (NSNumber *y in @[@(h * 0.427 - size.height / 2), @8, @(h - size.height - 12)]) {
         CGRect at = CGRectMake((w - size.width) / 2, y.doubleValue, size.width, size.height);
         CGFloat covers = 0;
         for (PadControl *other in controls.shown) {
