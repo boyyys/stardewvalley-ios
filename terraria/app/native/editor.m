@@ -196,7 +196,7 @@
     // Where it covers the least, above all not the one it is about.
     CGFloat best = INFINITY;
     CGRect frame = CGRectZero;
-    for (NSNumber *y in @[@(h * 0.427 - size.height / 2), @8, @(h - size.height - 12)]) {
+    for (NSNumber *y in @[@(h * 0.434 - size.height / 2), @8, @(h - size.height - 12)]) {
         CGRect at = CGRectMake((w - size.width) / 2, y.doubleValue, size.width, size.height);
         CGFloat covers = 0;
         for (PadControl *other in controls.shown) {
