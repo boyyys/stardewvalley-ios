@@ -89,6 +89,14 @@
     [self press:@"Invisible joysticks"];
     [self press:@"All controls"];
     [self picture:@"11 joysticks invisible"];
+    CGPoint panel = [self middle:@"panel"], bag = [self middle:@"bag"];     // it covers the bag's button now
+    XCTAssertTrue(CGRectContainsPoint([self control:@"panel"].frame, bag));
+    [self drag:CGPointMake(panel.x, panel.y - 65) by:CGVectorMake(0, 170)];
+    XCTAssertGreaterThan([self middle:@"panel"].y, panel.y + 120);
+    [self drag:bag by:CGVectorMake(60, 0)];
+    [self picture:@"11b panel dragged away, bag moved"];
+    XCTAssertEqualWithAccuracy([self middle:@"bag"].x, bag.x + 60, 8);
+    [self press:@"All controls"];
     [self press:@"Map buttons"];
     CGPoint zoom = [self middle:@"zoom in"];
     [self drag:zoom by:CGVectorMake(-90, 0)];

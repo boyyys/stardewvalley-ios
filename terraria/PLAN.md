@@ -248,7 +248,7 @@ that can be invisible.
 
 - **The menu** (`native/editor.m`): "Edit controls" at the top left in the game's menus, and the button with
   the game controller next to the open bag. Drag to move, with or without a grid; tap one to change its
-  size and how see-through it is, to hide it or to put it back; or change all at once. "Map buttons" shows
+  size and how see-through it is, to hide it or to put it back; or change all at once. Its panel looks for a free place and can be dragged. "Map buttons" shows
   those of the full map. Everything is saved in the app's own settings (`touch controls`), as parts of
   the screen, and stays when a newer version is installed over the app. The bag can't be hidden: it is the
   way back to the menu. While the menu is open in a world the game's auto-pause holds the world.

@@ -7,12 +7,19 @@
 #define DARK 0x14183A
 #define STEP 10.0                  // points the grid moves in; every second line is drawn
 
-// Keeps touches: a view that doesn't handle them passes them on, in the end to the game.
+// Can be dragged out of the way. Keeps its touches: a view that doesn't handle them passes them on, in
+// the end to the game.
 @interface Panel : UIView
+@property (nonatomic) BOOL put;          // where the player wants it
 @end
 @implementation Panel
 - (void)touchesBegan:(NSSet *)t withEvent:(UIEvent *)e {}
-- (void)touchesMoved:(NSSet *)t withEvent:(UIEvent *)e {}
+- (void)touchesMoved:(NSSet *)t withEvent:(UIEvent *)e {
+    CGPoint from = [t.anyObject previousLocationInView:self.superview], to = [t.anyObject locationInView:self.superview];
+    CGSize all = self.superview.bounds.size;
+    self.center = CGPointMake(MAX(0, MIN(all.width, self.center.x + to.x - from.x)), MAX(0, MIN(all.height, self.center.y + to.y - from.y)));
+    self.put = YES;
+}
 - (void)touchesEnded:(NSSet *)t withEvent:(UIEvent *)e {}
 - (void)touchesCancelled:(NSSet *)t withEvent:(UIEvent *)e {}
 @end
@@ -122,6 +129,7 @@
     _panel = [[Panel alloc] init];
     _panel.backgroundColor = rgb(0x3F5297, 0.96);
     _panel.layer.cornerRadius = 12;
+    _panel.accessibilityIdentifier = @"panel";
     _panel.layer.borderWidth = 2;
     _panel.layer.borderColor = rgb(DARK, 1).CGColor;
     [self addSubview:_panel];
@@ -160,7 +168,7 @@
 
     PadControl *c = _chosen;
     _title.text = c ? c.name : @"All controls";
-    _about.text = c ? c.about : @"Drag a control to move it. Tap one to change only that one.";
+    _about.text = c ? c.about : @"Drag a control to move it. Tap one to change only that one. You can drag this panel, too.";
     _size.maximumValue = c ? 2 : 1.6;
     _size.value = c ? c.factor : g_look.size;
     _see.value = c ? c.see : g_look.see;
@@ -206,7 +214,10 @@
         }
         if (covers < best) { best = covers; frame = at; }
     }
-    _panel.frame = frame;
+    CGRect now = CGRectMake(_panel.frame.origin.x, _panel.frame.origin.y, size.width, size.height);
+    if (_panel.put && c && !CGRectIsNull(CGRectIntersection(now, c.frame)))
+        _panel.put = NO;
+    _panel.frame = _panel.put ? now : frame;
 }
 - (void)mark {
     NSMutableSet *gone = [NSMutableSet setWithArray:_marks.allKeys];
