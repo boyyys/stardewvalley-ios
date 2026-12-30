@@ -139,6 +139,8 @@ NSString *app_jit_why(void) { return @"StikDebug didn't start this app"; }
     unsigned now_ = app_mouse(&x, &y);
     if (now_ & 1 && !(mouse & 1)) { clicks++; clickX = x; clickY = y; }
     mouse = now_;
+    app_frame(state, flags);
+    app_present(NULL, NULL, NULL, NULL);
     NSString *script = NSProcessInfo.processInfo.environment[@"CONTROLLER"];
     if (script) {                                         // seconds: what it does then
         static CFTimeInterval start; if (!start) start = CACurrentMediaTime();
@@ -156,8 +158,6 @@ NSString *app_jit_why(void) { return @"StikDebug didn't start this app"; }
         static int last = -1;
         if (app_controller() != last) note([NSString stringWithFormat:@"controller %d", last = app_controller()]);
     }
-    app_frame(state, flags);
-    app_present(NULL, NULL, NULL, NULL);
     float pinch;
     int now = app_actions(&pinch);
     if (now & 32) { state = state == 2 ? 1 : 2; flags = (flags & ~1) | (state == 2); }

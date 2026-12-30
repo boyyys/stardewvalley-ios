@@ -37,8 +37,8 @@ while [ $SECONDS -lt "$LIMIT" ]; do
     PID=$(pgrep -x ModLoaderApp | head -1)
     [ -n "$PID" ] || { echo "the app closed after about $SECONDS s"; break; }
     sudo renice 20 -p "$PID" >/dev/null 2>&1       # leave the machine some time for itself
-    USE=$(ps -o rss=,%cpu= -p "$PID"); MB=$(( $(echo $USE | cut -d' ' -f1) / 1024 ))
-    echo "$SECONDS s: $MB MB, $(echo $USE | cut -d' ' -f2)% cpu, console $(( $(stat -f %z "$LOGS/console.txt") / 1024 )) KB; $(grep "\[client\]" "$LOGS/console.txt" 2>/dev/null | tail -1 | sed 's/.*\[client\]//' | cut -c1-110)"
+    USE=$(ps -o rss=,%cpu= -p "$PID"); MB=$(echo $USE | cut -d' ' -f1); MB=$(( ${MB:-0} / 1024 ))
+    echo "$SECONDS s: $MB MB, $(echo $USE | cut -d' ' -f2)% cpu, console $(du -k "$LOGS/console.txt" 2>/dev/null | cut -f1) KB; $(grep "\[client\]" "$LOGS/console.txt" 2>/dev/null | tail -1 | sed 's/.*\[client\]//' | cut -c1-110)"
     [ $MB -gt 7000 ] && { echo "stopped: too much memory"; kill -9 "$PID"; break; }
     timeout_shot="$OUT/$(printf %03d $SECONDS)s.png"
     ( xcrun simctl io "$DEV" screenshot "$timeout_shot" >/dev/null 2>&1 ) & SHOT=$!

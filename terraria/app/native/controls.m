@@ -206,6 +206,7 @@ static void look_at_controllers(void) {
             if (SDL_GameControllerGetButton(c, b)) button[b] = YES;
     }
     g_reals = reals;
+    if (!reals) g_real_used = -1;                 // plugged in again it starts at rest
     button[PAD_BUTTONS] = axis[AXIS_LEFT_TRIGGER] > 0.3;
     button[PAD_BUTTONS + 1] = axis[AXIS_RIGHT_TRIGGER] > 0.3;
     BOOL used = hypot(axis[0], axis[1]) > 0.5 || hypot(axis[2], axis[3]) > 0.5;

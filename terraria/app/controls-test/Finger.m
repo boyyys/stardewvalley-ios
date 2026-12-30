@@ -268,8 +268,9 @@
     [_app terminate];
     _more = nil;
     [self start:1 fresh:YES flags:4096];
-    [[self at:at] tap];
+    [[self at:at] pressForDuration:0.25];
     [self expect:@"clicks" is:1 why:@"a weapon hits at once"];
+    XCTAssertFalse([self control:@"magnifier"].exists);
 }
 
 // A controller that is plugged in while playing: drifts a little, then A, right, RT, X.
