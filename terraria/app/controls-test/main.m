@@ -67,6 +67,9 @@ unsigned SDL_GetMouseState(int *x, int *y) {
     *x = fingerAt.x; *y = fingerAt.y;
     return finger != nil;
 }
+static int (*watching)(void *, void *);
+void SDL_AddEventWatch(int (*watch)(void *, void *), void *data) { watching = watch; }
+int SDL_PushEvent(void *event) { return 1; }
 // The pretend controller: SDL's second.
 int SDL_NumJoysticks(void) { return 1 + connected; }
 int SDL_JoystickGetDeviceInstanceID(int index) { return index; }
@@ -84,7 +87,12 @@ NSString *app_jit_why(void) { return @"StikDebug didn't start this app"; }
 @interface Game : UIView
 @end
 @implementation Game
-- (void)touchesBegan:(NSSet *)t withEvent:(UIEvent *)e { touches++; finger = t.anyObject; }
+- (void)touchesBegan:(NSSet *)t withEvent:(UIEvent *)e {
+    touches++; finger = t.anyObject;
+    SDL_GetMouseState(&(int){0}, &(int){0});
+    int event[32] = { 0x401, 0, 0, 0, 1, fingerAt.x, fingerAt.y };
+    if (watching) watching(NULL, event);
+}
 - (void)touchesEnded:(NSSet *)t withEvent:(UIEvent *)e { SDL_GetMouseState(&(int){0}, &(int){0}); finger = nil; }
 - (void)touchesCancelled:(NSSet *)t withEvent:(UIEvent *)e { finger = nil; }
 // Something like a world behind the controls: sky, grass, earth.

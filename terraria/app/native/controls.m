@@ -20,15 +20,29 @@ enum { PAD_A, PAD_B, PAD_X, PAD_Y, PAD_BACK, PAD_GUIDE, PAD_START, PAD_LEFT_STIC
 static void *g_pad;
 PadLook g_look = { 1, 0, NO, YES, BLUE, YES, 0.2, YES, 0.55, NO, YES };
 
+// The game looks at the controls once for every picture. When one takes long, a quick tap comes and goes
+// between two looks: so a press stays until it was seen a few times.
+enum { LOOKS = 3 };
+static int g_unseen[32], g_unseen_trigger[2];      // looks still to come
+static BOOL seen_now(int *left) { return *left > 0 && (*left)--; }
+
 static void set_axis(int axis, CGFloat value) {
+    static CGFloat last[2];
+    if (axis >= AXIS_LEFT_TRIGGER) {
+        CGFloat *was = &last[axis - AXIS_LEFT_TRIGGER];
+        if (value > 0 && *was <= 0) g_unseen_trigger[axis - AXIS_LEFT_TRIGGER] = LOOKS;
+        *was = value;
+    }
     SDL_JoystickSetVirtualAxis(g_pad, axis, (short)(MAX(-1, MIN(1, value)) * 32767));
 }
 
 static void set_button(int button, BOOL down) {
     if (button >= TRIGGER)
         set_axis(button - TRIGGER, down ? 1 : -1);
-    else
+    else {
+        if (down) g_unseen[button] = LOOKS;
         SDL_JoystickSetVirtualButton(g_pad, button, down);
+    }
 }
 
 // ---- what a push of a stick means --------------------------------------------------------------------------
@@ -258,12 +272,14 @@ short app_pad_axis(void *controller, int axis) {
     look_at_controllers();
     void *touch = touch_controller();
     CGFloat a = touch ? SDL_GameControllerGetAxis(touch, axis) / 32767.0 : 0, b = axis >= 0 && axis < PAD_AXES ? g_real_axis[axis] : 0;
+    if (axis >= AXIS_LEFT_TRIGGER && axis <= AXIS_RIGHT_TRIGGER && seen_now(&g_unseen_trigger[axis - AXIS_LEFT_TRIGGER])) a = 1;
     return (short)(MAX(-1, MIN(1, fabs(b) > fabs(a) ? b : a)) * 32767);
 }
 unsigned char app_pad_button(void *controller, int button) {
     look_at_controllers();
     void *touch = touch_controller();
-    return (touch && SDL_GameControllerGetButton(touch, button)) || (button >= 0 && button < PAD_BUTTONS && g_real_button[button]);
+    BOOL unseen = button >= 0 && button < PAD_BUTTONS && seen_now(&g_unseen[button]);
+    return unseen || (touch && SDL_GameControllerGetButton(touch, button)) || (button >= 0 && button < PAD_BUTTONS && g_real_button[button]);
 }
 // 1: one is connected, 2: it was used after the last touch.
 int app_controller(void) { return !g_reals ? 0 : g_real_used > g_touched ? 3 : 1; }
@@ -277,6 +293,29 @@ static BOOL g_rest_is_right;
 CGFloat app_inset(void);
 static BOOL g_builds, g_tool, g_reach, g_pinching;     // see building()
 static int g_test_x, g_test_y, g_test = -1;      // the practice player's finger: 1 down, 0 up
+// The same for a finger on the game itself: SDL tells of each one here the moment it lands.
+extern void SDL_AddEventWatch(int (*watch)(void *, void *), void *data);
+extern int SDL_PushEvent(void *event);
+enum { SDL_MOUSEBUTTONDOWN = 0x401, SDL_MOUSEBUTTONUP };
+typedef union { struct { unsigned type, time, window, which; unsigned char button, state, clicks, pad; int x, y; }; char size[128]; } MouseEvent;
+static struct { int looks, x, y; } g_landed;
+static int finger_lands(void *data, void *event) {
+    MouseEvent *e = event;
+    if (e->type == SDL_MOUSEBUTTONDOWN && e->button == 1) {
+        g_landed.looks = 4;
+        g_landed.x = e->x; g_landed.y = e->y;
+    }
+    return 1;
+}
+// For the practice player: a press that is over at once, of a button (100 + a trigger) or on the game.
+void app_test_press(int button) { set_button(button, YES); set_button(button, NO); }
+void app_test_tap(int x, int y) {
+    MouseEvent e = { .type = SDL_MOUSEBUTTONDOWN, .button = 1, .state = 1, .clicks = 1, .x = x, .y = y };
+    g_test = -1;
+    SDL_PushEvent(&e);
+    e.type = SDL_MOUSEBUTTONUP; e.state = 0;
+    SDL_PushEvent(&e);
+}
 void app_test_touch(int x, int y, int down) { g_test_x = x; g_test_y = y; g_test = down; }
 
 // With a tool or a block in hand a touch in the world shows the magnifier, and:
@@ -341,6 +380,8 @@ unsigned app_mouse(int *x, int *y) {
     static CFTimeInterval since;
     static int fromX, fromY, clicks;
     unsigned raw = SDL_GetMouseState(x, y);
+    if (raw & 1) g_landed.looks = 0;
+    else if (g_landed.looks > 0) { g_landed.looks--; *x = g_landed.x; *y = g_landed.y; raw |= 1; }
     if (g_test >= 0) { *x = g_test_x; *y = g_test_y; raw = g_test; }
     if (g_playing && g_builds && g_look.magnifier) {
         was = raw & 1;
@@ -892,6 +933,7 @@ void app_frame(int playing, int flags) {
         printf("[app] touch controls: virtual controller %d\n", index);
         set_axis(AXIS_LEFT_TRIGGER, -1);
         set_axis(AXIS_RIGHT_TRIGGER, -1);
+        SDL_AddEventWatch(finger_lands, NULL);
         UIView *game = window.rootViewController.view;
         controls = [[ControlsView alloc] initWithFrame:game.bounds];
         [game addSubview:controls];

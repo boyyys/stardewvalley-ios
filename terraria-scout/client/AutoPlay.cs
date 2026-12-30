@@ -35,6 +35,8 @@ public static class AutoPlay
     private static int finger, fingerFrames;
     private static double fingerSince;
     [DllImport("libcoreclr")] private static extern void app_test_touch(int x, int y, int down);
+    [DllImport("libcoreclr")] private static extern void app_test_tap(int x, int y);
+    [DllImport("libcoreclr")] private static extern void app_test_press(int button);
 
     // How dirt that has dirt on all sides is drawn: which part of its picture each block shows. The
     // middle ones are 1,1 2,1 and 3,1; others have an open side. And what the game offers for later use.
@@ -889,6 +891,7 @@ public static class AutoPlay
 
     // The app's magnifier: a tap places one block where it was, sliding only aims, resting digs.
     private static int glassStep, glassFrames;
+    private static float glassFrom, glassTop;
     private static double glassSince;
     private static (int X, int Y) one, two;
     private static bool Glass(double t, Action<string> say)
@@ -896,12 +899,18 @@ public static class AutoPlay
         Player p = Main.LocalPlayer;
         double d = t - glassSince;
         glassFrames++;
-        void On() { glassStep++; glassSince = t; glassFrames = 0; }
-        void Touch((int X, int Y) tile, int down, int below = 0)
+        void On() { glassStep++; glassSince = t; glassFrames = 0; glassFrom = glassTop = p.position.Y; }
+        glassTop = Math.Min(glassTop, p.position.Y);
+        (int, int) Screen((int X, int Y) tile)
         {
             double k = (double)Main.instance.Window.ClientBounds.Width / Main.graphics.GraphicsDevice.PresentationParameters.BackBufferWidth;
             var at = Microsoft.Xna.Framework.Vector2.Transform(new Microsoft.Xna.Framework.Vector2(tile.X * 16 + 8, tile.Y * 16 + 8) - Main.screenPosition, Main.GameViewMatrix.TransformationMatrix);
-            app_test_touch((int)(at.X * k), (int)(at.Y * k) + below, down);
+            return ((int)(at.X * k), (int)(at.Y * k));
+        }
+        void Touch((int X, int Y) tile, int down, int below = 0)
+        {
+            (int x, int y) = Screen(tile);
+            app_test_touch(x, y + below, down);
         }
         string There((int X, int Y) tile) => Main.tile[tile.X, tile.Y].HasTile ? "a block" : "nothing";
         p.immune = true; p.immuneTime = 60;
@@ -922,19 +931,17 @@ public static class AutoPlay
                 return true;
             case 1:
                 if (d < 1) return true;
-                Touch(one, 1);
-                if (glassFrames < 2) return true;
-                Touch(one, 0);
+                (int tapX, int tapY) = Screen(one);                     // as quick as can be: over before the game looks
+                app_test_tap(tapX, tapY);
                 On();
                 return true;
             case 2:
-                Touch(one, 0);
-                if (d < 1.5) return true;
-                say($"[play] magnifier, a tap: {There(one)} there, in reach {(Possible() & 16384) != 0}, pointer on {Player.tileTargetX - one.X},{Player.tileTargetY - one.Y}");
+                if (d < 2) return true;
+                say($"[play] magnifier, a very quick tap: {There(one)} there");
                 On();
                 return true;
             case 3:                                                     // from above down to the second place, and long enough there for a picture
-                Touch(two, 1, d < 0.2 ? -60 : 0);
+                Touch(two, 1, glassFrames < 5 ? -60 : 0);
                 if (d < 14) return true;
                 say($"[play] magnifier, slid there and still down: {There(two)}");
                 Touch(two, 0);
@@ -957,11 +964,21 @@ public static class AutoPlay
                 On();
                 return true;
             case 6:                                                     // too far away
-                if (d < 1) { Touch(two, 0); return true; }
-                Touch((one.X + 12, one.Y), 1, d < 1.3 ? -60 : 0);
+                if (d < 1) { Touch(two, 0); glassFrames = 0; return true; }
+                Touch((one.X + 12, one.Y), 1, glassFrames < 5 ? -60 : 0);
                 if (d < 14) return true;
                 say($"[play] magnifier, far away: in reach {(Possible() & 16384) != 0}");
                 app_test_touch(0, 0, -1);
+                On();
+                return true;
+            case 7:
+                if (d < 1) return true;
+                On();
+                app_test_press(104);                                    // the jump button, just as quick
+                return true;
+            case 8:
+                if (d < 1.5) return true;
+                say($"[play] a very quick tap on jump: {(glassFrom - glassTop) / 16:0.0} blocks high");
                 On();
                 return false;
             default:
@@ -972,7 +989,7 @@ public static class AutoPlay
     // A real controller, for the app: another one than its own, plugged in while playing.
     [DllImport("SDL2")] private static extern int SDL_JoystickDetachVirtual(int index);
     [DllImport("libcoreclr")] private static extern int app_controller();
-    private static int realStep, realIndex, realSwings;
+    private static int realStep, realIndex, realSwings, realFrames;
     private static double realSince;
     private static float realX, realTop, realY;
     private static IntPtr touchPad;
@@ -980,7 +997,7 @@ public static class AutoPlay
     {
         Player p = Main.LocalPlayer;
         double d = t - realSince;
-        void On() { realStep++; realSince = t; realX = p.position.X; realY = realTop = p.position.Y; realSwings = 0; lastSwing = 0; }
+        void On() { realStep++; realSince = t; realX = p.position.X; realY = realTop = p.position.Y; realSwings = realFrames = 0; lastSwing = 0; }
         realTop = Math.Min(realTop, p.position.Y);
         if (p.itemAnimation > lastSwing) realSwings++;
         lastSwing = p.itemAnimation;
@@ -1044,8 +1061,8 @@ public static class AutoPlay
                 return true;
             case 8:
                 if (d < 1) return true;
-                app_test_walk(d < 2.5 ? 1 : 0, 0);
-                if (d < 3) return true;
+                app_test_walk(++realFrames < 60 ? 1 : 0, 0);            // game steps: a slow Mac makes few of them
+                if (realFrames < 70) return true;
                 say($"[play] controller unplugged: state {app_controller()}, the screen's stick walks {Moved()}");
                 On();
                 return true;
@@ -1075,7 +1092,7 @@ public static class AutoPlay
         var names = Enumerable.Range(0, 8).Where(i => (now & 32 << i) != 0).Select(i => possibleNames[i]).ToArray();
         return names.Length == 0 ? "nothing" : string.Join(", ", names);
     }
-    private static int buttonStep;
+    private static int buttonStep, ropeFrames;
     private static double buttonSince;
     private static float jumpFrom, jumpTop;
     private static Item[]? had;
@@ -1159,8 +1176,8 @@ public static class AutoPlay
                 On();
                 return true;
             case 9:
-                app_test_walk(0, d is > 0.2 and < 1.5 ? -1 : 0);
-                if (d < 1.4) return true;
+                app_test_walk(0, ++ropeFrames > 12 ? -1 : 0);
+                if (ropeFrames < 90) return true;
                 say($"[play] stick up at a rope: on it {p.pulley}, climbed {(jumpFrom - p.position.Y) / 16:0.0} blocks");
                 On();
                 return true;
