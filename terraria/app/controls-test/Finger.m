@@ -8,19 +8,24 @@
 @implementation Finger {
     XCUIApplication *_app;
 }
+- (NSString *)folder {
+    NSString *folder = NSProcessInfo.processInfo.environment[@"PICTURES"] ?: @"/tmp/controls-pictures";
+    [NSFileManager.defaultManager createDirectoryAtPath:folder withIntermediateDirectories:YES attributes:nil error:nil];
+    return folder;
+}
 - (void)start:(int)state fresh:(BOOL)fresh {
     self.continueAfterFailure = YES;
     XCUIDevice.sharedDevice.orientation = UIDeviceOrientationLandscapeLeft;
     _app = [[XCUIApplication alloc] init];
-    _app.launchEnvironment = fresh ? @{ @"STATE": @(state).stringValue, @"FRESH": @"1" } : @{ @"STATE": @(state).stringValue };
+    NSMutableDictionary *env = [@{ @"STATE": @(state).stringValue, @"NOTES": [[self folder] stringByAppendingString:@"/touches.txt"] } mutableCopy];
+    if (fresh) env[@"FRESH"] = @"1";
+    _app.launchEnvironment = env;
     [_app launch];
     [NSThread sleepForTimeInterval:1.5];
 }
 - (void)picture:(NSString *)name {
     [NSThread sleepForTimeInterval:0.4];
-    NSString *folder = NSProcessInfo.processInfo.environment[@"PICTURES"] ?: @"/tmp/controls-pictures";
-    [NSFileManager.defaultManager createDirectoryAtPath:folder withIntermediateDirectories:YES attributes:nil error:nil];
-    [XCUIScreen.mainScreen.screenshot.PNGRepresentation writeToFile:[folder stringByAppendingFormat:@"/%@.png", name] atomically:YES];
+    [XCUIScreen.mainScreen.screenshot.PNGRepresentation writeToFile:[[self folder] stringByAppendingFormat:@"/%@.png", name] atomically:YES];
 }
 - (int)value:(NSString *)name {
     NSString *line = _app.staticTexts[@"line"].label;
@@ -130,6 +135,16 @@
     [[self at:CGPointMake(stick.x, stick.y - 60)] pressForDuration:0.3];
     XCTAssertLessThan([self value:@"farY"], -60, @"landing near the edge is a push that way");
     [self expect:@"touches" is:0 why:@"an invisible stick keeps its touches"];
+}
+
+// Push and let go, over and over: a stick must never stay pushed.
+- (void)test0LetGo {
+    [self start:1 fresh:YES];
+    CGPoint stick = [self middle:@"move"];
+    for (int i = 0; i < 12; i++) {
+        [self drag:stick by:i % 2 ? CGVectorMake(-60, 0) : CGVectorMake(60, 0)];
+        [self expect:@"move" is:0 why:@"let go"];
+    }
 }
 
 - (void)test3Reset {

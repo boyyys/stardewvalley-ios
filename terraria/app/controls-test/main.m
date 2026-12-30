@@ -9,10 +9,32 @@ static short axes[6];
 static unsigned char buttons[15];
 static int touches, state, flags, actions, farX, farY;   // far: the most the left stick was pushed
 
+// Every touch with the time it was made and the time it got here, to tell a slow machine from a mistake.
+static FILE *notes;
+static void note(NSString *text) {
+    if (!notes)
+        return;
+    fprintf(notes, "%9.3f  %s\n", CACurrentMediaTime(), text.UTF8String);
+    fflush(notes);
+}
+@interface Window : UIWindow
+@end
+@implementation Window
+- (void)sendEvent:(UIEvent *)event {
+    for (UITouch *t in event.allTouches) {
+        CGPoint p = [t locationInView:nil];
+        if (t.phase != UITouchPhaseStationary)
+            note([NSString stringWithFormat:@"%@ at %.0f,%.0f in %@, made %.3f s ago", @[@"down", @"moves", @"stays", @"UP", @"CANCELLED"][MIN(t.phase, 4)], p.x, p.y, t.view.class, CACurrentMediaTime() - t.timestamp]);
+    }
+    [super sendEvent:event];
+}
+@end
+
 // What controls.m wants from SDL and from jit.m.
 int SDL_JoystickAttachVirtual(int type, int a, int b, int hats) { return 0; }
 void *SDL_JoystickOpen(int index) { return axes; }
 int SDL_JoystickSetVirtualAxis(void *joystick, int axis, short value) {
+    if (axis == 0 && value != axes[0]) note([NSString stringWithFormat:@"        walks %d", value / 327]);
     axes[axis] = value;
     if (axis == 0 && abs(value) > abs(farX)) farX = value;
     if (axis == 1 && abs(value) > abs(farY)) farY = value;
@@ -56,9 +78,12 @@ NSString *app_jit_why(void) { return @"StikDebug didn't start this app"; }
     NSDictionary *env = NSProcessInfo.processInfo.environment;
     if (env[@"FRESH"])
         [NSUserDefaults.standardUserDefaults removeObjectForKey:@"touch controls"];
+    if (env[@"NOTES"])
+        notes = fopen([env[@"NOTES"] UTF8String], "a");
+    note(@"started");
     state = [env[@"STATE"] intValue];
     flags = [env[@"FLAGS"] intValue];
-    self.window = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
+    self.window = [[Window alloc] initWithFrame:UIScreen.mainScreen.bounds];
     self.window.rootViewController = self;
     [self.window makeKeyAndVisible];
     [[CADisplayLink displayLinkWithTarget:self selector:@selector(frame)] addToRunLoop:NSRunLoop.mainRunLoop forMode:NSRunLoopCommonModes];
@@ -74,6 +99,12 @@ NSString *app_jit_why(void) { return @"StikDebug didn't start this app"; }
     [self.view addSubview:_line];
 }
 - (void)frame {
+    static int frames, second;
+    frames++;
+    if (second != (int)CACurrentMediaTime()) {
+        note([NSString stringWithFormat:@"                                                  %d pictures in this second", frames]);
+        second = CACurrentMediaTime(); frames = 0;
+    }
     app_frame(state, flags);
     float pinch;
     int now = app_actions(&pinch);
