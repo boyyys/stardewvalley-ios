@@ -6,7 +6,7 @@
 
 #define GOLD 0xFFD84D
 #define DARK 0x14183A
-enum { LOOK, COLOUR, STICKS, PAGES };
+enum { LOOK, COLOUR, STICKS, CONTROLLER, PAGES };
 static const unsigned colours[] = { BLUE, 0x2B8A94, 0x3C8A46, 0xC9962B, 0xC8642A, 0xB8323E, 0xC65A94, 0x7A4BB0, 0x7A5232, 0x6B7080, 0x22242E, 0xD8DCE8 };
 #define COLOURS (sizeof colours / sizeof *colours)
 #define STEP 10.0                  // points the grid moves in; every second line is drawn
@@ -73,11 +73,11 @@ static const unsigned colours[] = { BLUE, 0x2B8A94, 0x3C8A46, 0xC9962B, 0xC8642A
     NSMutableDictionary<NSString *, Mark *> *_marks;
     CAShapeLayer *_lines, *_zones;
     Panel *_panel;
-    UILabel *_title, *_about, *_sizeText, *_seeText, *_hueText, *_deadText, *_jumpText;
+    UILabel *_title, *_about, *_sizeText, *_seeText, *_hueText, *_deadText, *_jumpText, *_layout;
     UISlider *_size, *_see, *_hue, *_dead, *_jumpAt;
     CAGradientLayer *_rainbow;
     NSArray<UIButton *> *_pages, *_swatches;
-    UIButton *_done, *_sticks, *_grid, *_map, *_reset, *_away, *_back, *_everything, *_usable, *_always, *_same, *_jumps;
+    UIButton *_done, *_sticks, *_grid, *_map, *_reset, *_away, *_back, *_everything, *_usable, *_always, *_same, *_jumps, *_magnifier, *_jumpsWithA, *_gamesOwn;
     int _page;
     PadControl *_chosen;
     UITouch *_finger;
@@ -147,6 +147,7 @@ static const unsigned colours[] = { BLUE, 0x2B8A94, 0x3C8A46, 0xC9962B, 0xC8642A
     _zones.actions = @{ @"path": NSNull.null };
     [self.layer insertSublayer:_zones below:_panel.layer];
     _title = [self label:17];
+    _title.adjustsFontSizeToFitWidth = YES;
     _about = [self label:11.5];
     _about.textColor = rgb(0xC8D0F0, 1);
     _about.numberOfLines = 2;
@@ -181,12 +182,22 @@ static const unsigned colours[] = { BLUE, 0x2B8A94, 0x3C8A46, 0xC9962B, 0xC8642A
     _jumpText = [self label:12.5];
     _dead = [self slider:0.05 to:0.6 does:@selector(deadened) name:@"dead zone"];
     _jumpAt = [self slider:0.2 to:0.95 does:@selector(jumpMoved) name:@"jump at"];
-    _pages = @[[self button:@"Look" does:@selector(turned:)], [self button:@"Color" does:@selector(turned:)], [self button:@"Joysticks" does:@selector(turned:)]];
+    _pages = @[[self button:@"Look" does:@selector(turned:)], [self button:@"Color" does:@selector(turned:)], [self button:@"Joysticks" does:@selector(turned:)], [self button:@"Controller" does:@selector(turned:)]];
+    for (UIButton *b in _pages) {
+        b.titleLabel.font = [UIFont systemFontOfSize:12 weight:UIFontWeightBold];
+        b.contentEdgeInsets = UIEdgeInsetsMake(0, 3, 0, 3);
+    }
     for (int i = 0; i < PAGES; i++) _pages[i].tag = i;
     _usable = [self button:@"Hide unusable" does:@selector(usable)];
     _always = [self button:@"Always show" does:@selector(always)];
     _same = [self button:@"Same as the others" does:@selector(same)];
     _jumps = [self button:@"Push up to jump" does:@selector(jumps)];
+    _magnifier = [self button:@"Magnifier" does:@selector(magnify)];
+    _jumpsWithA = [self button:@"A jumps" does:@selector(layout:)];
+    _gamesOwn = [self button:@"Terraria's own layout" does:@selector(layout:)];
+    _gamesOwn.tag = 1;
+    _layout = [self label:12];
+    _layout.numberOfLines = 4;
     _done = [self button:@"Done" does:@selector(done)];
     _done.backgroundColor = rgb(0x2F9142, 1);
     _sticks = [self button:@"Invisible joysticks" does:@selector(sticks)];
@@ -214,7 +225,10 @@ static const unsigned colours[] = { BLUE, 0x2B8A94, 0x3C8A46, 0xC9962B, 0xC8642A
 
     PadControl *c = _chosen;
     _title.text = c ? c.name : @"All controls";
-    _about.text = _page == STICKS ? @"Dead zone: how far you push before anything happens. Lower \"Jump at\" = a smaller push up jumps."
+    NSString *name = controller_name();
+    _about.text = _page == CONTROLLER ? [NSString stringWithFormat:@"%@ The buttons on the screen hide while you use it; touch the screen to get them back.",
+            name ? [name stringByAppendingString:@" is connected."] : @"None is connected: pair one in Bluetooth, or plug it in."]
+        : _page == STICKS ? @"Dead zone: how far you push before anything happens. Lower \"Jump at\" = a smaller push up jumps."
         : c ? (c.uses && !c.always && g_look.onlyUsable ? [c.about stringByAppendingString:@" Shows only when you can use it."] : c.about)
         : _page == COLOUR ? @"One color for all the buttons. Tap a button to give it its own."
         : @"Drag a control to move it. Tap one to change only that one. You can drag this panel, too.";
@@ -233,6 +247,12 @@ static const unsigned colours[] = { BLUE, 0x2B8A94, 0x3C8A46, 0xC9962B, 0xC8642A
         swatch.layer.borderWidth = on ? 3 : 1.5;
     }
     [self paint:_usable on:g_look.onlyUsable];
+    [self paint:_magnifier on:g_look.magnifier];
+    [self paint:_jumpsWithA on:!g_look.gamesLayout];
+    [self paint:_gamesOwn on:g_look.gamesLayout];
+    _layout.text = g_look.gamesLayout
+        ? @"LT jump   RT attack   LB RB previous, next item\nA mount   B hook, open, talk   X lock on   Y bag\nLeft stick in: circle or cross   Right stick in: pick the right tool\nMenu: map"
+        : @"A jump   RT attack   LB RB previous, next item\nB or LT hook, open, talk   X heal   Y bag   Menu: map\nD-pad: up mount, down lock on, left mana, right buffs\nLeft stick in: circle or cross   Right stick in: lock on";
     [self paint:_always on:c.always];
     [self paint:_jumps on:g_look.upJumps];
     _same.enabled = !c || c.colour;
@@ -251,26 +271,30 @@ static const unsigned colours[] = { BLUE, 0x2B8A94, 0x3C8A46, 0xC9962B, 0xC8642A
     NSMutableArray<UIButton *> *row = [NSMutableArray array];
     if (_page == COLOUR) [row addObject:_same];
     else if (_page == STICKS) [row addObjectsFromArray:@[_jumps, _sticks]];
-    else if (!c) [row addObjectsFromArray:@[_usable, _grid, _map, _reset]];
+    else if (_page == CONTROLLER) [row addObjectsFromArray:@[_jumpsWithA, _gamesOwn]];
+    else if (!c) [row addObjectsFromArray:@[_usable, _magnifier, _grid, _map, _reset]];
     else {
         if (!c.isStick && !c.isNeeded) [row addObject:_away];
         if (c.uses) [row addObject:_always];
         [row addObject:_back];
     }
     if (c) [row addObject:_everything];
-    for (UIButton *b in @[_sticks, _grid, _map, _reset, _away, _back, _everything, _usable, _always, _same, _jumps])
+    for (UIButton *b in @[_sticks, _grid, _map, _reset, _away, _back, _everything, _usable, _always, _same, _jumps, _magnifier, _jumpsWithA, _gamesOwn])
         b.hidden = ![row containsObject:b];
     _size.hidden = _see.hidden = _sizeText.hidden = _seeText.hidden = _page != LOOK;
     _hue.hidden = _hueText.hidden = _rainbow.hidden = _page != COLOUR;
     for (UIButton *b in _swatches) b.hidden = _page != COLOUR;
     _dead.hidden = _deadText.hidden = _page != STICKS;
     _jumpAt.hidden = _jumpText.hidden = _page != STICKS || !g_look.upJumps;
+    _layout.hidden = _page != CONTROLLER;
     _pages[STICKS].hidden = c && !c.isStick;
+    _pages[CONTROLLER].hidden = c != nil;
     CGFloat pw = MIN(500, w - 24), in = 14, each = (pw - 2 * in - 8 * (row.count - 1)) / row.count;
-    CGFloat top = 78, second = 109, bottom = 144, tab = MIN(84, (pw - 2 * in - 124 - 84) / 3 - 6);
-    _title.frame = CGRectMake(in, 10, 120, 30);
-    for (int i = 0; i < PAGES; i++) _pages[i].frame = CGRectMake(in + 124 + i * (tab + 6), 10, tab, 30);
-    _done.frame = CGRectMake(pw - in - 78, 10, 78, 30);
+    CGFloat top = 78, second = 109, bottom = 144, tab = (pw - 2 * in - 106 - 72) / PAGES - 5;
+    _title.frame = CGRectMake(in, 10, 104, 30);
+    for (int i = 0; i < PAGES; i++) _pages[i].frame = CGRectMake(in + 106 + i * (tab + 5), 10, tab, 30);
+    _done.frame = CGRectMake(pw - in - 70, 10, 70, 30);
+    _layout.frame = CGRectMake(in, top - 3, pw - 2 * in, 66);
     _about.frame = CGRectMake(in, 43, pw - 2 * in, 32);
     for (UILabel *text in @[_sizeText, _deadText]) text.frame = CGRectMake(in, top, 132, 30);
     for (UILabel *text in @[_seeText, _jumpText, _hueText]) text.frame = CGRectMake(in, second, 132, 30);
@@ -344,7 +368,7 @@ static const unsigned colours[] = { BLUE, 0x2B8A94, 0x3C8A46, 0xC9962B, 0xC8642A
 - (void)choose:(PadControl *)c {
     _sure = NO;
     _chosen = c;
-    if (_page == STICKS && c && !c.isStick) _page = LOOK;
+    if (c && (_page == CONTROLLER || (_page == STICKS && !c.isStick))) _page = LOOK;
     [self setNeedsLayout];
 }
 
@@ -386,6 +410,8 @@ static const unsigned colours[] = { BLUE, 0x2B8A94, 0x3C8A46, 0xC9962B, 0xC8642A
 - (void)deadened { g_look.dead = round(_dead.value * 100) / 100; [self slid]; }
 - (void)jumpMoved { g_look.jumpAt = round(_jumpAt.value * 100) / 100; [self slid]; }
 - (void)jumps { g_look.upJumps = !g_look.upJumps; [self changed]; [self keep]; }
+- (void)magnify { g_look.magnifier = !g_look.magnifier; [self keep]; }
+- (void)layout:(UIButton *)b { g_look.gamesLayout = b.tag; [self keep]; }
 - (void)usable { g_look.onlyUsable = !g_look.onlyUsable; [self changed]; [self keep]; }
 - (void)always { _chosen.always = !_chosen.always; [self changed]; [self keep]; }
 - (void)done { [_controls save]; _controls.editing = NO; }

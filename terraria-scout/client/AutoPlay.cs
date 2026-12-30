@@ -486,7 +486,9 @@ public static class AutoPlay
                 {
                     if (nearStep < 20) { if (Near(t, say)) return; nearStep = 20; since = now; return; }
                     if (nearStep < 21) { if (Ramp(t, say)) return; nearStep = 21; since = now; return; }
-                    if (Buttons(t, say)) return;
+                    if (nearStep < 22) { if (Buttons(t, say)) return; nearStep = 22; since = now; return; }
+                    if (OperatingSystem.IsIOS() && nearStep < 23) { if (Glass(t, say)) return; nearStep = 23; since = now; return; }
+                    if (OperatingSystem.IsIOS() && Controller(t, say)) return;
                     nearDone = true; since = now;
                     return;
                 }
@@ -883,6 +885,178 @@ public static class AutoPlay
         if (at == 20) { say(rampLine); rampLine = ""; Axis(axis, axis >= 4 ? -1 : 0); }
         rampStep++;
         return true;
+    }
+
+    // The app's magnifier: a tap places one block where it was, sliding only aims, resting digs.
+    private static int glassStep, glassFrames;
+    private static double glassSince;
+    private static (int X, int Y) one, two;
+    private static bool Glass(double t, Action<string> say)
+    {
+        Player p = Main.LocalPlayer;
+        double d = t - glassSince;
+        glassFrames++;
+        void On() { glassStep++; glassSince = t; glassFrames = 0; }
+        void Touch((int X, int Y) tile, int down, int below = 0)
+        {
+            double k = (double)Main.instance.Window.ClientBounds.Width / Main.graphics.GraphicsDevice.PresentationParameters.BackBufferWidth;
+            var at = Microsoft.Xna.Framework.Vector2.Transform(new Microsoft.Xna.Framework.Vector2(tile.X * 16 + 8, tile.Y * 16 + 8) - Main.screenPosition, Main.GameViewMatrix.TransformationMatrix);
+            app_test_touch((int)(at.X * k), (int)(at.Y * k) + below, down);
+        }
+        string There((int X, int Y) tile) => Main.tile[tile.X, tile.Y].HasTile ? "a block" : "nothing";
+        p.immune = true; p.immuneTime = 60;
+        Main.dayTime = true; Main.time = 20000;
+        switch (glassStep)
+        {
+            case 0:
+                if (d < 1.5) return true;
+                int px = (int)(p.Center.X / 16), feet = (int)((p.position.Y + p.height + 4) / 16);
+                for (int x = px - 6; x <= px + 6; x++)                  // level ground, and air above it
+                    for (int y = feet - 9; y <= feet + 1; y++)
+                        if (y < feet) WorldGen.KillTile(x, y, noItem: true);
+                        else WorldGen.PlaceTile(x, y, TileID.Dirt, mute: true, forced: true);
+                (one, two) = ((px + 2, feet - 1), (px + 3, feet - 1));
+                foreach (Item i in p.inventory) i.TurnToAir();
+                p.inventory[0].SetDefaults(ItemID.DirtBlock); p.inventory[0].stack = 50; p.selectedItem = 0;
+                On();
+                return true;
+            case 1:
+                if (d < 1) return true;
+                Touch(one, 1);
+                if (glassFrames < 2) return true;
+                Touch(one, 0);
+                On();
+                return true;
+            case 2:
+                Touch(one, 0);
+                if (d < 1.5) return true;
+                say($"[play] magnifier, a tap: {There(one)} there, in reach {(Possible() & 16384) != 0}, pointer on {Player.tileTargetX - one.X},{Player.tileTargetY - one.Y}");
+                On();
+                return true;
+            case 3:                                                     // from above down to the second place, and long enough there for a picture
+                Touch(two, 1, d < 0.2 ? -60 : 0);
+                if (d < 14) return true;
+                say($"[play] magnifier, slid there and still down: {There(two)}");
+                Touch(two, 0);
+                On();
+                return true;
+            case 4:
+                Touch(two, 0);
+                if (d < 1.5) return true;
+                say($"[play] magnifier, lifted: {There(two)}");
+                p.inventory[0].SetDefaults(ItemID.CopperPickaxe);
+                On();
+                return true;
+            case 5:                                                     // resting on it digs, and goes on when it moves on
+                if (d < 1) return true;
+                Touch(d < 1.5 || Main.tile[one.X, one.Y].HasTile ? one : two, 1);
+                if (d < 12 && Main.tile[two.X, two.Y].HasTile) return true;
+                say($"[play] magnifier, resting with a pickaxe: {There(one)}, then {There(two)}, after {d - 1:0.0} s");
+                p.inventory[0].SetDefaults(ItemID.DirtBlock); p.inventory[0].stack = 50;
+                Touch(two, 0);
+                On();
+                return true;
+            case 6:                                                     // too far away
+                if (d < 1) { Touch(two, 0); return true; }
+                Touch((one.X + 12, one.Y), 1, d < 1.3 ? -60 : 0);
+                if (d < 14) return true;
+                say($"[play] magnifier, far away: in reach {(Possible() & 16384) != 0}");
+                app_test_touch(0, 0, -1);
+                On();
+                return false;
+            default:
+                return false;
+        }
+    }
+
+    // A real controller, for the app: another one than its own, plugged in while playing.
+    [DllImport("SDL2")] private static extern int SDL_JoystickDetachVirtual(int index);
+    [DllImport("libcoreclr")] private static extern int app_controller();
+    private static int realStep, realIndex, realSwings;
+    private static double realSince;
+    private static float realX, realTop, realY;
+    private static IntPtr touchPad;
+    private static bool Controller(double t, Action<string> say)
+    {
+        Player p = Main.LocalPlayer;
+        double d = t - realSince;
+        void On() { realStep++; realSince = t; realX = p.position.X; realY = realTop = p.position.Y; realSwings = 0; lastSwing = 0; }
+        realTop = Math.Min(realTop, p.position.Y);
+        if (p.itemAnimation > lastSwing) realSwings++;
+        lastSwing = p.itemAnimation;
+        p.immune = true; p.immuneTime = 60;
+        string Moved() => $"{(p.position.X - realX) / 16:0.0} blocks";
+        switch (realStep)
+        {
+            case 0:
+            case 9:
+                touchPad = pad;
+                realIndex = SDL_JoystickAttachVirtual(1, 6, 15, 0);
+                pad = SDL_JoystickOpen(realIndex);
+                Axis(4, -1); Axis(5, -1);
+                p.inventory[0].SetDefaults(ItemID.CopperShortsword); p.selectedItem = 0;
+                On();
+                return true;
+            case 1:
+                Axis(0, 0.12f); Axis(2, -0.1f);                         // worn sticks
+                if (d < 2) return true;
+                say($"[play] controller plugged in: state {app_controller()}, its sticks drift: walked {Moved()}, aims {PlayerInput.GamepadThumbstickRight}");
+                On();
+                return true;
+            case 2:
+            case 10:
+                Axis(0, d < 1.5 ? 0.9f : 0);
+                if (d < 2) return true;
+                say($"[play] controller, left stick right: walked {Moved()}, state {app_controller()}");
+                On();
+                return true;
+            case 3:
+                Button(0, d < 0.4);
+                if (d < 2) return true;
+                say($"[play] controller, A: jumped {(realY - realTop) / 16:0.0} blocks, on a mount {p.mount.Active}");
+                On();
+                return true;
+            case 4:                                                     // long enough for a picture
+                Axis(0, d < 0.4 ? -0.9f : 0); Axis(5, d is > 1 and < 13 ? 1 : -1);
+                if (d < 14) return true;
+                say($"[play] controller, right trigger held: {realSwings} swings, faces {(p.direction < 0 ? "left" : "right")}");
+                On();
+                return true;
+            case 5:
+                Button(3, d < 0.4);                                     // Y
+                if (d < 2) return true;
+                realX = Terraria.UI.Gamepad.UILinkPointNavigator.CurrentPoint;
+                On();
+                return true;
+            case 6:
+                Button(12, d < 0.3);                                    // down on the D-pad
+                if (d < 13) return true;
+                say($"[play] controller, Y: bag open {Main.playerInventory}, down goes to place {Terraria.UI.Gamepad.UILinkPointNavigator.CurrentPoint}, pointer hidden {Hidden()}, hints hidden {Main.GamepadDisableInstructionsDisplay}");
+                On();
+                return true;
+            case 7:
+                Button(3, d < 0.4);
+                if (d < 2) return true;
+                say($"[play] controller, Y again: bag open {Main.playerInventory}");
+                SDL_JoystickDetachVirtual(realIndex);
+                pad = touchPad;
+                On();
+                return true;
+            case 8:
+                if (d < 1) return true;
+                app_test_walk(d < 2.5 ? 1 : 0, 0);
+                if (d < 3) return true;
+                say($"[play] controller unplugged: state {app_controller()}, the screen's stick walks {Moved()}");
+                On();
+                return true;
+            case 11:
+                SDL_JoystickDetachVirtual(realIndex);
+                pad = touchPad;
+                On();
+                return true;
+            default:
+                return d < 1;
+        }
     }
 
     // Which buttons the app shows: only those that can do something. And up on the app's left stick: jumps,

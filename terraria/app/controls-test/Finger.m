@@ -7,6 +7,7 @@
 
 @implementation Finger {
     XCUIApplication *_app;
+    NSDictionary *_more;           // for the app's environment
 }
 - (NSString *)folder {
     NSString *folder = NSProcessInfo.processInfo.environment[@"PICTURES"] ?: @"/tmp/controls-pictures";
@@ -21,6 +22,7 @@
     NSMutableDictionary *env = [@{ @"STATE": @(state).stringValue, @"NOTES": [[self folder] stringByAppendingString:@"/touches.txt"] } mutableCopy];
     if (fresh) env[@"FRESH"] = @"1";
     if (flags >= 0) env[@"FLAGS"] = @(flags).stringValue;
+    [env addEntriesFromDictionary:_more ?: @{}];
     _app.launchEnvironment = env;
     [_app launch];
     [NSThread sleepForTimeInterval:1.5];
@@ -234,6 +236,76 @@
     [self drag:stick by:CGVectorMake(0, -60)];
     XCTAssertLessThan([self value:@"farY"], -90);
     [self expect:@"jumps" is:0 why:@"climbs instead"];
+}
+
+// With a block in hand: a tap uses it once, sliding only aims, resting goes on.
+- (void)test6Magnifier {
+    [self start:1 fresh:YES];
+    CGPoint at = CGPointMake(480, 220);
+    [[self at:at] tap];
+    [self expect:@"clicks" is:1 why:@"a tap"];
+    XCTAssertEqualWithAccuracy([self value:@"clickX"], at.x, 3);
+    XCTAssertEqualWithAccuracy([self value:@"clickY"], at.y, 3);
+    [self expect:@"mouse" is:0 why:@"only for a moment"];
+    [self drag:CGPointMake(400, 180) by:CGVectorMake(90, 40)];
+    [self expect:@"clicks" is:2 why:@"once, where it left"];
+    XCTAssertEqualWithAccuracy([self value:@"clickX"], 490, 6);
+    XCTAssertEqualWithAccuracy([self value:@"clickY"], 220, 6);
+    [[self at:at] pressForDuration:1.2];
+    [self expect:@"clicks" is:3 why:@"held down once"];
+    [self expect:@"mouse" is:0 why:@"let go"];
+    [[self at:CGPointMake(120, 24)] tap];
+    [self expect:@"clicks" is:4 why:@"the hotbar's taps as they are"];
+    [_app terminate];
+    _more = @{ @"FINGER": @"{480, 260}" };
+    [self start:1 fresh:YES];
+    XCTAssertTrue([self control:@"magnifier"].exists);
+    [self picture:@"21 magnifier"];
+    [_app terminate];
+    _more = @{ @"FINGER": @"{520, 40}" };
+    [self start:1 fresh:YES flags:8];
+    [self picture:@"22 magnifier near the edge, out of reach"];
+    [_app terminate];
+    _more = nil;
+    [self start:1 fresh:YES flags:4096];
+    [[self at:at] tap];
+    [self expect:@"clicks" is:1 why:@"a weapon hits at once"];
+}
+
+// A controller that is plugged in while playing: drifts a little, then A, right, RT, X.
+- (void)test7Controller {
+    _more = @{ @"CONTROLLER": @"1" };
+    [self start:1 fresh:YES];
+    XCTAssertTrue([self control:@"jump"].exists);
+    [NSThread sleepForTimeInterval:10];
+    NSString *all = [NSString stringWithContentsOfFile:[[self folder] stringByAppendingString:@"/touches.txt"] encoding:NSUTF8StringEncoding error:nil];
+    NSRange start = [all rangeOfString:@"started" options:NSBackwardsSearch];
+    NSString *notes = start.length ? [all substringFromIndex:start.location] : @"";
+    NSUInteger last = 0;
+    for (NSString *line in @[@"controller 0", @"controller 1", @"pad axis 4 to 100", @"controller 3", @"pad axis 0 to", @"pad axis 5 to 100"]) {
+        NSRange r = [notes rangeOfString:line];
+        XCTAssertNotEqual(r.location, NSNotFound, @"%@ in %@", line, notes);
+        if (r.length) { if (![line isEqualToString:@"controller 3"]) XCTAssertGreaterThanOrEqual(r.location, last, @"%@ in %@", line, notes); last = MIN(r.location, last ?: r.location); }
+    }
+    XCTAssertNotEqual([notes rangeOfString:@"pad axis 2 to"].location, NSNotFound, @"attacks the way he walks");
+    XCTAssertEqual([notes rangeOfString:@"pad button 2"].location, NSNotFound, @"X heals, it isn't the game's X");
+    [self expect:@"actions" is:1 why:@"X heals"];
+    [self expect:@"controller" is:3 why:@"in use"];
+    XCTAssertFalse([self control:@"jump"].exists);
+    [self picture:@"23 a controller in use"];
+    [[self at:CGPointMake(480, 200)] tap];
+    [NSThread sleepForTimeInterval:0.5];
+    XCTAssertTrue([self control:@"jump"].exists, @"a touch brings the buttons back");
+    [self expect:@"controller" is:1 why:@"at rest"];
+    [_app terminate];
+    [self start:0 fresh:YES];
+    [NSThread sleepForTimeInterval:3];
+    [[self at:[self middle:@"edit"]] tap];
+    [self press:@"Controller"];
+    [self picture:@"24 the controller's page"];
+    [self press:@"Terraria's own layout"];
+    [self picture:@"25 the game's own layout"];
+    _more = nil;
 }
 
 - (void)test3Reset {

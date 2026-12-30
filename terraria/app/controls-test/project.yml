@@ -8,7 +8,7 @@ targets:
   ControlsTest:
     type: application
     platform: iOS
-    sources: [main.m, ../native/controls.m, ../native/editor.m]
+    sources: [main.m, ../native/controls.m, ../native/editor.m, ../native/loupe.m]
     info:
       path: Info.plist
       properties:

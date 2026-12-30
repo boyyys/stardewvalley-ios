@@ -65,6 +65,7 @@ public static class TerrariaHost
         Keyboard((pressed & 64) != 0);
         pressed = 0;
         int state = GameActions.State();
+        GameActions.UseController(state != 1 && app_controller() == 3);
         if (state == 1)
             possible = GameActions.Possible();
         app_frame(state, possible | (GameActions.BagOpen() ? 1 : 0) | (GameActions.LockedOn() ? 2 : 0)
@@ -224,6 +225,7 @@ public static class TerrariaHost
     [DllImport("libcoreclr")] private static extern void app_frame(int playing, int flags);
     [DllImport("libcoreclr")] private static extern int app_hitting();
     [DllImport("libcoreclr")] private static extern int app_editing();
+    [DllImport("libcoreclr")] private static extern int app_controller();
 
     /// <summary>iOS has no text colours; the exception would keep tModLoader's error box from showing.</summary>
     public static void SetColor(ConsoleColor color) { }

@@ -18,30 +18,7 @@ enum { PAD_A, PAD_B, PAD_X, PAD_Y, PAD_BACK, PAD_GUIDE, PAD_START, PAD_LEFT_STIC
 #define TRIGGER 100   // a trigger instead of a button: TRIGGER + axis
 
 static void *g_pad;
-
-// Terraria only listens to the first controller it finds, so a real one (or the one the simulator
-// makes up) would switch the touch buttons off. FNA reads controllers through these two instead of
-// SDL's (see pinvoke_override in main.m): every controller also reports what the touch buttons do.
-extern int SDL_JoystickInstanceID(void *joystick);
-extern void *SDL_GameControllerFromInstanceID(int instance);
-extern short SDL_GameControllerGetAxis(void *controller, int axis);
-extern unsigned char SDL_GameControllerGetButton(void *controller, int button);
-
-static void *touch_controller(void *asked) {
-    void *touch = g_pad ? SDL_GameControllerFromInstanceID(SDL_JoystickInstanceID(g_pad)) : NULL;
-    return touch == asked ? NULL : touch;
-}
-
-short app_pad_axis(void *controller, int axis) {
-    void *touch = touch_controller(controller);
-    int a = SDL_GameControllerGetAxis(controller, axis), b = touch ? SDL_GameControllerGetAxis(touch, axis) : 0;
-    return (short)(abs(b) > abs(a) ? b : a);
-}
-
-unsigned char app_pad_button(void *controller, int button) {
-    void *touch = touch_controller(controller);
-    return SDL_GameControllerGetButton(controller, button) || (touch && SDL_GameControllerGetButton(touch, button));
-}
+PadLook g_look = { 1, 0, NO, YES, BLUE, YES, 0.2, YES, 0.55, NO, YES };
 
 static void set_axis(int axis, CGFloat value) {
     SDL_JoystickSetVirtualAxis(g_pad, axis, (short)(MAX(-1, MIN(1, value)) * 32767));
@@ -52,6 +29,27 @@ static void set_button(int button, BOOL down) {
         set_axis(button - TRIGGER, down ? 1 : -1);
     else
         SDL_JoystickSetVirtualButton(g_pad, button, down);
+}
+
+// ---- what a push of a stick means --------------------------------------------------------------------------
+// Two things are taken off a stick before the game acts on it (measured by the practice player): FNA
+// cuts 24 % of the left and 27 % of the right one off each axis, and the game walks from a quarter of
+// the rest, up and down from 0.4. So a stick had to be pushed 45 %, and aiming snapped to the axes. Here
+// that is put back: what gets through is what is meant.
+static CGFloat through(CGFloat v, int axis) {
+    CGFloat cut = axis < AXIS_RIGHT_X ? 7849 / 32768.0 : 8689 / 32768.0;
+    return v == 0 ? 0 : (v > 0 ? 1 : -1) * (cut + (1 - cut) * MIN(1, fabs(v)));
+}
+// Past the dead zone he walks at once.
+static void walked(CGFloat x, CGFloat y, CGFloat *ox, CGFloat *oy) {
+    CGFloat n = hypot(x, y), out = n <= g_look.dead ? 0 : 0.27 + 0.73 * (MIN(n, 1) - g_look.dead) / (1 - g_look.dead);
+    *ox = through(n > 0 ? x / n * out : 0, AXIS_LEFT_X);
+    *oy = through(n > 0 ? y / n * out : 0, AXIS_LEFT_Y);
+}
+static void aimed(CGFloat x, CGFloat y, CGFloat *ox, CGFloat *oy) {
+    CGFloat n = hypot(x, y), out = n <= g_look.dead ? 0 : MAX(0.08, (MIN(n, 1) - g_look.dead) / (1 - g_look.dead));
+    *ox = through(n > 0 ? x / n * out : 0, AXIS_RIGHT_X);
+    *oy = through(n > 0 ? y / n * out : 0, AXIS_RIGHT_Y);
 }
 
 // ---- the look: Terraria's blue panels as discs of square pixels, with icons drawn for this app ---------
@@ -118,20 +116,24 @@ static float g_pinch = 1;
 // the target while the game's lock-on is active, which then does the aiming, or at the cross while
 // that is moved by hand (smart cursor off). With the cross and a tool or a block in hand, a gentle push
 // of the stick only moves the cross, to pick the block; all the way also digs or places.
-static BOOL g_stick, g_hit, g_locked, g_manual, g_blocks;
+static CFTimeInterval g_real_used = -1, g_touched;      // the last use of a real controller, and the last touch
+static BOOL g_stick, g_hit, g_locked, g_manual, g_blocks, g_pad_hits;
 static CGFloat g_aim_x, g_aim_y, g_facing = 1;
 static BOOL stick_hits(void) { return g_stick && (!g_manual || !g_blocks || hypot(g_aim_x, g_aim_y) > 0.75); }
 static void aim(void) {
     BOOL ahead = g_hit && !g_stick && !g_locked && !g_manual;
-    set_axis(AXIS_RIGHT_X, g_stick ? g_aim_x : ahead ? g_facing * 0.7 : 0);
-    set_axis(AXIS_RIGHT_Y, g_stick ? g_aim_y : 0);
+    CGFloat x, y;
+    aimed(g_stick ? g_aim_x : ahead ? g_facing * 0.7 : 0, g_stick ? g_aim_y : 0, &x, &y);
+    set_axis(AXIS_RIGHT_X, x);
+    set_axis(AXIS_RIGHT_Y, y);
     set_axis(AXIS_RIGHT_TRIGGER, stick_hits() || g_hit ? 1 : -1);
 }
-// 1: the right stick hits, 2: the hit button does. Host/GameActions.cs keeps every weapon swinging.
-int app_hitting(void) { return (stick_hits() ? 1 : 0) | (g_hit ? 2 : 0); }
+// 1: the right stick hits, 2: the hit button or a controller's does. Host/GameActions.cs keeps every
+// weapon swinging.
+int app_hitting(void) { return (stick_hits() ? 1 : 0) | (g_hit || g_pad_hits ? 2 : 0); }
 
 // The practice player's thumb on the right stick (terraria-scout/client/AutoPlay.cs).
-void app_test_stick(float x, float y, int held) { g_stick = held; g_aim_x = x; g_aim_y = y; aim(); }
+void app_test_stick(float x, float y, int held) { g_touched = CACurrentMediaTime(); g_stick = held; g_aim_x = x; g_aim_y = y; aim(); }
 
 // ---- walking and jumping ---------------------------------------------------------------------------
 // Pushing the left stick up jumps, for as long as it stays up, standing or walking; the jump button does
@@ -142,26 +144,196 @@ static void jump(void) {
     if (g_up_taken) g_up_spent = g_up;
     set_axis(AXIS_LEFT_TRIGGER, g_jump || (g_up && !g_up_spent) ? 1 : -1);
 }
-// How far it is pushed, 0 to 1 each way. The game starts to walk at a quarter and goes up and down at
-// 0.4, so what is just past the dead zone has to count for a bit more than a quarter.
+// How far it is pushed, 0 to 1 each way.
 static void walk(CGFloat x, CGFloat y) {
-    CGFloat n = hypot(x, y), out = n <= g_look.dead ? 0 : 0.3 + 0.7 * (n - g_look.dead) / (1 - g_look.dead);
-    set_axis(AXIS_LEFT_X, n > 0 ? x / n * out : 0);
-    set_axis(AXIS_LEFT_Y, n > 0 ? y / n * out : 0);
+    CGFloat n = hypot(x, y), ox, oy;
+    walked(x, y, &ox, &oy);
+    set_axis(AXIS_LEFT_X, ox);
+    set_axis(AXIS_LEFT_Y, oy);
     // Down again needs a little less, or it would flutter at the line.
     g_up = g_look.upJumps && n > g_look.dead && -y >= g_look.jumpAt - (g_up ? 0.08 : 0);
     if (!g_up) g_up_spent = NO;
     jump();
 }
-void app_test_walk(float x, float y) { walk(x, y); }     // the practice player's thumb on the left stick
+void app_test_walk(float x, float y) { g_touched = CACurrentMediaTime(); walk(x, y); }     // the practice player's thumb on the left stick
+
+// ---- real controllers ----------------------------------------------------------------------------------
+// Terraria only listens to the first controller it finds, and that can be the touch buttons', a real one
+// or the one the simulator makes up. So FNA asks here (pinvoke_override in main.m), and every controller
+// answers with what all of them do, whichever was there first and whatever is plugged in later.
+//
+// While playing, their buttons mean what most games do with them: A jumps (in Terraria's own layout the
+// left trigger does). In the inventory, the menus and on the map they are the game's own, and always in
+// the game's own layout, which can be chosen in the menu.
+extern int SDL_NumJoysticks(void), SDL_JoystickGetDeviceInstanceID(int index);
+extern int SDL_JoystickInstanceID(void *joystick);
+extern void *SDL_GameControllerFromInstanceID(int instance);
+extern short SDL_GameControllerGetAxis(void *controller, int axis);
+extern unsigned char SDL_GameControllerGetButton(void *controller, int button);
+extern const char *SDL_GameControllerName(void *controller);
+
+enum { PAD_UP = 11, PAD_DOWN, PAD_LEFT, PAD_RIGHT, PAD_BUTTONS = 21, PAD_AXES = 6 };
+static CGFloat g_real_axis[PAD_AXES];             // what they add, after the layout
+static BOOL g_real_button[PAD_BUTTONS];
+static int g_reals, g_playing;
+static char g_real_name[64];
+
+static void look_at_controllers(void) {
+    static CFTimeInterval last;
+    static BOOL was[PAD_BUTTONS + 2], stale[PAD_BUTTONS + 2];
+    static int wasPlaying = -1;
+    CFTimeInterval now = CACurrentMediaTime();
+    if (now - last < 0.002)                       // FNA asks for one thing after the other
+        return;
+    last = now;
+    CGFloat axis[PAD_AXES] = { 0 };
+    BOOL button[PAD_BUTTONS + 2] = { 0 };         // the last two: the triggers
+    int touch = g_pad ? SDL_JoystickInstanceID(g_pad) : -1, reals = 0;
+    for (int i = 0, n = SDL_NumJoysticks(); i < n; i++) {
+        int id = SDL_JoystickGetDeviceInstanceID(i);
+        void *c = id >= 0 && id != touch ? SDL_GameControllerFromInstanceID(id) : NULL;
+        if (!c)
+            continue;
+        if (!reals++) {
+            const char *name = SDL_GameControllerName(c);
+            snprintf(g_real_name, sizeof g_real_name, "%s", name ? name : "Controller");
+        }
+        for (int a = 0; a < PAD_AXES; a++) {
+            CGFloat v = MAX(-1, SDL_GameControllerGetAxis(c, a) / 32767.0);
+            if (fabs(v) > fabs(axis[a])) axis[a] = v;
+        }
+        for (int b = 0; b < PAD_BUTTONS; b++)
+            if (SDL_GameControllerGetButton(c, b)) button[b] = YES;
+    }
+    g_reals = reals;
+    button[PAD_BUTTONS] = axis[AXIS_LEFT_TRIGGER] > 0.3;
+    button[PAD_BUTTONS + 1] = axis[AXIS_RIGHT_TRIGGER] > 0.3;
+    BOOL used = hypot(axis[0], axis[1]) > 0.5 || hypot(axis[2], axis[3]) > 0.5;
+    // What was pressed for a window is not also pressed in the world, or the other way round.
+    BOOL moved = wasPlaying != g_playing;
+    wasPlaying = g_playing;
+    for (int b = 0; b < PAD_BUTTONS + 2; b++) {
+        used |= button[b];
+        if (moved && was[b]) stale[b] = YES;
+        if (!button[b]) stale[b] = NO;
+    }
+    if (used) g_real_used = now;
+
+    BOOL own = !g_playing || g_look.gamesLayout;
+#define on(b) (button[b] && !stale[b])
+#define pressed(b) (on(b) && !was[b])
+    CGFloat out[PAD_AXES];
+    walked(axis[0], axis[1], &out[0], &out[1]);
+    aimed(axis[2], axis[3], &out[2], &out[3]);
+    BOOL hits = on(PAD_BUTTONS + 1), left = on(PAD_BUTTONS);
+    out[4] = left ? own ? axis[4] : 0 : 0;
+    out[5] = hits ? g_playing ? 1 : axis[5] : 0;
+    BOOL to[PAD_BUTTONS] = { 0 };
+    for (int b = 0; b < PAD_BUTTONS; b++)
+        to[b] = on(b);
+    if (!own) {
+        out[4] = on(PAD_A);                                   // jumps
+        to[PAD_B] = on(PAD_B) || left;                        // hook, open, talk
+        to[PAD_X] = on(PAD_RIGHT_STICK) || on(PAD_DOWN);      // lock on
+        to[PAD_A] = on(PAD_UP);                               // the mount
+        to[PAD_RIGHT_STICK] = to[PAD_UP] = to[PAD_DOWN] = to[PAD_LEFT] = to[PAD_RIGHT] = NO;
+        if (pressed(PAD_X)) g_pressed |= DO_HEAL;
+        if (pressed(PAD_LEFT)) g_pressed |= DO_MANA;
+        if (pressed(PAD_RIGHT)) g_pressed |= DO_BUFF;
+    }
+#undef on
+#undef pressed
+    // Attacking without aiming goes where he walks, as with the hit button.
+    if (fabs(axis[0]) > 0.3) g_facing = axis[0] > 0 ? 1 : -1;
+    if (g_playing && hits && out[2] == 0 && out[3] == 0 && !g_locked && !g_manual)
+        out[2] = through(g_facing * 0.6, AXIS_RIGHT_X);
+    g_pad_hits = g_playing && hits;
+    memcpy(g_real_axis, out, sizeof out);
+    memcpy(g_real_button, to, sizeof to);
+    memcpy(was, button, sizeof was);
+}
+static void *touch_controller(void) { return g_pad ? SDL_GameControllerFromInstanceID(SDL_JoystickInstanceID(g_pad)) : NULL; }
+short app_pad_axis(void *controller, int axis) {
+    look_at_controllers();
+    void *touch = touch_controller();
+    CGFloat a = touch ? SDL_GameControllerGetAxis(touch, axis) / 32767.0 : 0, b = axis >= 0 && axis < PAD_AXES ? g_real_axis[axis] : 0;
+    return (short)(MAX(-1, MIN(1, fabs(b) > fabs(a) ? b : a)) * 32767);
+}
+unsigned char app_pad_button(void *controller, int button) {
+    look_at_controllers();
+    void *touch = touch_controller();
+    return (touch && SDL_GameControllerGetButton(touch, button)) || (button >= 0 && button < PAD_BUTTONS && g_real_button[button]);
+}
+// 1: one is connected, 2: it was used after the last touch.
+int app_controller(void) { return !g_reals ? 0 : g_real_used > g_touched ? 3 : 1; }
+NSString *controller_name(void) { return g_reals ? @(g_real_name) : nil; }
 
 // ---- a finger that rests is a right click ----------------------------------------------------------
 // In the inventory only: opens bags, splits stacks, puts equipment on. So there a tap has to click
 // when the finger leaves, not when it lands. FNA asks here for the mouse (pinvoke_override in main.m).
 extern unsigned SDL_GetMouseState(int *x, int *y);
 static BOOL g_rest_is_right;
+CGFloat app_inset(void);
+static BOOL g_builds, g_tool, g_reach, g_pinching;     // see building()
 static int g_test_x, g_test_y, g_test = -1;      // the practice player's finger: 1 down, 0 up
 void app_test_touch(int x, int y, int down) { g_test_x = x; g_test_y = y; g_test = down; }
+
+// With a tool or a block in hand a touch in the world shows the magnifier, and:
+//   a short tap uses the item once, where the finger was;
+//   sliding only aims: it is used once where the finger leaves, or, with a tool, also when it rests there;
+//   resting from the start goes on using it, also while the finger then moves on.
+// The hotbar and the minimap get their taps as they are.
+static struct { BOOL down, uses, slid, plain; CFTimeInterval since, rest, click; int looks, x, y, fromX, fromY; } g_build;
+BOOL app_magnifies(CGPoint *finger, BOOL *reach) {
+    *finger = CGPointMake(g_build.x, g_build.y);
+    *reach = g_reach;
+    return g_build.down && !g_build.plain && !g_pinching;
+}
+static unsigned building(unsigned raw, int *x, int *y) {
+    static struct { CFTimeInterval at; int x, y; } path[8];
+    static int steps;
+    CFTimeInterval now = CACurrentMediaTime();
+    BOOL down = raw & 1;
+    if (down && !g_build.down) {
+        CGSize s = UIScreen.mainScreen.bounds.size;
+        CGFloat w = MAX(s.width, s.height), pt = MIN(s.width, s.height) / 720, inset = app_inset();
+        g_build.plain = (*x < inset + 470 * pt && *y < 80 * pt) || (*x > w - inset - 292 * pt && *y < 360 * pt);
+        g_build.uses = g_build.slid = NO;
+        g_build.since = g_build.rest = now;
+        g_build.fromX = *x; g_build.fromY = *y;
+        steps = 0;
+    }
+    if (down) {
+        path[steps++ % 8] = (typeof(path[0])){ now, *x, *y };
+        if (hypot(*x - g_build.fromX, *y - g_build.fromY) > 6) {
+            g_build.slid = YES;
+            g_build.rest = now;
+            g_build.fromX = *x; g_build.fromY = *y;
+        }
+        if (g_pinching) g_build.uses = NO;
+        else if (!g_build.uses && !g_build.plain && now - g_build.rest > (g_build.slid ? 0.5 : 0.28) && (g_tool || !g_build.slid)) {
+            g_build.uses = YES;
+            [[[UIImpactFeedbackGenerator alloc] initWithStyle:UIImpactFeedbackStyleLight] impactOccurred];
+        }
+        g_build.x = *x; g_build.y = *y;
+    } else if (g_build.down) {
+        g_build.click = g_build.uses || g_build.plain || g_pinching ? 0 : now + 0.12;
+        g_build.looks = 4;                       // and at least this many looks at the mouse
+        // A finger rolls a little when it leaves: where it was just before counts.
+        for (int i = steps - 1; i >= 0 && i >= steps - 8; i--) {
+            g_build.x = path[i % 8].x; g_build.y = path[i % 8].y;
+            if (now - path[i % 8].at > 0.05) break;
+        }
+        g_build.uses = NO;
+    }
+    g_build.down = down;
+    if (g_build.plain && down)
+        return raw;
+    BOOL clicks = !down && g_build.click > 0 && (now < g_build.click || g_build.looks > 0);
+    g_build.looks--;
+    if (clicks) { *x = g_build.x; *y = g_build.y; }
+    return (raw & ~1u) | (g_build.uses || clicks ? 1 : 0);
+}
 
 unsigned app_mouse(int *x, int *y) {
     static BOOL was, right;
@@ -169,6 +341,13 @@ unsigned app_mouse(int *x, int *y) {
     static int fromX, fromY, clicks;
     unsigned raw = SDL_GetMouseState(x, y);
     if (g_test >= 0) { *x = g_test_x; *y = g_test_y; raw = g_test; }
+    if (g_playing && g_builds && g_look.magnifier) {
+        was = raw & 1;
+        since = -1;
+        return building(raw, x, y);
+    }
+    g_build.down = g_build.uses = NO;
+    g_build.click = 0;
     if (!g_rest_is_right && !clicks && !right) {
         was = NO;                                // a finger already down when the bag opens is no tap
         if (raw & 1) { was = YES; since = -1; }
@@ -196,7 +375,7 @@ unsigned app_mouse(int *x, int *y) {
 }
 
 // ---- what every control has -----------------------------------------------------------------------
-PadLook g_look = { 1, 0, NO, YES, BLUE, YES, 0.2, YES, 0.55 };
+
 
 @implementation PadControl
 - (instancetype)initWithFrame:(CGRect)frame {
@@ -343,7 +522,6 @@ PadLook g_look = { 1, 0, NO, YES, BLUE, YES, 0.2, YES, 0.55 };
     if (n > 1) { x /= n; y /= n; }
     _knob.center = CGPointMake(r + x * r * 0.55, r + y * r * 0.55);
     if (_axis == AXIS_RIGHT_X) {
-        if (n <= g_look.dead) x = y = 0;
         g_stick = YES; g_aim_x = x; g_aim_y = y;
     } else
         walk(x, y);
@@ -387,6 +565,7 @@ extern NSString *app_jit_why(void);
     UIView *_shade;
     ControlsEditor *_editor;
     PadStick *_move, *_aim;
+    BOOL _controller;              // a real one is in use
     int _possible;                 // of the uses of the buttons
     CFTimeInterval _lastPossible[16];
     PadButton *_jump, *_bag, *_map, *_hook, *_mount, *_previous, *_next, *_smart, *_heal, *_mana, *_buff, *_zoomIn, *_zoomOut, *_keyboard, *_hit, *_lock, *_edit;
@@ -483,7 +662,14 @@ enum { CAN_USE = 16, CAN_HOOK = 64, CAN_RIDE = 128, CAN_HEAL = 256, CAN_MANA = 5
 - (void)safeAreaInsetsDidChange { [self setNeedsLayout]; }
 
 // What the menu to change the controls shows counts as playing or as the full map.
-- (int)mode { return _editor ? (_editsMap ? 3 : 1) : _state; }
+- (int)mode { return _editor ? (_editsMap ? 3 : 1) : _controller && _state ? -1 : _state; }
+// While a real controller is used there is nothing on the screen but the game; a touch brings it back.
+- (void)setController:(BOOL)used {
+    if (_controller == used)
+        return;
+    _controller = used;
+    [self refresh];
+}
 - (void)refresh {
     int s = self.mode;
     [self show:_playing when:s == 1];
@@ -618,7 +804,8 @@ enum { CAN_USE = 16, CAN_HOOK = 64, CAN_RIDE = 128, CAN_HEAL = 256, CAN_MANA = 5
         each[c.key] = d;
     }
     [NSUserDefaults.standardUserDefaults setObject:@{ @"size": @(g_look.size), @"see": @(g_look.see), @"noSticks": @(g_look.noSticks), @"grid": @(g_look.grid),
-        @"colour": @(g_look.colour), @"onlyUsable": @(g_look.onlyUsable), @"dead": @(g_look.dead), @"upJumps": @(g_look.upJumps), @"jumpAt": @(g_look.jumpAt), @"each": each } forKey:SAVED];
+        @"colour": @(g_look.colour), @"onlyUsable": @(g_look.onlyUsable), @"dead": @(g_look.dead), @"upJumps": @(g_look.upJumps), @"jumpAt": @(g_look.jumpAt),
+        @"gamesLayout": @(g_look.gamesLayout), @"magnifier": @(g_look.magnifier), @"each": each } forKey:SAVED];
 }
 static CGFloat within(NSNumber *n, CGFloat low, CGFloat high, CGFloat without) {
     return [n isKindOfClass:NSNumber.class] ? MAX(low, MIN(high, n.doubleValue)) : without;
@@ -627,7 +814,8 @@ static CGFloat within(NSNumber *n, CGFloat low, CGFloat high, CGFloat without) {
     NSDictionary *d = [NSUserDefaults.standardUserDefaults dictionaryForKey:SAVED];
     g_look = (PadLook){ within(d[@"size"], 0.6, 1.6, 1), within(d[@"see"], 0, 0.85, 0), within(d[@"noSticks"], 0, 1, 0) != 0, within(d[@"grid"], 0, 1, 1) != 0,
         (unsigned)within(d[@"colour"], 0, 0xFFFFFF, BLUE), within(d[@"onlyUsable"], 0, 1, 1) != 0,
-        within(d[@"dead"], 0.05, 0.6, 0.2), within(d[@"upJumps"], 0, 1, 1) != 0, within(d[@"jumpAt"], 0.2, 0.95, 0.55) };
+        within(d[@"dead"], 0.05, 0.6, 0.2), within(d[@"upJumps"], 0, 1, 1) != 0, within(d[@"jumpAt"], 0.2, 0.95, 0.55), within(d[@"gamesLayout"], 0, 1, 0) != 0,
+        within(d[@"magnifier"], 0, 1, 1) != 0 };
     NSDictionary *each = [d[@"each"] isKindOfClass:NSDictionary.class] ? d[@"each"] : nil;
     for (PadControl *c in _all) {
         NSDictionary *e = [each[c.key] isKindOfClass:NSDictionary.class] ? each[c.key] : nil;
@@ -647,6 +835,7 @@ static CGFloat within(NSNumber *n, CGFloat low, CGFloat high, CGFloat without) {
 }
 // Two fingers on the game itself: zoom, on the map and in the world.
 - (void)pinched:(UIPinchGestureRecognizer *)g {
+    g_pinching = g.state == UIGestureRecognizerStateBegan || g.state == UIGestureRecognizerStateChanged;
     if (_state == 1 || _state == 3)
         g_pinch *= g.scale;
     g.scale = 1;
@@ -655,6 +844,7 @@ static CGFloat within(NSNumber *n, CGFloat low, CGFloat high, CGFloat without) {
 - (BOOL)gestureRecognizer:(UIGestureRecognizer *)g shouldRecognizeSimultaneouslyWithGestureRecognizer:(UIGestureRecognizer *)o { return YES; }
 // Anything that isn't a control goes to the game; while the menu is open, nothing does.
 - (UIView *)hitTest:(CGPoint)point withEvent:(UIEvent *)event {
+    g_touched = CACurrentMediaTime();
     UIView *hit = [super hitTest:point withEvent:event];
     return hit == self ? nil : hit;
 }
@@ -678,6 +868,7 @@ int app_inset_lines(int height) {
 static ControlsView *controls;
 // Whether the menu to change the controls is open: the game waits meanwhile (Host/GameActions.cs).
 int app_editing(void) { return controls.editing; }
+UIView *controls_place(void) { return controls.superview; }
 void app_test_edit(int open) { controls.editing = open != 0; }   // the practice player's
 
 // playing: 0 menus, 1 in the world, 2 the inventory or another window is open, 3 the full map is open
@@ -685,7 +876,8 @@ void app_test_edit(int open) { controls.editing = open != 0; }   // the practice
 // cursor), 8 a tool or a block is in hand, 16 next to something to open or somebody to talk to, 32 the
 // game has its own use for up; and what is possible now: 64 a hook to throw, 128 a mount to get on or
 // off, 256 to heal, 512 to refill mana, 1024 to drink other potions, 2048 an enemy to lock on, 4096
-// something in hand that does anything (the names above: CAN_...)
+// something in hand that does anything (the names above: CAN_...); 16384 the block the pointer is on is
+// within reach, 32768 it is a tool that is in hand, 65536 somebody is talking
 void app_frame(int playing, int flags) {
     if (!controls) {
         UIWindow *window = nil;
@@ -706,6 +898,19 @@ void app_frame(int playing, int flags) {
         pinch.cancelsTouchesInView = NO;
         pinch.delegate = controls;
         [game addGestureRecognizer:pinch];
+    }
+    g_playing = playing == 1 && !controls.editing;
+    g_builds = (flags & 8) && !(flags & 65536);
+    g_tool = flags & 32768;
+    g_reach = flags & 16384;
+    look_at_controllers();
+    BOOL used = app_controller() == 3;
+    [controls setController:used];
+    static BOOL awake;
+    if (awake != used) {                          // nobody touches the screen now: it must not go dark
+        awake = used;
+        UIApplication.sharedApplication.idleTimerDisabled = used;
+        printf("[app] controller %s: %s\n", used ? "in use" : "at rest", g_real_name);
     }
     controls.state = g_pad ? playing : 0;
     // Without a hook the button is only ever a hand.

@@ -26,6 +26,8 @@ typedef struct {
     CGFloat dead;                  // how far a stick is pushed before it does anything, 0 to 1
     BOOL upJumps;                  // pushing the left stick up jumps,
     CGFloat jumpAt;                // from this far up, 0 to 1
+    BOOL gamesLayout;              // of a real controller: Terraria's own instead of A to jump
+    BOOL magnifier;                // see loupe.m
 } PadLook;
 extern PadLook g_look;
 #define BLUE 0x3F5297              // the game's panels: the colour it all comes in
@@ -46,6 +48,10 @@ extern PadLook g_look;
 @end
 
 UIColor *rgb(unsigned c, CGFloat alpha);
+int app_controller(void);          // a real one: 1 connected, 2 in use
+NSString *controller_name(void);
+BOOL app_magnifies(CGPoint *finger, BOOL *reach);   // whether a finger builds or digs now, and where
+UIView *controls_place(void);                       // the view they are in
 
 // The menu to move the controls and change their look (editor.m): over everything, takes all touches.
 @interface ControlsEditor : UIView

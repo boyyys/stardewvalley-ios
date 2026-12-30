@@ -47,7 +47,8 @@ public static class GameActions
 
     // The same numbers as app_frame's flags in native/controls.m
     public const int UpTaken = 32, CanHook = 64, CanRide = 128, CanHeal = 256, CanMana = 512, CanBuff = 1024, CanLock = 2048, CanHit = 4096;
-    private const int Everything = CanHook | CanRide | CanHeal | CanMana | CanBuff | CanLock | CanHit;
+    public const int InReach = 16384, Tool = 32768, Talks = 65536;
+    private const int Everything = InReach | CanHook | CanRide | CanHeal | CanMana | CanBuff | CanLock | CanHit;
 
     /// <summary>What the buttons that come and go could do right now, by the game's own rules, and whether
     /// the game has its own use for up (a rope to climb, gravity to turn round).</summary>
@@ -63,7 +64,7 @@ public static class GameActions
             object p = Me();
             if (uses?.Player != p)
                 uses = new Uses(p);
-            return uses.Now() | (Of(UseStyle) != 0 ? CanHit : 0);
+            return uses.Now(held!.GetValue(p)!) | (Of(UseStyle) != 0 ? CanHit : 0) | (Of(Pick) > 0 || Of(Axe) > 0 || Of(Hammer) > 0 ? Tool : 0);
         }
         catch (Exception e) when (e is MissingMemberException or InvalidCastException or ArgumentException or TargetInvocationException or NullReferenceException)
         {
@@ -85,6 +86,9 @@ public static class GameActions
         private readonly FieldInfo life, lifeMost, manaNow, manaMost, delay, dead, cursed, pulley, gravity, gravity2, stack, buff, damage, y;
         private readonly Array items, bag;
         private readonly MethodInfo refresh;
+        private readonly MethodInfo? reach;
+        private readonly Func<int> talks;
+        private readonly FieldInfo sign;
         private readonly PropertyInfo mouse;
         private readonly System.Collections.IList targets;
         private long nextBuff, nextLock;
@@ -119,9 +123,14 @@ public static class GameActions
             refresh = M(lockOn, "RefreshTargets", mouse.PropertyType, typeof(float));
             targets = (System.Collections.IList)F(lockOn, "_targets").GetValue(null)!;
             locked = Call<Func<bool>>(null, M(lockOn, "get_Enabled"));
+            reach = t.GetMethod("IsTargetTileInItemRange", any, new[] { item });
+            if (reach == null)
+                Console.WriteLine("[app] buttons: this game can't tell what is within reach");
+            talks = Call<Func<int>>(player, M(t, "get_talkNPC"));
+            sign = F(t, "sign");
         }
 
-        public int Now()
+        public int Now(object item)
         {
             int I(FieldInfo f) => (int)f.GetValue(Player)!;
             bool B(FieldInfo f) => (bool)f.GetValue(Player)!;
@@ -137,6 +146,8 @@ public static class GameActions
                 if (canBuff) can |= CanBuff;
             }
             if (Target()) can |= CanLock;
+            if (reach == null || (bool)reach.Invoke(Player, new[] { item })!) can |= InReach;
+            if (talks() >= 0 || I(sign) >= 0) can |= Talks;
             // Where the game looks for a rope when up is pushed: just above the head; and at the middle.
             object at = place!.GetValue(Player)!;
             int column = (int)((float)x!.GetValue(at)! + (int)wide!.GetValue(Player)! / 2) / 16;
@@ -265,7 +276,18 @@ public static class GameActions
     /// <summary>The mouse's arrow is hidden ("unless:" in pack.py), as in the Stardew app: a finger needs
     /// none. The game's pointer for controllers stays while playing: the circle of the smart cursor,
     /// or the cross that is moved by hand.</summary>
-    public static bool HidePointer() => State() != 1 || !(bool)padPointer!.GetValue(null)!;
+    public static bool HidePointer() => State() != 1 ? !Controller : !(bool)padPointer!.GetValue(null)!;
+
+    /// <summary>Whether a real controller is in use. Then the game's pointer shows what it is on in the
+    /// inventory and the menus, and its hints about the buttons are there where they are right.</summary>
+    public static bool Controller { get; private set; }
+    public static void UseController(bool now)
+    {
+        if (Controller == now)
+            return;
+        Controller = now;
+        Assembly.GetEntryAssembly()!.GetType("Terraria.Main")!.GetField("GamepadDisableInstructionsDisplay", any)!.SetValue(null, !now);
+    }
 
     /// <param name="pressed">Buttons pressed since the last frame; for the zoom buttons, held down.</param>
     /// <param name="pinch">How far two fingers zoomed since then; 1 is not at all.</param>
