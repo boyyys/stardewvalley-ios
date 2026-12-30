@@ -1052,8 +1052,8 @@ public static class AutoPlay
                 On();
                 return true;
             case 7:
-                Button(3, d < 0.4);
-                if (d < 2) return true;
+                Button(3, Main.playerInventory && d < 4);               // a slow Mac makes two pictures a second
+                if (d < 2 || Main.playerInventory && d < 6) return true;
                 say($"[play] controller, Y again: bag open {Main.playerInventory}");
                 SDL_JoystickDetachVirtual(realIndex);
                 pad = touchPad;
