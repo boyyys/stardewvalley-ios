@@ -257,7 +257,8 @@ that can be invisible.
 - **Icons**: 18 x 18 pixels, drawn for this app. The hook's button is also the game's button to open, use
   and talk (B on a controller), which nothing showed: next to something to use it turns into a hand.
 - Tests: `what=controls` is the controls by themselves in a small app, in which a simulated finger drags,
-  slides, hides and resets (a few minutes; pictures in `controls-pictures`). In the real game the practice
+  slides, hides and resets (a few minutes; pictures in `controls-pictures`, and every touch with its times in
+  `touches.txt`: some of GitHub's Macs are so slow that a lifted finger arrives seconds late). In the real game the practice
   player goes to the guide, sees the hand, talks to him with the button, and opens the menu.
 
 ### Memory
