@@ -45,6 +45,135 @@ public static class GameActions
     /// hook's button does that instead (the game marks it with a yellow outline).</summary>
     public static bool ToUse() { Find(); return !On(menu!) && On(use!); }
 
+    // The same numbers as app_frame's flags in native/controls.m
+    public const int UpTaken = 32, CanHook = 64, CanRide = 128, CanHeal = 256, CanMana = 512, CanBuff = 1024, CanLock = 2048, CanHit = 4096;
+    private const int Everything = CanHook | CanRide | CanHeal | CanMana | CanBuff | CanLock | CanHit;
+
+    /// <summary>What the buttons that come and go could do right now, by the game's own rules, and whether
+    /// the game has its own use for up (a rope to climb, gravity to turn round).</summary>
+    public static int Possible()
+    {
+        Find();
+        if (On(menu!))
+            return 0;
+        if (cannotTell)
+            return Everything;
+        try
+        {
+            object p = Me();
+            if (uses?.Player != p)
+                uses = new Uses(p);
+            return uses.Now() | (Of(UseStyle) != 0 ? CanHit : 0);
+        }
+        catch (Exception e) when (e is MissingMemberException or InvalidCastException or ArgumentException or TargetInvocationException or NullReferenceException)
+        {
+            cannotTell = true;                  // a newer tModLoader: then they simply stay
+            Console.WriteLine("[app] buttons: can't tell what is usable: " + e);
+            return Everything;
+        }
+    }
+    private static Uses? uses;
+    private static bool cannotTell;
+
+    private sealed class Uses
+    {
+        public readonly object Player;
+        private readonly Func<object?> hook, mount, heal, mana, food;
+        private readonly Func<bool> riding, voidBag, locked;
+        private readonly Func<int, bool> worthIt;
+        private readonly Func<int, int, bool> rope;
+        private readonly FieldInfo life, lifeMost, manaNow, manaMost, delay, dead, cursed, pulley, gravity, gravity2, stack, buff, damage, y;
+        private readonly Array items, bag;
+        private readonly MethodInfo refresh;
+        private readonly PropertyInfo mouse;
+        private readonly System.Collections.IList targets;
+        private long nextBuff, nextLock;
+        private bool canBuff, canLock;
+
+        public Uses(object player)
+        {
+            Player = player;
+            Assembly game = Assembly.GetEntryAssembly()!;
+            Type t = player.GetType(), item = game.GetType("Terraria.Item")!, lockOn = game.GetType("Terraria.GameInput.LockOnHelper")!, main = game.GetType("Terraria.Main")!;
+            FieldInfo F(Type of, string name) => of.GetField(name, any) ?? throw new MissingFieldException(of.Name, name);
+            MethodInfo M(Type of, string name, params Type[] takes) => of.GetMethod(name, any, takes) ?? throw new MissingMethodException(of.Name, name);
+            T Call<T>(object? on, MethodInfo m) where T : Delegate => on == null ? m.CreateDelegate<T>() : m.CreateDelegate<T>(on);
+            hook = Call<Func<object?>>(player, M(t, "QuickGrapple_GetItemToUse"));
+            mount = Call<Func<object?>>(player, M(t, "QuickMount_GetItemToUse"));
+            heal = Call<Func<object?>>(player, M(t, "QuickHeal_GetItemToUse"));
+            mana = Call<Func<object?>>(player, M(t, "QuickMana_GetItemToUse"));
+            food = Call<Func<object?>>(player, M(t, "QuickBuff_PickBestFoodItem"));
+            worthIt = Call<Func<int, bool>>(player, M(t, "QuickBuff_ShouldBotherUsingThisBuff", typeof(int)));
+            voidBag = Call<Func<bool>>(player, M(t, "useVoidBag"));
+            object mounted = F(t, "mount").GetValue(player)!;
+            riding = Call<Func<bool>>(mounted, M(mounted.GetType(), "get_Active"));
+            rope = Call<Func<int, int, bool>>(null, M(game.GetType("Terraria.WorldGen")!, "IsRope", typeof(int), typeof(int)));
+            (life, lifeMost, manaNow, manaMost, delay) = (F(t, "statLife"), F(t, "statLifeMax2"), F(t, "statMana"), F(t, "statManaMax2"), F(t, "potionDelay"));
+            (dead, cursed, pulley, gravity, gravity2) = (F(t, "dead"), F(t, "cursed"), F(t, "pulley"), F(t, "gravControl"), F(t, "gravControl2"));
+            (stack, buff, damage) = (F(item, "stack"), F(item, "buffType"), F(item, "damage"));
+            y = F(corner!.FieldType, "Y");
+            items = (Array)F(t, "inventory").GetValue(player)!;
+            object bank = F(t, "bank4").GetValue(player)!;
+            bag = (Array)F(bank.GetType(), "item").GetValue(bank)!;
+            mouse = main.GetProperty("MouseWorld", any) ?? throw new MissingMemberException("Main", "MouseWorld");
+            refresh = M(lockOn, "RefreshTargets", mouse.PropertyType, typeof(float));
+            targets = (System.Collections.IList)F(lockOn, "_targets").GetValue(null)!;
+            locked = Call<Func<bool>>(null, M(lockOn, "get_Enabled"));
+        }
+
+        public int Now()
+        {
+            int I(FieldInfo f) => (int)f.GetValue(Player)!;
+            bool B(FieldInfo f) => (bool)f.GetValue(Player)!;
+            if (B(dead))
+                return 0;
+            int can = (hook() != null ? CanHook : 0) | (riding() || mount() != null ? CanRide : 0);
+            if (!B(cursed))
+            {
+                if (I(life) < I(lifeMost) && I(delay) <= 0 && heal() != null) can |= CanHeal;
+                if (I(manaNow) < I(manaMost) && mana() != null) can |= CanMana;
+                long now = Environment.TickCount64;
+                if (now >= nextBuff) { nextBuff = now + 500; canBuff = food() != null || Drinks(items, 58) || (voidBag() && Drinks(bag, bag.Length)); }
+                if (canBuff) can |= CanBuff;
+            }
+            if (Target()) can |= CanLock;
+            // Where the game looks for a rope when up is pushed: just above the head; and at the middle.
+            object at = place!.GetValue(Player)!;
+            int column = (int)((float)x!.GetValue(at)! + (int)wide!.GetValue(Player)! / 2) / 16;
+            float top = (float)y.GetValue(at)!;
+            if (B(pulley) || B(gravity) || B(gravity2) || rope(column, (int)(top - 8) / 16) || rope(column, (int)(top + 21) / 16)) can |= UpTaken;
+            return can;
+        }
+
+        // As Player.QuickBuff picks them: whatever gives something the player doesn't have yet. What does
+        // damage too calls a helper, and isn't drunk.
+        private bool Drinks(Array from, int count)
+        {
+            for (int i = 0; i < count; i++)
+            {
+                object? it = from.GetValue(i);
+                if (it != null && (int)buff.GetValue(it)! is int kind and > 0 && (int)stack.GetValue(it)! > 0 && (int)damage.GetValue(it)! <= 0 && worthIt(kind))
+                    return true;
+            }
+            return false;
+        }
+
+        // The enemies the lock-on could take. Only while it is off: it keeps this list itself.
+        private bool Target()
+        {
+            if (locked())
+                return true;
+            long now = Environment.TickCount64;
+            if (now < nextLock)
+                return canLock;
+            nextLock = now + 250;
+            refresh.Invoke(null, new[] { mouse.GetValue(null), 2000f });
+            canLock = targets.Count > 0;
+            targets.Clear();
+            return canLock;
+        }
+    }
+
     /// <summary>While the menu to change the touch controls is open the world stands still: with the
     /// game's own auto-pause, which works while a window such as the inventory is open.</summary>
     public static void Wait(bool now)
@@ -63,7 +192,7 @@ public static class GameActions
     private static FieldInfo? use, pause, release, swinging, players, me, menu, map, smart, pointer, corner, place, wide, x, turns;
     private static FieldInfo[]? numbers, windows;
     private static MethodInfo? turn;
-    private const int Damage = 0, Pick = 1, Axe = 2, Hammer = 3, Fishing = 4, Potion = 5, Block = 6, Wall = 7;
+    private const int Damage = 0, Pick = 1, Axe = 2, Hammer = 3, Fishing = 4, Potion = 5, Block = 6, Wall = 7, UseStyle = 8;
     private static int hitting;
 
     private static void Find()
@@ -79,7 +208,7 @@ public static class GameActions
         (pointer, corner, place, wide) = (F(main, "mouseX"), F(main, "screenPosition"), F(player, "position"), F(player, "width"));
         x = F(corner.FieldType, "X");
         (release, swinging, turns) = (F(player, "releaseUseItem"), F(player, "itemAnimation"), F(item, "useTurn"));
-        numbers = Array.ConvertAll(new[] { "damage", "pick", "axe", "hammer", "fishingPole", "buffType", "createTile", "createWall" }, n => F(item, n));
+        numbers = Array.ConvertAll(new[] { "damage", "pick", "axe", "hammer", "fishingPole", "buffType", "createTile", "createWall", "useStyle" }, n => F(item, n));
         turn = player.GetMethod("ChangeDir", any, new[] { typeof(int) }) ?? throw new MissingMethodException("ChangeDir");
         padPointer = game.GetType("Terraria.GameInput.PlayerInput+SettingsForUI")!.GetProperty("ShowGamepadCursor", any) ?? throw new MissingMemberException("ShowGamepadCursor");
         held = player.GetProperty("HeldItem", any)!;

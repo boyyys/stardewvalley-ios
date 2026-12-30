@@ -36,6 +36,7 @@ public static class TerrariaHost
     public static string BasePath() => Environment.CurrentDirectory + "/";
 
     /// <summary>Called at the start of every frame (Main.DoDraw): shows the touch controls while playing.</summary>
+    private static int possible;
     public static void Frame()
     {
         if (frame == 0)
@@ -63,7 +64,10 @@ public static class TerrariaHost
             return;
         Keyboard((pressed & 64) != 0);
         pressed = 0;
-        app_frame(GameActions.State(), (GameActions.BagOpen() ? 1 : 0) | (GameActions.LockedOn() ? 2 : 0)
+        int state = GameActions.State();
+        if (state == 1)
+            possible = GameActions.Possible();
+        app_frame(state, possible | (GameActions.BagOpen() ? 1 : 0) | (GameActions.LockedOn() ? 2 : 0)
             | (GameActions.Manual() ? 4 : 0) | (GameActions.ForBlocks() ? 8 : 0) | (GameActions.ToUse() ? 16 : 0));
         GameActions.Wait(app_editing() != 0);
     }

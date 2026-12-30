@@ -484,7 +484,8 @@ public static class AutoPlay
             case 18:
                 if (!nearDone)
                 {
-                    if (Near(t, say)) return;
+                    if (nearStep < 20) { if (Near(t, say)) return; nearStep = 20; since = now; return; }
+                    if (Buttons(t, say)) return;
                     nearDone = true; since = now;
                     return;
                 }
@@ -851,6 +852,123 @@ public static class AutoPlay
                 return false;
             default:
                 return false;
+        }
+    }
+
+    // Which buttons the app shows: only those that can do something. And up on the app's left stick: jumps,
+    // standing and walking, but climbs where there is a rope.
+    [DllImport("libcoreclr")] private static extern void app_test_walk(float x, float y);
+    private static int Possible() =>
+#if WITH_INSET
+        GameActions.Possible();
+#else
+        (int)Type.GetType("GameActions, TerrariaHost")!.GetMethod("Possible")!.Invoke(null, null)!;
+#endif
+    private static readonly string[] possibleNames = { "up is taken", "hook", "mount", "heal", "mana", "buffs", "lock on", "attack" };
+    private static string CanDo()
+    {
+        int now = Possible();
+        var names = Enumerable.Range(0, 8).Where(i => (now & 32 << i) != 0).Select(i => possibleNames[i]).ToArray();
+        return names.Length == 0 ? "nothing" : string.Join(", ", names);
+    }
+    private static int buttonStep;
+    private static double buttonSince;
+    private static float jumpFrom, jumpTop;
+    private static Item[]? had;
+    private static bool Buttons(double t, Action<string> say)
+    {
+        Player p = Main.LocalPlayer;
+        double d = t - buttonSince;
+        void On() { buttonStep++; buttonSince = t; jumpFrom = jumpTop = p.position.Y; }
+        bool phone = OperatingSystem.IsIOS();
+        Main.dayTime = true; Main.time = 20000;
+        p.immune = true; p.immuneTime = 60;
+        jumpTop = Math.Min(jumpTop, p.position.Y);
+        switch (buttonStep)
+        {
+            case 0:
+                had = p.inventory.Select(i => i.Clone()).ToArray();
+                foreach (Item i in p.inventory) i.TurnToAir();
+                foreach (NPC n in Main.npc) if (n.active && !n.townNPC) n.active = false;
+                for (int b = 0; b < Player.MaxBuffs; b++) p.buffTime[b] = 0;
+                p.selectedItem = 0; p.potionDelay = 0;
+                On();
+                return true;
+            case 1:
+                p.statLife = p.statLifeMax2; p.statMana = p.statManaMax2;
+                foreach (NPC n in Main.npc) if (n.active && !n.townNPC) n.active = false;
+                if (d < 1.5) return true;
+                say($"[play] buttons, empty bag, healthy: {CanDo()}");
+                int[] gifts = { ItemID.CopperShortsword, ItemID.GrapplingHook, ItemID.SlimySaddle, ItemID.LesserHealingPotion, ItemID.LesserManaPotion, ItemID.IronskinPotion };
+                for (int i = 0; i < gifts.Length; i++) p.inventory[i].SetDefaults(gifts[i]);
+                NPC.NewNPC(new Terraria.DataStructures.EntitySource_WorldEvent(), (int)p.Center.X + 200, (int)p.Center.Y - 20, NPCID.Zombie);
+                On();
+                return true;
+            case 2:
+                p.statLife = 40; p.statMana = 0;
+                if (d < 1) return true;
+                say($"[play] buttons, hurt, with a hook, a saddle, potions and an enemy near: {CanDo()}");
+                Do(1 | 2 | 4);
+                On();
+                return true;
+            case 3:
+                Button(0, d < 0.3);
+                if (d < 1) return true;
+                say($"[play] buttons, all drunk and on the mount ({p.mount.Active}): {CanDo()}");
+                On();
+                return true;
+            case 4:
+                Button(0, d < 0.3);
+                foreach (NPC n in Main.npc) if (n.active && !n.townNPC) n.active = false;
+                foreach (Item i in p.inventory) i.TurnToAir();
+                if (d < 1.5) return true;
+                say($"[play] buttons, off the mount ({p.mount.Active}), all gone: {CanDo()}");
+                if (!phone) buttonStep = 6;
+                On();
+                return true;
+            case 5:                                                     // up: a jump, standing
+                app_test_walk(0, d < 0.4 ? -1 : 0);
+                if (d < 1.5) return true;
+                say($"[play] stick up, standing: jumped {(jumpFrom - jumpTop) / 16:0.0} blocks");
+                On();
+                return true;
+            case 6:                                                     // and walking
+                app_test_walk(d < 0.8 ? 0.7f : 0, d is > 0.4 and < 0.8 ? -0.7f : 0);
+                if (d < 2) return true;
+                say($"[play] stick up and right, walking: jumped {(jumpFrom - jumpTop) / 16:0.0} blocks");
+                On();
+                return true;
+            case 7:                                                     // a rope, from the feet up
+                int x = (int)(p.Center.X / 16), feet = (int)((p.position.Y + p.height - 1) / 16);
+                for (int y = feet - 14; y <= feet; y++)
+                {
+                    WorldGen.KillTile(x, y, noItem: true);
+                    WorldGen.PlaceTile(x, y, TileID.Rope, mute: true, forced: true);
+                }
+                p.position.X = x * 16 + 8 - p.width / 2;
+                On();
+                return true;
+            case 8:
+                if (d < 0.7) return true;
+                say($"[play] at a rope: {CanDo()}");
+                if (!phone) buttonStep = 9;
+                On();
+                return true;
+            case 9:
+                app_test_walk(0, d is > 0.2 and < 1.5 ? -1 : 0);
+                if (d < 1.4) return true;
+                say($"[play] stick up at a rope: on it {p.pulley}, climbed {(jumpFrom - p.position.Y) / 16:0.0} blocks");
+                On();
+                return true;
+            case 10:
+                if (phone) app_test_walk(0, 0);
+                p.pulley = false;
+                for (int i = 0; i < had!.Length; i++) p.inventory[i] = had[i];
+                p.statLife = p.statLifeMax2;
+                On();
+                return true;
+            default:
+                return d < 1;
         }
     }
 

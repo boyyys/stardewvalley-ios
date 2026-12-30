@@ -13,12 +13,14 @@
     [NSFileManager.defaultManager createDirectoryAtPath:folder withIntermediateDirectories:YES attributes:nil error:nil];
     return folder;
 }
-- (void)start:(int)state fresh:(BOOL)fresh {
+- (void)start:(int)state fresh:(BOOL)fresh { [self start:state fresh:fresh flags:-1]; }
+- (void)start:(int)state fresh:(BOOL)fresh flags:(int)flags {
     self.continueAfterFailure = YES;
     XCUIDevice.sharedDevice.orientation = UIDeviceOrientationLandscapeLeft;
     _app = [[XCUIApplication alloc] init];
     NSMutableDictionary *env = [@{ @"STATE": @(state).stringValue, @"NOTES": [[self folder] stringByAppendingString:@"/touches.txt"] } mutableCopy];
     if (fresh) env[@"FRESH"] = @"1";
+    if (flags >= 0) env[@"FLAGS"] = @(flags).stringValue;
     _app.launchEnvironment = env;
     [_app launch];
     [NSThread sleepForTimeInterval:1.5];
@@ -92,18 +94,31 @@
     XCTAssertGreaterThan([self control:@"jump"].frame.size.width, wide * 1.3);
     [_app.sliders[@"see-through"] adjustToNormalizedSliderPosition:0.6];
     [self picture:@"08 jump larger and see-through"];
+    [self press:@"Color"];
+    [self press:@"color 5"];
+    [self picture:@"08b jump red"];
+    [self press:@"All controls"];
+    [self press:@"color 2"];
+    [self expect:@"colour" is:0x3C8A46 why:@"green for all"];
+    [self picture:@"08c all green, jump red"];
+    [_app.sliders[@"any color"] adjustToNormalizedSliderPosition:0.8];
+    XCTAssertNotEqual([self value:@"colour"], 0x3C8A46);
+    [self picture:@"08d any color"];
+    [self press:@"color 1"];
+    [self press:@"Look"];
 
     [[self at:[self middle:@"mana"]] tap];
     [self press:@"Hide"];
     [self picture:@"09 mana hidden"];
     [[self at:[self middle:@"aim"]] tap];
+    [self press:@"Joysticks"];
     [self picture:@"10 a stick"];
     [self press:@"Invisible joysticks"];
     [self press:@"All controls"];
     [self picture:@"11 joysticks invisible"];
     CGPoint panel = [self middle:@"panel"], bag = [self middle:@"bag"];     // it covers the bag's button now
     XCTAssertTrue(CGRectContainsPoint([self control:@"panel"].frame, bag));
-    [self drag:CGPointMake(panel.x, panel.y - 65) by:CGVectorMake(0, 170)];
+    [self drag:CGPointMake(panel.x, panel.y - 34) by:CGVectorMake(0, 170)];
     XCTAssertGreaterThan([self middle:@"panel"].y, panel.y + 120);
     [self drag:bag by:CGVectorMake(60, 0)];
     [self picture:@"11b panel dragged away, bag moved"];
@@ -124,6 +139,7 @@
     [_app terminate];
     [self start:1 fresh:NO];
     [self picture:@"13 after starting again"];
+    [self expect:@"colour" is:0x2B8A94 why:@"the color is remembered"];
     XCTAssertEqualWithAccuracy([self middle:@"jump"].x, now.x, 2);
     XCTAssertEqualWithAccuracy([self middle:@"jump"].y, now.y, 2);
     XCTAssertFalse([self control:@"mana"].exists);
@@ -147,6 +163,79 @@
     }
 }
 
+// Only what is possible is there; in the menu everything is.
+- (void)test4Usable {
+    NSArray *come = @[@"hook", @"mount", @"cursor", @"attack", @"lock", @"heal", @"mana", @"buffs"], *stay = @[@"move", @"aim", @"jump", @"previous", @"next", @"bag", @"map"];
+    [self start:1 fresh:YES flags:256 | 128];
+    [self picture:@"17 only healing and the mount possible"];
+    for (NSString *key in come)
+        XCTAssertEqual([self control:key].exists, [key isEqualToString:@"heal"] || [key isEqualToString:@"mount"], @"%@", key);
+    for (NSString *key in stay)
+        XCTAssertTrue([self control:key].exists, @"%@", key);
+    [[self at:[self middle:@"bag"]] tap];
+    [self expect:@"state" is:2 why:@""];
+    [[self at:[self middle:@"edit"]] tap];
+    [self expect:@"editing" is:1 why:@""];
+    for (NSString *key in come)
+        XCTAssertTrue([self control:key].exists, @"%@ in the menu", key);
+    [[self at:[self middle:@"lock"]] tap];
+    [self picture:@"18 lock on, only when usable"];
+    [self press:@"Always show"];
+    [self press:@"Done"];
+    [[self at:[self middle:@"bag"]] tap];
+    [self expect:@"state" is:1 why:@""];
+    XCTAssertTrue([self control:@"lock"].exists);
+    XCTAssertFalse([self control:@"mana"].exists);
+    [[self at:[self middle:@"bag"]] tap];
+    [self expect:@"state" is:2 why:@""];
+    [[self at:[self middle:@"edit"]] tap];
+    [self press:@"Hide unusable"];
+    [self press:@"Done"];
+    [[self at:[self middle:@"bag"]] tap];
+    [self expect:@"state" is:1 why:@""];
+    for (NSString *key in come)
+        XCTAssertTrue([self control:key].exists, @"%@ with all shown", key);
+}
+
+// Up on the left stick jumps, standing and walking; how far, and the dead zone, are his to choose.
+- (void)test5JumpWithTheStick {
+    [self start:1 fresh:YES];
+    CGPoint stick = [self middle:@"move"];
+    [self drag:stick by:CGVectorMake(0, -60)];
+    [self expect:@"jumps" is:1 why:@"straight up"];
+    [self expect:@"jump" is:0 why:@"let go"];
+    [self drag:stick by:CGVectorMake(60, -10)];
+    [self expect:@"walks" is:1 why:@"to the side"];
+    [self expect:@"jumps" is:1 why:@"walking isn't jumping"];
+    [self drag:stick by:CGVectorMake(45, -45)];
+    [self expect:@"jumps" is:2 why:@"up while walking"];
+    [self expect:@"walks" is:2 why:@"and still walking"];
+    [[self at:[self middle:@"bag"]] tap];
+    [self expect:@"state" is:2 why:@""];
+    [[self at:[self middle:@"edit"]] tap];
+    [self press:@"Joysticks"];
+    [self picture:@"19 joysticks"];
+    [_app.sliders[@"dead zone"] adjustToNormalizedSliderPosition:1];
+    [_app.sliders[@"jump at"] adjustToNormalizedSliderPosition:1];
+    [self picture:@"20 large dead zone, jump only at the top"];
+    [self press:@"Done"];
+    [[self at:[self middle:@"bag"]] tap];
+    [self expect:@"state" is:1 why:@""];
+    [self drag:stick by:CGVectorMake(45, -45)];
+    [self expect:@"walks" is:3 why:@"walks"];
+    [self expect:@"jumps" is:2 why:@"not far enough up now"];
+    [self drag:stick by:CGVectorMake(26, 0)];
+    [self expect:@"walks" is:3 why:@"inside the dead zone"];
+    [self drag:stick by:CGVectorMake(0, -60)];
+    [self expect:@"jumps" is:3 why:@"all the way up"];
+    // At a rope up climbs.
+    [_app terminate];
+    [self start:1 fresh:YES flags:32];
+    [self drag:stick by:CGVectorMake(0, -60)];
+    XCTAssertLessThan([self value:@"farY"], -90);
+    [self expect:@"jumps" is:0 why:@"climbs instead"];
+}
+
 - (void)test3Reset {
     [self start:2 fresh:NO];                      // while playing, next to the open bag's button
     [[self at:[self middle:@"edit"]] tap];
@@ -154,6 +243,7 @@
     [self picture:@"14 reset, asked"];
     [self press:@"Reset all"];
     [self picture:@"15 reset"];
+    [self expect:@"colour" is:0x3F5297 why:@"blue again"];
     [self press:@"Done"];
     [[self at:[self middle:@"bag"]] tap];
     [self expect:@"state" is:1 why:@""];

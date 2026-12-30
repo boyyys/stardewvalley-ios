@@ -81,14 +81,24 @@ static UIImageView *pixels(UIImage *image, CGFloat width, CGFloat height) {
     return v;
 }
 
-static UIImageView *disc_view(CGFloat d, unsigned fill, CGFloat alpha) {
+// The same colour lighter or darker, for a disc's rim and a stick's knob.
+static UIColor *shade(unsigned c, CGFloat strength, CGFloat light, CGFloat most, CGFloat alpha) {
+    CGFloat h, s, b, a;
+    [rgb(c, 1) getHue:&h saturation:&s brightness:&b alpha:&a];
+    return [UIColor colorWithHue:h saturation:MIN(1, s * strength) brightness:MIN(most, b * light) alpha:alpha];
+}
+static UIImage *disc(CGFloat d, UIColor *fill, UIColor *rim, UIColor *edge) {
     int n = (int)(d / 2);      // two points per pixel
     CGFloat r = n / 2.0;
-    return pixels(picture(n, n, ^UIColor *(int x, int y) {
+    return picture(n, n, ^UIColor *(int x, int y) {
         CGFloat q = hypot(x + 0.5 - r, y + 0.5 - r);
-        return q > r ? nil : q > r - 1.3 ? rgb(0x14183A, 0.85) : q > r - 2.5 ? rgb(0x8296E6, 0.6) : rgb(fill, alpha);
-    }), d, d);
+        return q > r ? nil : q > r - 1.3 ? edge : q > r - 2.5 ? rim : fill;
+    });
 }
+static UIImage *painted(CGFloat d, unsigned c, CGFloat alpha) {
+    return disc(d, rgb(c, alpha), shade(c, 0.75, 1.5, 1, 0.6), shade(c, 1.1, 0.4, 0.23, 0.85));
+}
+static UIImageView *disc_view(CGFloat d, unsigned c, CGFloat alpha) { return pixels(painted(d, c, alpha), d, d); }
 
 static UIImageView *icon_view(const char *const *rows, CGFloat pixel) {
     return pixels(picture(ICON, ICON, ^UIColor *(int x, int y) {
@@ -122,6 +132,28 @@ int app_hitting(void) { return (stick_hits() ? 1 : 0) | (g_hit ? 2 : 0); }
 
 // The practice player's thumb on the right stick (terraria-scout/client/AutoPlay.cs).
 void app_test_stick(float x, float y, int held) { g_stick = held; g_aim_x = x; g_aim_y = y; aim(); }
+
+// ---- walking and jumping ---------------------------------------------------------------------------
+// Pushing the left stick up jumps, for as long as it stays up, standing or walking; the jump button does
+// too. Not where the game has another use for up: climbing a rope, turning gravity round. After that it
+// takes a new push, or the player would jump off the end of every rope.
+static BOOL g_jump, g_up, g_up_taken, g_up_spent;
+static void jump(void) {
+    if (g_up_taken) g_up_spent = g_up;
+    set_axis(AXIS_LEFT_TRIGGER, g_jump || (g_up && !g_up_spent) ? 1 : -1);
+}
+// How far it is pushed, 0 to 1 each way. The game starts to walk at a quarter and goes up and down at
+// 0.4, so what is just past the dead zone has to count for a bit more than a quarter.
+static void walk(CGFloat x, CGFloat y) {
+    CGFloat n = hypot(x, y), out = n <= g_look.dead ? 0 : 0.3 + 0.7 * (n - g_look.dead) / (1 - g_look.dead);
+    set_axis(AXIS_LEFT_X, n > 0 ? x / n * out : 0);
+    set_axis(AXIS_LEFT_Y, n > 0 ? y / n * out : 0);
+    // Down again needs a little less, or it would flutter at the line.
+    g_up = g_look.upJumps && n > g_look.dead && -y >= g_look.jumpAt - (g_up ? 0.08 : 0);
+    if (!g_up) g_up_spent = NO;
+    jump();
+}
+void app_test_walk(float x, float y) { walk(x, y); }     // the practice player's thumb on the left stick
 
 // ---- a finger that rests is a right click ----------------------------------------------------------
 // In the inventory only: opens bags, splits stacks, puts equipment on. So there a tap has to click
@@ -164,7 +196,7 @@ unsigned app_mouse(int *x, int *y) {
 }
 
 // ---- what every control has -----------------------------------------------------------------------
-PadLook g_look = { 1, 0, NO, YES };
+PadLook g_look = { 1, 0, NO, YES, BLUE, YES, 0.2, YES, 0.55 };
 
 @implementation PadControl
 - (instancetype)initWithFrame:(CGRect)frame {
@@ -173,6 +205,7 @@ PadLook g_look = { 1, 0, NO, YES };
     return self;
 }
 - (void)letGo {}
+- (void)paint:(unsigned)colour {}
 @end
 
 // ---- a button ------------------------------------------------------------------------------------
@@ -180,19 +213,24 @@ PadLook g_look = { 1, 0, NO, YES };
 @property (nonatomic) BOOL closes;
 @property (nonatomic) BOOL lit;
 @property (nonatomic, copy) void (^tapped)(void);    // instead of a button of the game
+@property (nonatomic, readonly) BOOL down;
+- (void)popUp;
 @end
 
 @implementation PadButton {
     int _button;
     UIView *_face;
-    UIImageView *_icon, *_close, *_glow;
+    UIImageView *_disc, *_icon, *_close, *_glow;
+    unsigned _painted;
 }
 - (instancetype)initWithIcon:(const char *const *)icon button:(int)button diameter:(CGFloat)d pixel:(CGFloat)pixel {
     self = [super initWithFrame:CGRectMake(0, 0, d, d)];
     _button = button;
     _face = [[UIView alloc] initWithFrame:self.bounds];
     _face.userInteractionEnabled = NO;
-    [_face addSubview:disc_view(d, 0x3F5297, 0.6)];
+    _disc = disc_view(d, BLUE, 0.6);
+    _painted = BLUE;
+    [_face addSubview:_disc];
     _glow = disc_view(d, 0xE0A030, 0.75);
     _glow.hidden = YES;
     [_face addSubview:_glow];
@@ -210,9 +248,19 @@ PadLook g_look = { 1, 0, NO, YES };
 // Shows its second icon: a cross to close while its window is open, or the one given here.
 - (void)second:(const char *const *)icon pixel:(CGFloat)pixel { _close.image = icon_view(icon, pixel).image; }
 - (void)setCloses:(BOOL)closes { _icon.hidden = closes; _close.hidden = !closes; }
+- (void)paint:(unsigned)colour {
+    if (_painted != colour)
+        _disc.image = painted(self.bounds.size.width, _painted = colour, 0.6);
+}
+// It may be of use now.
+- (void)popUp {
+    _face.transform = CGAffineTransformMakeScale(0.5, 0.5);
+    [UIView animateWithDuration:0.15 delay:0 options:UIViewAnimationOptionAllowUserInteraction animations:^{ self->_face.transform = CGAffineTransformIdentity; } completion:nil];
+}
 - (BOOL)lit { return !_glow.hidden; }
 - (void)setLit:(BOOL)lit { _glow.hidden = !lit; }
 - (void)press:(BOOL)down {
+    _down = down;
     _face.alpha = down ? 1 : 0.85;
     _face.transform = down ? CGAffineTransformMakeScale(0.9, 0.9) : CGAffineTransformIdentity;
     if (_tapped)
@@ -220,6 +268,9 @@ PadLook g_look = { 1, 0, NO, YES };
     if (_button == DO_HIT) {
         g_hit = down;
         aim();
+    } else if (_button == TRIGGER + AXIS_LEFT_TRIGGER) {
+        g_jump = down;
+        jump();
     } else if (_button < ACTION)
         set_button(_button, down);
     else if (down) {
@@ -248,18 +299,28 @@ PadLook g_look = { 1, 0, NO, YES };
 @implementation PadStick {
     int _axis;
     UIImageView *_disc, *_knob;
+    unsigned _painted;
     CGPoint _middle;
 }
 - (instancetype)initWithAxis:(int)axis diameter:(CGFloat)d {
     self = [super initWithFrame:CGRectMake(0, 0, d, d)];
     _axis = axis;
     self.isStick = YES;
-    _disc = disc_view(d, 0x3F5297, 0.38);
+    _disc = disc_view(d, BLUE, 0.38);
     [self addSubview:_disc];
-    _knob = disc_view(d * 0.44, 0x788CE1, 0.85);
+    _knob = pixels(nil, d * 0.44, d * 0.44);
+    [self paint:BLUE];
     _knob.center = CGPointMake(d / 2, d / 2);
     [self addSubview:_knob];
     return self;
+}
+- (void)paint:(unsigned)c {
+    if (_painted == c && _knob.image)
+        return;
+    _painted = c;
+    CGFloat d = self.bounds.size.width;
+    _disc.image = painted(d, c, 0.38);
+    _knob.image = disc(d * 0.44, shade(c, 0.8, 1.5, 0.95, 0.85), shade(c, 0.6, 1.7, 1, 0.8), shade(c, 1.1, 0.4, 0.23, 0.85));
 }
 // Invisible, it works all the same: only the pictures are hidden.
 - (void)setDrawn:(BOOL)drawn { _disc.hidden = _knob.hidden = !drawn; }
@@ -281,13 +342,11 @@ PadLook g_look = { 1, 0, NO, YES };
     CGFloat r = self.bounds.size.width / 2, x = (p.x - _middle.x) / (r * 0.75), y = (p.y - _middle.y) / (r * 0.75), n = hypot(x, y);
     if (n > 1) { x /= n; y /= n; }
     _knob.center = CGPointMake(r + x * r * 0.55, r + y * r * 0.55);
-    if (n < 0.2) x = y = 0;
     if (_axis == AXIS_RIGHT_X) {
+        if (n <= g_look.dead) x = y = 0;
         g_stick = YES; g_aim_x = x; g_aim_y = y;
-    } else {
-        set_axis(_axis, x);
-        set_axis(_axis + 1, y);
-    }
+    } else
+        walk(x, y);
     if (fabs(x) > 0.25) g_facing = x > 0 ? 1 : -1;
     aim();
 }
@@ -296,10 +355,8 @@ PadLook g_look = { 1, 0, NO, YES };
     _knob.center = CGPointMake(r, r);
     if (_axis == AXIS_RIGHT_X)
         g_stick = NO;
-    else {
-        set_axis(_axis, 0);
-        set_axis(_axis + 1, 0);
-    }
+    else
+        walk(0, 0);
     aim();
 }
 - (void)touchesBegan:(NSSet *)t withEvent:(UIEvent *)e { [self land:t.anyObject]; [self move:t.anyObject]; }
@@ -330,6 +387,8 @@ extern NSString *app_jit_why(void);
     UIView *_shade;
     ControlsEditor *_editor;
     PadStick *_move, *_aim;
+    int _possible;                 // of the uses of the buttons
+    CFTimeInterval _lastPossible[16];
     PadButton *_jump, *_bag, *_map, *_hook, *_mount, *_previous, *_next, *_smart, *_heal, *_mana, *_buff, *_zoomIn, *_zoomOut, *_keyboard, *_hit, *_lock, *_edit;
 }
 static id named(PadControl *c, NSString *key, NSString *name, NSString *about) {
@@ -344,6 +403,9 @@ static UILabel *shadowed(UILabel *label) {
     label.layer.shadowOffset = CGSizeZero;
     return label;
 }
+// What the buttons that come and go are for; the numbers of app_frame's flags.
+enum { CAN_USE = 16, CAN_HOOK = 64, CAN_RIDE = 128, CAN_HEAL = 256, CAN_MANA = 512, CAN_BUFF = 1024, CAN_LOCK = 2048, CAN_HIT = 4096, CAN_PICK = 8192,
+    CAN_ALL = CAN_USE | CAN_HOOK | CAN_RIDE | CAN_HEAL | CAN_MANA | CAN_BUFF | CAN_LOCK | CAN_HIT | CAN_PICK };
 #define THIRDS(n) ((n) / 3.0)      // of a point: whole pixels on a phone
 - (instancetype)initWithFrame:(CGRect)frame {
     self = [super initWithFrame:frame];
@@ -379,6 +441,15 @@ static UILabel *shadowed(UILabel *label) {
     _zoomOut = named(button(ICON_MINUS, ACTION + DO_ZOOM_OUT, 52, 6), @"zoom out", @"Zoom out", @"On the full map.");
     _keyboard = named(button(ICON_KEYBOARD, ACTION + DO_KEYBOARD, 52, 6), @"keyboard", @"Keyboard", @"");
     _edit = named(button(ICON_PAD, 0, 46, 5), @"edit", @"Edit controls", @"");
+    _hook.uses = CAN_HOOK | CAN_USE;
+    _mount.uses = CAN_RIDE;
+    _smart.uses = CAN_PICK;
+    _hit.uses = CAN_HIT;
+    _lock.uses = CAN_LOCK;
+    _heal.uses = CAN_HEAL;
+    _mana.uses = CAN_MANA;
+    _buff.uses = CAN_BUFF;
+    _possible = ~0;
     __weak ControlsView *me = self;
     _edit.tapped = ^{ me.editing = YES; };
     _playing = @[_move, _aim, _jump, _hook, _mount, _smart, _previous, _next, _heal, _mana, _buff, _hit, _lock];
@@ -429,12 +500,14 @@ static UILabel *shadowed(UILabel *label) {
 }
 - (void)show:(NSArray<PadControl *> *)controls when:(BOOL)visible {
     for (PadControl *c in controls) {
-        BOOL hidden = !visible || (c.off && !_editor);
+        BOOL possible = !c.uses || !g_look.onlyUsable || c.always || (c.uses & _possible);
+        BOOL hidden = !visible || ((c.off || !possible) && !_editor);
         if (hidden && !c.hidden)
             [c letGo];                           // of whatever was held
         c.hidden = hidden;
     }
 }
+- (NSArray<PadControl *> *)all { return _all; }
 - (NSArray<PadControl *> *)shown {
     return [_all filteredArrayUsingPredicate:[NSPredicate predicateWithBlock:^BOOL(PadControl *c, id _) { return !c.hidden; }]];
 }
@@ -470,6 +543,7 @@ static UILabel *shadowed(UILabel *label) {
         // With the inventory open its button stays next to it, or it would cover something.
         c.center = c.moved && !(c == _bag && s == 2) ? CGPointMake(c.place.x * w, c.place.y * h) : c.home;
         BOOL gone = c.off || (c.isStick && g_look.noSticks);
+        [c paint:c.colour ? c.colour.unsignedIntValue : g_look.colour];
         CGFloat alpha = MAX(0.08, (1 - c.see) * (1 - g_look.see));
         c.alpha = !_editor ? alpha : gone ? 0.3 : MAX(0.3, alpha);
     }
@@ -488,6 +562,28 @@ static UILabel *shadowed(UILabel *label) {
 - (void)setLocked:(BOOL)locked { _lock.lit = locked; }
 - (void)setManual:(BOOL)manual { _smart.closes = manual; }
 - (void)setToUse:(BOOL)toUse { _hook.closes = toUse; }
+// The buttons that can't do anything right now go away, but not at once: mana and health go up and down
+// all the time, and a button must not vanish under a finger.
+- (void)setPossible:(int)uses {
+    CFTimeInterval now = CACurrentMediaTime();
+    int still = 0;
+    for (int i = 0; i < 16; i++) {
+        if (uses & CAN_ALL & 1 << i) _lastPossible[i] = now;
+        if (_lastPossible[i] > 0 && now - _lastPossible[i] < 0.7) still |= 1 << i;
+    }
+    for (PadControl *c in _playing)
+        if (c.uses && !c.hidden && ((PadButton *)c).down) still |= c.uses & _possible;
+    if (still == _possible)
+        return;
+    int before = _possible;
+    _possible = still;
+    [self refresh];
+    if (before == ~0)
+        return;
+    for (PadControl *c in _playing)
+        if (c.uses && !c.hidden && !c.always && g_look.onlyUsable && !(c.uses & before))
+            [(PadButton *)c popUp];
+}
 - (void)setTyping:(BOOL)typing {
     if (_typing == typing)
         return;
@@ -517,16 +613,21 @@ static UILabel *shadowed(UILabel *label) {
     for (PadControl *c in _all) {
         NSMutableDictionary *d = [NSMutableDictionary dictionaryWithDictionary:@{ @"size": @(c.factor), @"see": @(c.see), @"off": @(c.off) }];
         if (c.moved) { d[@"x"] = @(c.place.x); d[@"y"] = @(c.place.y); }
+        if (c.colour) d[@"colour"] = c.colour;
+        if (c.always) d[@"always"] = @YES;
         each[c.key] = d;
     }
-    [NSUserDefaults.standardUserDefaults setObject:@{ @"size": @(g_look.size), @"see": @(g_look.see), @"noSticks": @(g_look.noSticks), @"grid": @(g_look.grid), @"each": each } forKey:SAVED];
+    [NSUserDefaults.standardUserDefaults setObject:@{ @"size": @(g_look.size), @"see": @(g_look.see), @"noSticks": @(g_look.noSticks), @"grid": @(g_look.grid),
+        @"colour": @(g_look.colour), @"onlyUsable": @(g_look.onlyUsable), @"dead": @(g_look.dead), @"upJumps": @(g_look.upJumps), @"jumpAt": @(g_look.jumpAt), @"each": each } forKey:SAVED];
 }
 static CGFloat within(NSNumber *n, CGFloat low, CGFloat high, CGFloat without) {
     return [n isKindOfClass:NSNumber.class] ? MAX(low, MIN(high, n.doubleValue)) : without;
 }
 - (void)load {
     NSDictionary *d = [NSUserDefaults.standardUserDefaults dictionaryForKey:SAVED];
-    g_look = (PadLook){ within(d[@"size"], 0.6, 1.6, 1), within(d[@"see"], 0, 0.85, 0), within(d[@"noSticks"], 0, 1, 0) != 0, within(d[@"grid"], 0, 1, 1) != 0 };
+    g_look = (PadLook){ within(d[@"size"], 0.6, 1.6, 1), within(d[@"see"], 0, 0.85, 0), within(d[@"noSticks"], 0, 1, 0) != 0, within(d[@"grid"], 0, 1, 1) != 0,
+        (unsigned)within(d[@"colour"], 0, 0xFFFFFF, BLUE), within(d[@"onlyUsable"], 0, 1, 1) != 0,
+        within(d[@"dead"], 0.05, 0.6, 0.2), within(d[@"upJumps"], 0, 1, 1) != 0, within(d[@"jumpAt"], 0.2, 0.95, 0.55) };
     NSDictionary *each = [d[@"each"] isKindOfClass:NSDictionary.class] ? d[@"each"] : nil;
     for (PadControl *c in _all) {
         NSDictionary *e = [each[c.key] isKindOfClass:NSDictionary.class] ? each[c.key] : nil;
@@ -534,6 +635,8 @@ static CGFloat within(NSNumber *n, CGFloat low, CGFloat high, CGFloat without) {
         c.see = within(e[@"see"], 0, 0.85, 0);
         c.off = !c.isNeeded && within(e[@"off"], 0, 1, 0) != 0;
         c.moved = e[@"x"] && e[@"y"];
+        c.colour = e[@"colour"] ? @((unsigned)within(e[@"colour"], 0, 0xFFFFFF, BLUE)) : nil;
+        c.always = within(e[@"always"], 0, 1, 0) != 0;
         c.place = CGPointMake(within(e[@"x"], 0, 1, 0.5), within(e[@"y"], 0, 1, 0.5));
     }
 }
@@ -579,7 +682,10 @@ void app_test_edit(int open) { controls.editing = open != 0; }   // the practice
 
 // playing: 0 menus, 1 in the world, 2 the inventory or another window is open, 3 the full map is open
 // flags: 1 the inventory is open, 2 the game's lock-on is active, 4 the cross is moved by hand (no smart
-// cursor), 8 a tool or a block is in hand, 16 next to something to open or somebody to talk to
+// cursor), 8 a tool or a block is in hand, 16 next to something to open or somebody to talk to, 32 the
+// game has its own use for up; and what is possible now: 64 a hook to throw, 128 a mount to get on or
+// off, 256 to heal, 512 to refill mana, 1024 to drink other potions, 2048 an enemy to lock on, 4096
+// something in hand that does anything (the names above: CAN_...)
 void app_frame(int playing, int flags) {
     if (!controls) {
         UIWindow *window = nil;
@@ -602,7 +708,11 @@ void app_frame(int playing, int flags) {
         [game addGestureRecognizer:pinch];
     }
     controls.state = g_pad ? playing : 0;
-    [controls setToUse:(flags & 16) != 0];
+    // Without a hook the button is only ever a hand.
+    [controls setToUse:!controls.editing && (flags & CAN_USE || (playing && !(flags & CAN_HOOK)))];
+    if (playing)
+        [controls setPossible:flags | (flags & 12 ? CAN_PICK : 0)];
+    if (g_up_taken != ((flags & 32) != 0)) { g_up_taken = !g_up_taken; jump(); }
     g_rest_is_right = playing == 2 && (flags & 1);
     BOOL locked = (flags & 2) != 0, manual = (flags & 4) != 0, blocks = (flags & 8) != 0;
     if (g_locked != locked || g_manual != manual || g_blocks != blocks) {

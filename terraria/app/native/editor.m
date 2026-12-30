@@ -1,10 +1,14 @@
 // The menu to change the touch controls, like the Stardew app's: drag to move, tap one to change its
-// size and how see-through it is or to take it away, or change all of them at once. It opens from the
-// game's menus and while the inventory is open, and is over everything while it is.
+// size, colour and how see-through it is or to take it away, or change all of them at once; and how the
+// joysticks feel. It opens from the game's menus and while the inventory is open, and is over everything
+// while it is.
 #import "controls.h"
 
 #define GOLD 0xFFD84D
 #define DARK 0x14183A
+enum { LOOK, COLOUR, STICKS, PAGES };
+static const unsigned colours[] = { BLUE, 0x2B8A94, 0x3C8A46, 0xC9962B, 0xC8642A, 0xB8323E, 0xC65A94, 0x7A4BB0, 0x7A5232, 0x6B7080, 0x22242E, 0xD8DCE8 };
+#define COLOURS (sizeof colours / sizeof *colours)
 #define STEP 10.0                  // points the grid moves in; every second line is drawn
 
 // Can be dragged out of the way. Keeps its touches: a view that doesn't handle them passes them on, in
@@ -67,11 +71,14 @@
 @implementation ControlsEditor {
     __weak ControlsView *_controls;
     NSMutableDictionary<NSString *, Mark *> *_marks;
-    CAShapeLayer *_lines;
+    CAShapeLayer *_lines, *_zones;
     Panel *_panel;
-    UILabel *_title, *_about, *_sizeText, *_seeText;
-    UISlider *_size, *_see;
-    UIButton *_done, *_sticks, *_grid, *_map, *_reset, *_away, *_back, *_everything;
+    UILabel *_title, *_about, *_sizeText, *_seeText, *_hueText, *_deadText, *_jumpText;
+    UISlider *_size, *_see, *_hue, *_dead, *_jumpAt;
+    CAGradientLayer *_rainbow;
+    NSArray<UIButton *> *_pages, *_swatches;
+    UIButton *_done, *_sticks, *_grid, *_map, *_reset, *_away, *_back, *_everything, *_usable, *_always, *_same, *_jumps;
+    int _page;
     PadControl *_chosen;
     UITouch *_finger;
     CGPoint _grip, _from;
@@ -133,6 +140,12 @@
     _panel.layer.borderWidth = 2;
     _panel.layer.borderColor = rgb(DARK, 1).CGColor;
     [self addSubview:_panel];
+    _zones = [CAShapeLayer layer];
+    _zones.fillColor = rgb(GOLD, 0.15).CGColor;
+    _zones.strokeColor = rgb(GOLD, 1).CGColor;
+    _zones.lineWidth = 2;
+    _zones.actions = @{ @"path": NSNull.null };
+    [self.layer insertSublayer:_zones below:_panel.layer];
     _title = [self label:17];
     _about = [self label:11.5];
     _about.textColor = rgb(0xC8D0F0, 1);
@@ -141,6 +154,39 @@
     _seeText = [self label:12.5];
     _size = [self slider:0.6 to:1.6 does:@selector(sized) name:@"size"];
     _see = [self slider:0 to:0.85 does:@selector(faded) name:@"see-through"];
+    _hueText = [self label:12.5];
+    _hueText.text = @"Any color";
+    _rainbow = [CAGradientLayer layer];
+    NSMutableArray *all = [NSMutableArray array];
+    for (int i = 0; i <= 12; i++)
+        [all addObject:(id)[UIColor colorWithHue:i / 12.0 saturation:0.6 brightness:0.75 alpha:1].CGColor];
+    _rainbow.colors = all;
+    _rainbow.startPoint = CGPointMake(0, 0.5);
+    _rainbow.endPoint = CGPointMake(1, 0.5);
+    _rainbow.cornerRadius = 4;
+    _rainbow.actions = @{ @"position": NSNull.null, @"bounds": NSNull.null, @"hidden": NSNull.null };
+    [_panel.layer addSublayer:_rainbow];
+    _hue = [self slider:0 to:1 does:@selector(hued) name:@"any color"];
+    _hue.minimumTrackTintColor = _hue.maximumTrackTintColor = UIColor.clearColor;
+    NSMutableArray *swatches = [NSMutableArray array];
+    for (NSUInteger i = 0; i < COLOURS; i++) {
+        UIButton *b = [self button:@"" does:@selector(coloured:)];
+        b.tag = i;
+        b.backgroundColor = rgb(colours[i], 1);
+        b.accessibilityIdentifier = [NSString stringWithFormat:@"color %d", (int)i];
+        [swatches addObject:b];
+    }
+    _swatches = swatches;
+    _deadText = [self label:12.5];
+    _jumpText = [self label:12.5];
+    _dead = [self slider:0.05 to:0.6 does:@selector(deadened) name:@"dead zone"];
+    _jumpAt = [self slider:0.2 to:0.95 does:@selector(jumpMoved) name:@"jump at"];
+    _pages = @[[self button:@"Look" does:@selector(turned:)], [self button:@"Color" does:@selector(turned:)], [self button:@"Joysticks" does:@selector(turned:)]];
+    for (int i = 0; i < PAGES; i++) _pages[i].tag = i;
+    _usable = [self button:@"Hide unusable" does:@selector(usable)];
+    _always = [self button:@"Always show" does:@selector(always)];
+    _same = [self button:@"Same as the others" does:@selector(same)];
+    _jumps = [self button:@"Push up to jump" does:@selector(jumps)];
     _done = [self button:@"Done" does:@selector(done)];
     _done.backgroundColor = rgb(0x2F9142, 1);
     _sticks = [self button:@"Invisible joysticks" does:@selector(sticks)];
@@ -168,10 +214,30 @@
 
     PadControl *c = _chosen;
     _title.text = c ? c.name : @"All controls";
-    _about.text = c ? c.about : @"Drag a control to move it. Tap one to change only that one. You can drag this panel, too.";
+    _about.text = _page == STICKS ? @"Dead zone: how far you push before anything happens. Lower \"Jump at\" = a smaller push up jumps."
+        : c ? (c.uses && !c.always && g_look.onlyUsable ? [c.about stringByAppendingString:@" Shows only when you can use it."] : c.about)
+        : _page == COLOUR ? @"One color for all the buttons. Tap a button to give it its own."
+        : @"Drag a control to move it. Tap one to change only that one. You can drag this panel, too.";
     _size.maximumValue = c ? 2 : 1.6;
     _size.value = c ? c.factor : g_look.size;
     _see.value = c ? c.see : g_look.see;
+    _dead.value = g_look.dead;
+    _jumpAt.value = g_look.jumpAt;
+    unsigned colour = c.colour ? c.colour.unsignedIntValue : g_look.colour;
+    CGFloat hue = 0, s, b, a;
+    [rgb(colour, 1) getHue:&hue saturation:&s brightness:&b alpha:&a];
+    _hue.value = hue;
+    for (UIButton *swatch in _swatches) {
+        BOOL on = colours[swatch.tag] == colour;
+        swatch.layer.borderColor = (on ? rgb(GOLD, 1) : rgb(DARK, 1)).CGColor;
+        swatch.layer.borderWidth = on ? 3 : 1.5;
+    }
+    [self paint:_usable on:g_look.onlyUsable];
+    [self paint:_always on:c.always];
+    [self paint:_jumps on:g_look.upJumps];
+    _same.enabled = !c || c.colour;
+    [_same setTitle:c ? @"Same as the others" : @"Same for every button" forState:UIControlStateNormal];
+    for (UIButton *page in _pages) [self paint:page on:page.tag == _page];
     [self numbers];
     [self paint:_sticks on:g_look.noSticks];
     [self paint:_grid on:g_look.grid];
@@ -179,29 +245,43 @@
     [_reset setTitle:_sure ? @"Sure? Tap again" : @"Reset all" forState:UIControlStateNormal];
     [_away setTitle:c.off ? @"Show" : @"Hide" forState:UIControlStateNormal];
     [self paint:_away on:c.off];
-    _back.enabled = c.moved || c.factor != 1 || c.see != 0 || c.off;
+    _back.enabled = c.moved || c.factor != 1 || c.see != 0 || c.off || c.colour || c.always;
     _back.alpha = _back.enabled ? 1 : 0.5;
 
     NSMutableArray<UIButton *> *row = [NSMutableArray array];
-    if (!c) [row addObjectsFromArray:@[_sticks, _grid, _map, _reset]];
+    if (_page == COLOUR) [row addObject:_same];
+    else if (_page == STICKS) [row addObjectsFromArray:@[_jumps, _sticks]];
+    else if (!c) [row addObjectsFromArray:@[_usable, _grid, _map, _reset]];
     else {
-        if (c.isStick) [row addObject:_sticks];
-        else if (!c.isNeeded) [row addObject:_away];
-        [row addObjectsFromArray:@[_back, _everything]];
+        if (!c.isStick && !c.isNeeded) [row addObject:_away];
+        if (c.uses) [row addObject:_always];
+        [row addObject:_back];
     }
-    for (UIButton *b in @[_sticks, _grid, _map, _reset, _away, _back, _everything])
+    if (c) [row addObject:_everything];
+    for (UIButton *b in @[_sticks, _grid, _map, _reset, _away, _back, _everything, _usable, _always, _same, _jumps])
         b.hidden = ![row containsObject:b];
+    _size.hidden = _see.hidden = _sizeText.hidden = _seeText.hidden = _page != LOOK;
+    _hue.hidden = _hueText.hidden = _rainbow.hidden = _page != COLOUR;
+    for (UIButton *b in _swatches) b.hidden = _page != COLOUR;
+    _dead.hidden = _deadText.hidden = _page != STICKS;
+    _jumpAt.hidden = _jumpText.hidden = _page != STICKS || !g_look.upJumps;
+    _pages[STICKS].hidden = c && !c.isStick;
     CGFloat pw = MIN(500, w - 24), in = 14, each = (pw - 2 * in - 8 * (row.count - 1)) / row.count;
-    _title.frame = CGRectMake(in, 8, pw - 130, 21);
-    _about.frame = CGRectMake(in, 29, pw - 130, 30);
-    _done.frame = CGRectMake(pw - in - 88, 11, 88, 38);
-    _sizeText.frame = CGRectMake(in, 60, 132, 30);
-    _size.frame = CGRectMake(in + 136, 60, pw - 2 * in - 136, 30);
-    _seeText.frame = CGRectMake(in, 91, 132, 30);
-    _see.frame = CGRectMake(in + 136, 91, pw - 2 * in - 136, 30);
+    CGFloat top = 78, second = 109, bottom = 144, tab = MIN(84, (pw - 2 * in - 124 - 84) / 3 - 6);
+    _title.frame = CGRectMake(in, 10, 120, 30);
+    for (int i = 0; i < PAGES; i++) _pages[i].frame = CGRectMake(in + 124 + i * (tab + 6), 10, tab, 30);
+    _done.frame = CGRectMake(pw - in - 78, 10, 78, 30);
+    _about.frame = CGRectMake(in, 43, pw - 2 * in, 32);
+    for (UILabel *text in @[_sizeText, _deadText]) text.frame = CGRectMake(in, top, 132, 30);
+    for (UILabel *text in @[_seeText, _jumpText, _hueText]) text.frame = CGRectMake(in, second, 132, 30);
+    for (UISlider *slider in @[_size, _dead]) slider.frame = CGRectMake(in + 136, top, pw - 2 * in - 136, 30);
+    for (UISlider *slider in @[_see, _jumpAt, _hue]) slider.frame = CGRectMake(in + 136, second, pw - 2 * in - 136, 30);
+    _rainbow.frame = CGRectMake(in + 138, second + 11, pw - 2 * in - 140, 8);
+    CGFloat every = (pw - 2 * in + 6) / COLOURS;
+    for (NSUInteger i = 0; i < COLOURS; i++) _swatches[i].frame = CGRectMake(in + i * every, top - 1, every - 6, 30);
     for (NSUInteger i = 0; i < row.count; i++)
-        row[i].frame = CGRectMake(in + i * (each + 8), 126, each, 33);
-    CGSize size = CGSizeMake(pw, 168);
+        row[i].frame = CGRectMake(in + i * (each + 8), bottom, each, 33);
+    CGSize size = CGSizeMake(pw, 186);
     // Where it covers the least, above all not the one it is about.
     CGFloat best = INFINITY;
     CGRect frame = CGRectZero;
@@ -233,10 +313,26 @@
     }
     for (NSString *key in gone)
         _marks[key].hidden = YES;
+    // On the sticks: the dead zone as a circle, and the line from which up is a jump.
+    UIBezierPath *zones = [UIBezierPath bezierPath];
+    for (PadControl *c in _page == STICKS ? _controls.shown : @[]) {
+        if (!c.isStick) continue;
+        CGFloat full = c.frame.size.width / 2 * 0.75, x = c.center.x, y = c.center.y;
+        [zones moveToPoint:CGPointMake(x + full * g_look.dead, y)];
+        [zones addArcWithCenter:c.center radius:full * g_look.dead startAngle:0 endAngle:2 * M_PI clockwise:YES];
+        if (![c.key isEqualToString:@"move"] || !g_look.upJumps) continue;
+        CGFloat up = asin(g_look.jumpAt);
+        [zones moveToPoint:CGPointMake(x - full * cos(up), y - full * g_look.jumpAt)];
+        [zones addArcWithCenter:c.center radius:full startAngle:M_PI + up endAngle:2 * M_PI - up clockwise:YES];
+        [zones closePath];
+    }
+    _zones.path = zones.CGPath;
 }
 - (void)numbers {
     _sizeText.text = [NSString stringWithFormat:@"Size: %.0f%%", (_chosen ? _chosen.factor : g_look.size) * 100];
     _seeText.text = [NSString stringWithFormat:@"See-through: %.0f%%", (_chosen ? _chosen.see : g_look.see) * 100];
+    _deadText.text = [NSString stringWithFormat:@"Dead zone: %.0f%%", g_look.dead * 100];
+    _jumpText.text = [NSString stringWithFormat:@"Jump at: %.0f%% up", g_look.jumpAt * 100];
 }
 // After a change that isn't a drag.
 - (void)changed {
@@ -248,6 +344,7 @@
 - (void)choose:(PadControl *)c {
     _sure = NO;
     _chosen = c;
+    if (_page == STICKS && c && !c.isStick) _page = LOOK;
     [self setNeedsLayout];
 }
 
@@ -269,6 +366,28 @@
     [self mark];
     [self numbers];
 }
+- (void)turned:(UIButton *)page { _page = (int)page.tag; _sure = NO; [self setNeedsLayout]; }
+- (void)colour:(unsigned)c {
+    if (_chosen) _chosen.colour = @(c); else g_look.colour = c;
+}
+- (void)coloured:(UIButton *)swatch { [self colour:colours[swatch.tag]]; [self changed]; [self keep]; }
+- (void)hued {
+    CGFloat r, g, b, a;
+    [[UIColor colorWithHue:MIN(_hue.value, 0.999) saturation:0.6 brightness:0.62 alpha:1] getRed:&r green:&g blue:&b alpha:&a];
+    [self colour:(unsigned)(r * 255 + 0.5) << 16 | (unsigned)(g * 255 + 0.5) << 8 | (unsigned)(b * 255 + 0.5)];
+    [self slid];
+}
+// One: no colour of its own. All: none has.
+- (void)same {
+    for (PadControl *c in _chosen ? @[_chosen] : _controls.all) c.colour = nil;
+    [self changed];
+    [self keep];
+}
+- (void)deadened { g_look.dead = round(_dead.value * 100) / 100; [self slid]; }
+- (void)jumpMoved { g_look.jumpAt = round(_jumpAt.value * 100) / 100; [self slid]; }
+- (void)jumps { g_look.upJumps = !g_look.upJumps; [self changed]; [self keep]; }
+- (void)usable { g_look.onlyUsable = !g_look.onlyUsable; [self changed]; [self keep]; }
+- (void)always { _chosen.always = !_chosen.always; [self changed]; [self keep]; }
 - (void)done { [_controls save]; _controls.editing = NO; }
 - (void)sticks { g_look.noSticks = !g_look.noSticks; [self changed]; [self keep]; }
 - (void)grid { g_look.grid = !g_look.grid; [self changed]; [self keep]; }
@@ -278,6 +397,8 @@
     _chosen.moved = _chosen.off = NO;
     _chosen.factor = 1;
     _chosen.see = 0;
+    _chosen.colour = nil;
+    _chosen.always = NO;
     [self changed];
     [self keep];
 }

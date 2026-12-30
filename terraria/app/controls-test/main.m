@@ -1,6 +1,6 @@
 // The touch controls without the game: in its place a view that counts the touches it gets, and a line
 // of text that says what the controls do to it. Finger.m reads that line.
-#import <UIKit/UIKit.h>
+#import "../native/controls.h"
 
 extern void app_frame(int playing, int flags);
 extern int app_actions(float *pinch), app_hitting(void), app_editing(void);
@@ -8,6 +8,7 @@ extern int app_actions(float *pinch), app_hitting(void), app_editing(void);
 static short axes[6];
 static unsigned char buttons[15];
 static int touches, state, flags, actions, farX, farY;   // far: the most the left stick was pushed
+static int walks, jumps;                                 // how often it was pushed far enough for the game
 
 // Every touch with the time it was made and the time it got here, to tell a slow machine from a mistake.
 static FILE *notes;
@@ -35,6 +36,8 @@ int SDL_JoystickAttachVirtual(int type, int a, int b, int hats) { return 0; }
 void *SDL_JoystickOpen(int index) { return axes; }
 int SDL_JoystickSetVirtualAxis(void *joystick, int axis, short value) {
     if (axis == 0 && value != axes[0]) note([NSString stringWithFormat:@"        walks %d", value / 327]);
+    if (axis == 0 && abs(value) > 8192 && abs(axes[0]) <= 8192) walks++;
+    if (axis == 4 && value > 0 && axes[4] <= 0) jumps++;
     axes[axis] = value;
     if (axis == 0 && abs(value) > abs(farX)) farX = value;
     if (axis == 1 && abs(value) > abs(farY)) farY = value;
@@ -82,7 +85,7 @@ NSString *app_jit_why(void) { return @"StikDebug didn't start this app"; }
         notes = fopen([env[@"NOTES"] UTF8String], "a");
     note(@"started");
     state = [env[@"STATE"] intValue];
-    flags = [env[@"FLAGS"] intValue];
+    flags = env[@"FLAGS"] ? [env[@"FLAGS"] intValue] : 8 | 64 | 128 | 256 | 512 | 1024 | 2048 | 4096;   // all of use
     self.window = [[Window alloc] initWithFrame:UIScreen.mainScreen.bounds];
     self.window.rootViewController = self;
     [self.window makeKeyAndVisible];
@@ -112,8 +115,8 @@ NSString *app_jit_why(void) { return @"StikDebug didn't start this app"; }
     actions |= now & ~32;
     NSMutableString *held = [NSMutableString string];
     for (int i = 0; i < 15; i++) if (buttons[i]) [held appendFormat:@"%d,", i];
-    _line.text = [NSString stringWithFormat:@"state=%d editing=%d touches=%d move=%d/%d farX=%d farY=%d aim=%d/%d jump=%d hitting=%d held=%@ actions=%d", state, app_editing(), touches,
-        axes[0] / 327, axes[1] / 327, farX / 327, farY / 327, axes[2] / 327, axes[3] / 327, axes[4] > 0, app_hitting(), held, actions];
+    _line.text = [NSString stringWithFormat:@"state=%d editing=%d touches=%d move=%d/%d farX=%d farY=%d aim=%d/%d jump=%d hitting=%d held=%@ actions=%d walks=%d jumps=%d colour=%d", state, app_editing(), touches,
+        axes[0] / 327, axes[1] / 327, farX / 327, farY / 327, axes[2] / 327, axes[3] / 327, axes[4] > 0, app_hitting(), held, actions, walks, jumps, g_look.colour];
 }
 @end
 

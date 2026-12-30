@@ -10,12 +10,25 @@
 @property (nonatomic) BOOL moved, off;
 @property (nonatomic) CGPoint place;                        // where he put it, 0 to 1 of the screen
 @property (nonatomic) CGFloat factor, see;                  // its size, 1 is as drawn; 0 is not see-through
+@property (nonatomic, strong) NSNumber *colour;             // 0xRRGGBB, or nil: the one for all
+@property (nonatomic) int uses;                             // shown only while one of these is possible (see app_frame); 0: always
+@property (nonatomic) BOOL always;                          // the player wants it there all the time
 - (void)letGo;
+- (void)paint:(unsigned)colour;
 @end
 
 // For all of them at once.
-typedef struct { CGFloat size, see; BOOL noSticks, grid; } PadLook;
+typedef struct {
+    CGFloat size, see;
+    BOOL noSticks, grid;
+    unsigned colour;
+    BOOL onlyUsable;               // buttons come and go with what the game allows
+    CGFloat dead;                  // how far a stick is pushed before it does anything, 0 to 1
+    BOOL upJumps;                  // pushing the left stick up jumps,
+    CGFloat jumpAt;                // from this far up, 0 to 1
+} PadLook;
 extern PadLook g_look;
+#define BLUE 0x3F5297              // the game's panels: the colour it all comes in
 
 @interface ControlsView : UIView <UIGestureRecognizerDelegate>
 @property (nonatomic) int state;   // see app_frame
@@ -23,8 +36,9 @@ extern PadLook g_look;
 - (void)setLocked:(BOOL)locked;
 - (void)setManual:(BOOL)manual;
 - (void)setToUse:(BOOL)toUse;
+- (void)setPossible:(int)uses;
 // For the menu:
-@property (nonatomic, readonly) NSArray<PadControl *> *shown;
+@property (nonatomic, readonly) NSArray<PadControl *> *shown, *all;
 @property (nonatomic) BOOL editing, editsMap;
 - (void)refresh;                   // shows and places everything again
 - (void)save;
