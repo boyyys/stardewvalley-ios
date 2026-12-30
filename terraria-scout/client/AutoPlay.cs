@@ -485,6 +485,7 @@ public static class AutoPlay
                 if (!nearDone)
                 {
                     if (nearStep < 20) { if (Near(t, say)) return; nearStep = 20; since = now; return; }
+                    if (nearStep < 21) { if (Ramp(t, say)) return; nearStep = 21; since = now; return; }
                     if (Buttons(t, say)) return;
                     nearDone = true; since = now;
                     return;
@@ -853,6 +854,35 @@ public static class AutoPlay
             default:
                 return false;
         }
+    }
+
+    // How far a controller's sticks and triggers have to be pushed before the game takes it for something.
+    private static int rampStep;
+    private static double rampSince;
+    private static string rampLine = "";
+    private static bool Ramp(double t, Action<string> say)
+    {
+        Player p = Main.LocalPlayer;
+        p.immune = true; p.immuneTime = 60;
+        (string Name, int Axis, float Sign)[] ways = { ("right", 0, 1), ("up", 1, -1), ("down", 1, 1), ("aim right", 2, 1), ("aim down", 3, 1), ("left trigger", 4, 1), ("right trigger", 5, 1) };
+        int way = rampStep / 21, at = rampStep % 21;
+        if (way >= ways.Length)
+            return false;
+        (string name, int axis, float sign) = ways[way];
+        if (t == 0 || rampLine == "") { rampLine = $"[play] {name}:"; rampSince = t; }
+        // The triggers of the pretend controller go from -1 to 1, a real one's from 0.
+        Axis(axis, axis >= 4 ? at / 10f - 1 : sign * at / 20f);
+        if (t - rampSince < 0.12) return true;
+        rampSince = t;
+        var sticks = GamePad.GetState(Microsoft.Xna.Framework.PlayerIndex.One).ThumbSticks;
+        var triggers = GamePad.GetState(Microsoft.Xna.Framework.PlayerIndex.One).Triggers;
+        float read = axis switch { 0 => sticks.Left.X, 1 => sticks.Left.Y, 2 => sticks.Right.X, 3 => sticks.Right.Y, 4 => triggers.Left, _ => triggers.Right };
+        string does = (p.controlLeft ? "<" : "") + (p.controlRight ? ">" : "") + (p.controlUp ? "^" : "") + (p.controlDown ? "v" : "") + (p.controlJump ? "J" : "") + (p.controlUseItem ? "U" : "")
+            + (axis is 2 or 3 ? $"[{PlayerInput.GamepadThumbstickRight.X:0.00},{PlayerInput.GamepadThumbstickRight.Y:0.00}]" : "");
+        rampLine += $" {at * 5}%={read:0.00}{does}";
+        if (at == 20) { say(rampLine); rampLine = ""; Axis(axis, axis >= 4 ? -1 : 0); }
+        rampStep++;
+        return true;
     }
 
     // Which buttons the app shows: only those that can do something. And up on the app's left stick: jumps,
