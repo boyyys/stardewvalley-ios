@@ -106,7 +106,7 @@ a screen, and each boss only got 8 seconds, so not every attack was seen. For th
    iOS and Terraria opens two. Fixed in `build_fnalibs_ios.sh`; that evening it reached the title
    screen on the phone with real art and music, made a medium world in about 3.5 minutes, loaded it in
    about 8 seconds and ran "very smooth".*
-   After that: new touch controls (`controls.m`, `editor.m`, `controls_art.h`), the full map, and the game's own
+   After that: new touch controls (`controls.m`, `editor.m`, `loupe.m`, `controls_art.h`), the full map, and the game's own
    interface moved in past the rounded corners and the island (`Host/Inset.cs`). Seen in the simulated
    iPhone; not on the phone yet.
    The phone allows 3.5 GB; `pack.py --mods` asks for more, which needs an installer that passes it on
@@ -260,6 +260,32 @@ that can be invisible.
   slides, hides and resets (a few minutes; pictures in `controls-pictures`, and every touch with its times in
   `touches.txt`: some of GitHub's Macs are so slow that a lifted finger arrives seconds late). In the real game the practice
   player goes to the guide, sees the hand, talks to him with the button, and opens the menu.
+
+### Colours, buttons that come and go, jumping on the stick, controllers, the magnifier (December 30)
+
+- **The menu** has pages now: Look, Color, Joysticks, Controller. Twelve colours or any, for all buttons or one.
+- **Only what is usable is shown**: hook/use, mount, cursor, attack, lock on, heal, mana, buffs.
+  `GameActions.Possible()` asks with the game's own methods (`QuickMount_GetItemToUse` and the like,
+  `LockOnHelper.RefreshTargets`), 15 times a second, buffs and enemies less often. They go 0.7 s after they
+  stop being of use. If a newer tModLoader lacks one of the methods they simply stay ("can't tell what is
+  usable" in console.txt).
+- **Up on the left stick jumps**, from "Jump at", standing or walking; not at a rope, where up climbs.
+- **Sticks**: measured by the practice player (`[play] right:`, `up:`, ...): FNA cuts 24 % (left) and 27 %
+  (right) off each axis, then the game walks from a quarter of the rest, up and down from 0.4. So it
+  took a push of 45 %, and aiming near an axis snapped to it. `through()` in `controls.m` makes up for it.
+- **Real controllers** (`look_at_controllers()`): SDL gets them from iOS, Bluetooth or plugged in. Terraria
+  listens to the first one only, which can be the touch buttons'; so every controller answers for all.
+  While playing A jumps, B/LT hook, open and talk, RT attack, X heal, Y bag, D-pad mount, lock on, mana,
+  buffs; "Terraria's own layout" is a switch. In windows it is always the game's layout. While one is used the
+  buttons on the screen are gone and the screen stays lit; a touch brings them back.
+  What iOS doesn't know as a game controller (some cheap ones have a mode switch: iOS or MFi) can't work.
+- **Magnifier** (`loupe.m`, `building()` in `controls.m`): with a tool or a block in hand. The picture is
+  copied on the graphics chip just before it goes to the screen. A tap uses the item once, sliding only
+  aims, resting goes on using it; with a tool resting after sliding does, too. The hotbar and the minimap
+  get their taps as they are.
+- Tests: `what=controls` for all of it with a finger and a pretend controller; in the game the practice
+  player checks the buttons, jumps, climbs a rope, builds and digs with the magnifier, and plays with a
+  second pretend controller that is plugged in, pulled out and plugged in again.
 
 ### Memory
 
