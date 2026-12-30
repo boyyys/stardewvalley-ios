@@ -3,6 +3,8 @@
 # what it printed. Passes when the main menu is reached; then goes on into a small world by itself.
 # Usage: run_simulator.sh <tModLoader.app> <seconds> <out dir>
 set -uo pipefail
+# limited <seconds> <command>: simctl sometimes never comes back.
+limited() { perl -e 'alarm shift; exec @ARGV' "$@"; }
 APP="$1"; LIMIT="$2"; OUT="$(mkdir -p "$3" && cd "$3" && pwd)"; ID=cv.o.modport.tmodloader
 DEV=$(xcrun simctl list devices available -j | python3 -c '
 import json, sys
@@ -41,8 +43,7 @@ while [ $SECONDS -lt "$LIMIT" ]; do
     echo "$SECONDS s: $MB MB, $(echo $USE | cut -d' ' -f2)% cpu, console $(du -k "$LOGS/console.txt" 2>/dev/null | cut -f1) KB; $(grep "\[client\]" "$LOGS/console.txt" 2>/dev/null | tail -1 | sed 's/.*\[client\]//' | cut -c1-110)"
     [ $MB -gt 7000 ] && { echo "stopped: too much memory"; kill -9 "$PID"; break; }
     timeout_shot="$OUT/$(printf %03d $SECONDS)s.png"
-    ( xcrun simctl io "$DEV" screenshot "$timeout_shot" >/dev/null 2>&1 ) & SHOT=$!
-    for w in $(seq 1 30); do kill -0 $SHOT 2>/dev/null || break; sleep 1; done; kill $SHOT 2>/dev/null
+    limited 30 xcrun simctl io "$DEV" screenshot "$timeout_shot" >/dev/null 2>&1
     cp "$LOGS/console.txt" "$LOGS/client.log" "$OUT/" 2>/dev/null
     grep -q "Fatal Error" "$LOGS/console.txt" && { echo "the game stopped with an error"; break; }
     if grep -q "menu 0, in menu True, splash False" "$LOGS/console.txt" 2>/dev/null; then
@@ -50,12 +51,12 @@ while [ $SECONDS -lt "$LIMIT" ]; do
     fi
     # Once in the world: to another app and back, as a player does.
     if [ -z "${LEFT:-}" ] && grep -q "\[play\] in the world" "$LOGS/console.txt" 2>/dev/null; then
-        LEFT=1; xcrun simctl launch "$DEV" com.apple.Preferences >/dev/null; sleep 25; xcrun simctl launch "$DEV" $ID
+        LEFT=1; limited 120 xcrun simctl launch "$DEV" com.apple.Preferences >/dev/null; sleep 25; limited 120 xcrun simctl launch "$DEV" $ID
         sleep 5; grep "\[host\] \(in the background\|back\|not saved\)" "$LOGS/console.txt" | cut -c1-200
     fi
     grep -q "\[play\] \(finished\|stopped\)" "$LOGS/console.txt" 2>/dev/null && break
 done
-xcrun simctl terminate "$DEV" $ID 2>/dev/null
+limited 60 xcrun simctl terminate "$DEV" $ID 2>/dev/null
 grep "\[play\]" "$LOGS/console.txt" | cut -c1-220
 echo "===== console.txt"; grep -v "^\[app\] precompiled" "$LOGS/console.txt" | cut -c1-240 | head -30; echo ...; tail -45 "$LOGS/console.txt" | cut -c1-240
 echo "===== client.log"; tail -40 "$LOGS/client.log" | cut -c1-240
