@@ -259,11 +259,12 @@
     [_app terminate];
     _more = @{ @"FINGER": @"{480, 260}" };
     [self start:1 fresh:YES];
-    XCTAssertTrue([self control:@"magnifier"].exists);
+    XCTAssertTrue([[self control:@"magnifier"] waitForExistenceWithTimeout:8]);
     [self picture:@"21 magnifier"];
     [_app terminate];
     _more = @{ @"FINGER": @"{520, 40}" };
     [self start:1 fresh:YES flags:8];
+    [[self control:@"magnifier"] waitForExistenceWithTimeout:8];
     [self picture:@"22 magnifier near the edge, out of reach"];
     [_app terminate];
     _more = nil;
@@ -271,6 +272,37 @@
     [[self at:at] pressForDuration:0.25];
     [self expect:@"clicks" is:1 why:@"a weapon hits at once"];
     XCTAssertFalse([self control:@"magnifier"].exists);
+}
+
+// In the inventory (state 2, flag 1): a tap clicks where it was, also when it rolls a little; one that slides
+// clicks where it leaves; one that rests is a right click where it rests.
+- (void)test8Bag {
+    [self start:2 fresh:YES flags:1];
+    CGPoint at = CGPointMake(150, 100);
+    [[self at:at] tap];
+    [self expect:@"clicks" is:1 why:@"a tap"];
+    XCTAssertEqualWithAccuracy([self value:@"clickX"], at.x, 2);
+    XCTAssertEqualWithAccuracy([self value:@"clickY"], at.y, 2);
+    [self expect:@"mouse" is:0 why:@"only for a moment"];
+    [[self at:at] tap];
+    [self expect:@"clicks" is:2 why:@"the same place again"];
+    XCTAssertEqualWithAccuracy([self value:@"clickX"], at.x, 2);
+    [self drag:at by:CGVectorMake(58, 29)];
+    [self expect:@"clicks" is:3 why:@"slid two slots further, once where it left"];
+    XCTAssertEqualWithAccuracy([self value:@"clickX"], 208, 4);
+    XCTAssertEqualWithAccuracy([self value:@"clickY"], 129, 4);
+    [self expect:@"rights" is:0 why:@"sliding is no right click"];
+    [[self at:CGPointMake(240, 130)] pressForDuration:1.0];
+    [self expect:@"rights" is:1 why:@"rested"];
+    XCTAssertEqualWithAccuracy([self value:@"clickX"], 240, 2);
+    [self expect:@"clicks" is:3 why:@"and nothing else"];
+    [self expect:@"mouse" is:0 why:@"let go"];
+    [_app terminate];
+    _more = @{ @"FINGER": @"{150, 100}" };
+    [self start:2 fresh:YES flags:1];
+    XCTAssertTrue([[self control:@"magnifier"] waitForExistenceWithTimeout:8]);
+    [self picture:@"26 magnifier in the bag"];
+    _more = nil;
 }
 
 // A controller that is plugged in while playing: drifts a little, then A, right, RT, X.

@@ -490,6 +490,7 @@ public static class AutoPlay
                     if (nearStep < 21) { if (Ramp(t, say)) return; nearStep = 21; since = now; return; }
                     if (nearStep < 22) { if (Buttons(t, say)) return; nearStep = 22; since = now; return; }
                     if (OperatingSystem.IsIOS() && nearStep < 23) { if (Glass(t, say)) return; nearStep = 23; since = now; return; }
+                    if (OperatingSystem.IsIOS() && nearStep < 24) { if (Bag(t, say)) return; nearStep = 24; since = now; return; }
                     if (OperatingSystem.IsIOS() && Controller(t, say)) return;
                     nearDone = true; since = now;
                     return;
@@ -986,6 +987,121 @@ public static class AutoPlay
         }
     }
 
+    // Fingers in the inventory: the first tap after walking with the joystick, one on the same place again,
+    // one after the game has made its interface anew, one that slides, one that rests.
+    private static int bagStep, bagFrames;
+    private static double bagSince;
+    private static bool Bag(double t, Action<string> say)
+    {
+        Player p = Main.LocalPlayer;
+        double d = t - bagSince;
+        bagFrames++;
+        void On() { bagStep++; bagSince = t; bagFrames = 0; }
+        (int, int) Slot(int i)
+        {
+            double k = (double)Main.instance.Window.ClientBounds.Width / Main.graphics.GraphicsDevice.PresentationParameters.BackBufferWidth;
+            return ((int)((Shift() + 42 + i % 10 * 47.6) * k), (int)((42 + i / 10 * 47.6) * k));
+        }
+        void Tap(int i) { (int x, int y) = Slot(i); app_test_tap(x, y); }
+        void Rest(int i, int down) { (int x, int y) = Slot(i); app_test_touch(x, y, down); }
+        string Held() => Main.mouseItem.IsAir ? "nothing" : $"{Main.mouseItem.Name} ({Main.mouseItem.stack})";
+        string There(int i) => p.inventory[i].IsAir ? "nothing" : $"{p.inventory[i].Name} ({p.inventory[i].stack})";
+        p.immune = true; p.immuneTime = 60;
+        switch (bagStep)
+        {
+            case 0:
+                if (d < 1) return true;
+                foreach (Item i in p.inventory) i.TurnToAir();
+                foreach ((int slot, int type, int stack) in new[] { (0, (int)ItemID.CopperShortsword, 1), (8, ItemID.Torch, 8), (9, ItemID.Wood, 9), (21, ItemID.StoneBlock, 21),
+                    (22, ItemID.Gel, 22), (23, ItemID.Rope, 23), (24, ItemID.DirtBlock, 24), (25, ItemID.SandBlock, 25), (49, ItemID.Bottle, 49) })
+                    { p.inventory[slot].SetDefaults(type); p.inventory[slot].stack = stack; }
+                p.selectedItem = 0;
+                On();
+                return true;
+            case 1:
+                app_test_walk(bagFrames < 40 ? 1 : 0, 0);
+                if (bagFrames < 45) return true;
+                say($"[play] bag, after walking the game expects: {PlayerInput.CurrentInputMode}");
+                Do(32);
+                On();
+                return true;
+            case 2:
+                if (d < 3) return true;
+                say($"[play] bag open {Main.playerInventory}, the game expects: {PlayerInput.CurrentInputMode}");
+                Tap(23);
+                On();
+                return true;
+            case 3:
+                if (d < 3) return true;
+                say($"[play] bag, the first tap, on Rope (23): holds {Held()}");
+                Tap(23);                                                // the same place: puts it back
+                On();
+                return true;
+            case 4:
+                if (d < 3) return true;
+                say($"[play] bag, the same place again: holds {Held()}, there {There(23)}");
+                Main.UIScale = Main.UIScale;                            // as the game's own settings do
+                On();
+                return true;
+            case 5:
+                if (d < 2) return true;
+                Tap(9);
+                On();
+                return true;
+            case 6:
+                if (d < 3) return true;
+                say($"[play] bag, interface made anew, a tap on Wood (9): holds {Held()}");
+                Tap(9);
+                On();
+                return true;
+            case 7:
+                if (d < 3) return true;
+                Tap(49);
+                On();
+                return true;
+            case 8:
+                if (d < 3) return true;
+                say($"[play] bag, the last slot, Bottle (49): holds {Held()}");
+                Tap(49);
+                On();
+                return true;
+            case 9:                                                     // from one slot to the next but one, and there long enough for a picture
+                if (d < 3) { bagFrames = 0; return true; }
+                Rest(bagFrames < 5 ? 22 : bagFrames < 10 ? 23 : 24, 1);
+                if (d < 17) return true;
+                say($"[play] bag, slid from Gel to Dirt Block, still down: holds {Held()}");
+                Rest(24, 0);
+                On();
+                return true;
+            case 10:
+                Rest(24, 0);
+                if (d < 3) return true;
+                say($"[play] bag, lifted there: holds {Held()}");
+                app_test_touch(0, 0, -1);
+                Tap(24);
+                On();
+                return true;
+            case 11:
+                if (d < 3) { bagFrames = 0; return true; }
+                Rest(25, d < 4.2 || bagFrames < 12 ? 1 : 0);            // splits the stack
+                if (d < 7) return true;
+                say($"[play] bag, rested on Sand Block (25): holds {Held()}, there {There(25)}");
+                app_test_touch(0, 0, -1);
+                Tap(25);
+                On();
+                return true;
+            case 12:
+                if (d < 3) return true;
+                say($"[play] bag, at the end: holds {Held()}, there {There(22)}, {There(23)}, {There(24)}, {There(25)}");
+                Main.mouseItem.TurnToAir();
+                if (Main.playerInventory) Do(32);
+                On();
+                return true;
+            default:
+                return d < 1;
+        }
+    }
+
     // A real controller, for the app: another one than its own, plugged in while playing.
     [DllImport("SDL2")] private static extern int SDL_JoystickDetachVirtual(int index);
     [DllImport("libcoreclr")] private static extern int app_controller();
@@ -1012,6 +1128,7 @@ public static class AutoPlay
                 pad = SDL_JoystickOpen(realIndex);
                 Axis(4, -1); Axis(5, -1);
                 p.inventory[0].SetDefaults(ItemID.CopperShortsword); p.selectedItem = 0;
+                foreach ((int slot, int type) in new[] { (1, (int)ItemID.Wood), (10, ItemID.Gel), (11, ItemID.Torch), (20, ItemID.Rope) }) p.inventory[slot].SetDefaults(type);
                 On();
                 return true;
             case 1:
@@ -1040,15 +1157,16 @@ public static class AutoPlay
                 On();
                 return true;
             case 5:
-                Button(3, d < 0.4);                                     // Y
-                if (d < 2) return true;
+                Button(3, !Main.playerInventory && d < 4);              // Y
+                if (d < 2 || !Main.playerInventory && d < 6) return true;
                 realX = Terraria.UI.Gamepad.UILinkPointNavigator.CurrentPoint;
                 On();
                 return true;
             case 6:
                 Button(12, d < 0.3);                                    // down on the D-pad
                 if (d < 13) return true;
-                say($"[play] controller, Y: bag open {Main.playerInventory}, down goes to place {Terraria.UI.Gamepad.UILinkPointNavigator.CurrentPoint}, pointer hidden {Hidden()}, hints hidden {Main.GamepadDisableInstructionsDisplay}");
+                int point = Terraria.UI.Gamepad.UILinkPointNavigator.CurrentPoint;
+                say($"[play] controller, Y: bag open {Main.playerInventory}, down goes to place {point} and points at \"{Main.HoverItem.Name}\", there is \"{(point is >= 0 and < 50 ? p.inventory[point].Name : "")}\", pointer hidden {Hidden()}, hints hidden {Main.GamepadDisableInstructionsDisplay}");
                 On();
                 return true;
             case 7:

@@ -62,7 +62,8 @@ static UITouch *finger;                                  // on the game itself
 static CGPoint fingerAt;
 unsigned SDL_GetMouseState(int *x, int *y) {
     NSString *fixed = NSProcessInfo.processInfo.environment[@"FINGER"];     // stays there, for a picture
-    if (fixed) { CGPoint p = CGPointFromString(fixed); *x = p.x; *y = p.y; return 1; }
+    static CFTimeInterval first; if (!first) first = CACurrentMediaTime();
+    if (fixed) { CGPoint p = CGPointFromString(fixed); *x = p.x; *y = p.y; return CACurrentMediaTime() - first > 1; }
     if (finger) fingerAt = [finger locationInView:nil];
     *x = fingerAt.x; *y = fingerAt.y;
     return finger != nil;
@@ -142,10 +143,11 @@ NSString *app_jit_why(void) { return @"StikDebug didn't start this app"; }
         second = CACurrentMediaTime(); frames = 0;
     }
     // What the game is told by the mouse and by a controller, whichever of the two it asks.
-    static int clicks, clickX, clickY; static unsigned mouse;
+    static int clicks, clickX, clickY, rights; static unsigned mouse;
     int x, y;
     unsigned now_ = app_mouse(&x, &y);
     if (now_ & 1 && !(mouse & 1)) { clicks++; clickX = x; clickY = y; }
+    if (now_ & 4 && !(mouse & 4)) { rights++; clickX = x; clickY = y; }
     mouse = now_;
     app_frame(state, flags);
     app_present(NULL, NULL, NULL, NULL);
@@ -172,8 +174,8 @@ NSString *app_jit_why(void) { return @"StikDebug didn't start this app"; }
     actions |= now & ~32;
     NSMutableString *held = [NSMutableString string];
     for (int i = 0; i < 15; i++) if (buttons[i]) [held appendFormat:@"%d,", i];
-    _line.text = [NSString stringWithFormat:@"state=%d editing=%d touches=%d move=%d/%d farX=%d farY=%d aim=%d/%d jump=%d hitting=%d held=%@ actions=%d walks=%d jumps=%d colour=%d mouse=%d clicks=%d clickX=%d clickY=%d controller=%d", state, app_editing(), touches,
-        axes[0] / 327, axes[1] / 327, farX / 327, farY / 327, axes[2] / 327, axes[3] / 327, axes[4] > 0, app_hitting(), held, actions, walks, jumps, g_look.colour, mouse & 1, clicks, clickX, clickY, app_controller()];
+    _line.text = [NSString stringWithFormat:@"state=%d editing=%d touches=%d move=%d/%d farX=%d farY=%d aim=%d/%d jump=%d hitting=%d held=%@ actions=%d walks=%d jumps=%d colour=%d mouse=%d clicks=%d clickX=%d clickY=%d controller=%d rights=%d", state, app_editing(), touches,
+        axes[0] / 327, axes[1] / 327, farX / 327, farY / 327, axes[2] / 327, axes[3] / 327, axes[4] > 0, app_hitting(), held, actions, walks, jumps, g_look.colour, mouse & 1, clicks, clickX, clickY, app_controller(), rights];
 }
 @end
 

@@ -37,6 +37,7 @@ public static class TerrariaHost
 
     /// <summary>Called at the start of every frame (Main.DoDraw): shows the touch controls while playing.</summary>
     private static int possible;
+    private static bool window;
     public static void Frame()
     {
         if (frame == 0)
@@ -57,7 +58,10 @@ public static class TerrariaHost
         Pace.DrawBegins();
         if (frame % 60 == 0)
             margin = app_inset_lines(720);
+        if (app_controller() != 3)
+            GameActions.FingerPoints(window);
         Inset.Update(margin);
+        GameActions.TellTaps();
         if (frame % 20 == 0)
             Cleanup.Check((int)(app_memory() >> 20), app_memory_left());
         if (frame++ % 4 != 0)
@@ -65,6 +69,7 @@ public static class TerrariaHost
         Keyboard((pressed & 64) != 0);
         pressed = 0;
         int state = GameActions.State();
+        window = state == 2;
         GameActions.UseController(state != 1 && app_controller() == 3);
         if (state == 1)
             possible = GameActions.Possible();

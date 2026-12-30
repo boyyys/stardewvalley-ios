@@ -1,5 +1,6 @@
-// The magnifier: while a finger builds or digs, a round glass above it shows what is under it, larger, with
-// a plus where it points; red where the player can't reach. What a touch does then: controls.m, building().
+// The magnifier: while a finger builds or digs, or points in the inventory, a round glass above it shows
+// what is under it, larger, with a plus where it points; red where the player can't reach. What a touch does
+// then: controls.m, building() and in_bag().
 //
 // The picture is copied on the graphics chip: just before the game's finished picture goes to the screen
 // (FNA3D_SwapBuffers, see pinvoke_override in main.m) the part under the finger is drawn into a small
@@ -147,4 +148,5 @@ void app_present(FNA3D_Device *device, FNA3D_Rect *from, FNA3D_Rect *to, void *w
     if (loupe && loupe.hidden == on)
         loupe.hidden = !on;
     FNA3D_SwapBuffers(device, from, to, window);
+    controls_drawn();
 }

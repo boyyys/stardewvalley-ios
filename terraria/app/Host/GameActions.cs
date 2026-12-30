@@ -289,6 +289,46 @@ public static class GameActions
         Assembly.GetEntryAssembly()!.GetType("Terraria.Main")!.GetField("GamepadDisableInstructionsDisplay", any)!.SetValue(null, !now);
     }
 
+    /// <summary>With a window open a finger is a mouse. After the joystick the game still takes the player for one
+    /// with a controller and minds the pointer itself: the first tap then goes where the pointer was before.
+    /// Called before each picture, unless a real controller is in use.</summary>
+    /// <param name="window">Whether one is open (State).</param>
+    public static void FingerPoints(bool window)
+    {
+        if (mode == null)
+        {
+            mode = Assembly.GetEntryAssembly()!.GetType("Terraria.GameInput.PlayerInput")!.GetField("CurrentInputMode", any)!;
+            mouse = Enum.Parse(mode.FieldType, "Mouse");
+            pad = (int)Enum.Parse(mode.FieldType, "XBoxGamepad");
+        }
+        if ((int)mode.GetValue(null)! >= pad && (window || BagOpen()))
+            mode.SetValue(null, mouse);
+    }
+    private static FieldInfo? mode;
+    private static object? mouse;
+    private static int pad;
+
+    /// <summary>For console.txt: what the first taps in the inventory were on.</summary>
+    public static void TellTaps()
+    {
+        if (told >= 40 || !BagOpen())
+            return;
+        main ??= Assembly.GetEntryAssembly()!.GetType("Terraria.Main")!;
+        left ??= main.GetField("mouseLeft", any)!;
+        bool now = On(left);
+        if (was)                                    // the last picture was drawn with it
+        {
+            told++;
+            string Name(string item) { object it = main!.GetField(item, any)!.GetValue(null)!; return (string)it.GetType().GetProperty("Name", any)!.GetValue(it)!; }
+            Console.WriteLine($"[host] bag: clicked at {main.GetField("mouseX", any)!.GetValue(null)},{main.GetField("mouseY", any)!.GetValue(null)}, on \"{Name("HoverItem")}\", holds \"{Name("mouseItem")}\"");
+        }
+        was = now && !before;
+        before = now;
+    }
+    private static FieldInfo? left;
+    private static bool was, before;
+    private static int told;
+
     /// <param name="pressed">Buttons pressed since the last frame; for the zoom buttons, held down.</param>
     /// <param name="pinch">How far two fingers zoomed since then; 1 is not at all.</param>
     public static void Do(int pressed, float pinch)

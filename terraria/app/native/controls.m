@@ -7,6 +7,7 @@
 // TerrariaHost calls app_frame every few frames, on the main thread.
 #import "controls.h"
 #include "controls_art.h"
+#include <string.h>
 
 extern int SDL_JoystickAttachVirtual(int type, int axes, int buttons, int hats);
 extern void *SDL_JoystickOpen(int index);
@@ -285,11 +286,9 @@ unsigned char app_pad_button(void *controller, int button) {
 int app_controller(void) { return !g_reals ? 0 : g_real_used > g_touched ? 3 : 1; }
 NSString *controller_name(void) { return g_reals ? @(g_real_name) : nil; }
 
-// ---- a finger that rests is a right click ----------------------------------------------------------
-// In the inventory only: opens bags, splits stacks, puts equipment on. So there a tap has to click
-// when the finger leaves, not when it lands. FNA asks here for the mouse (pinvoke_override in main.m).
+// ---- a finger on the game itself ----------------------------------------------------------------------------
 extern unsigned SDL_GetMouseState(int *x, int *y);
-static BOOL g_rest_is_right;
+static BOOL g_in_bag;                              // the inventory is open, see in_bag()
 CGFloat app_inset(void);
 static BOOL g_builds, g_tool, g_reach, g_pinching;     // see building()
 static int g_test_x, g_test_y, g_test = -1;      // the practice player's finger: 1 down, 0 up
@@ -324,11 +323,6 @@ void app_test_touch(int x, int y, int down) { g_test_x = x; g_test_y = y; g_test
 //   resting from the start goes on using it, also while the finger then moves on.
 // The hotbar and the minimap get their taps as they are.
 static struct { BOOL down, uses, slid, plain; CFTimeInterval since, rest, click; int looks, x, y, fromX, fromY; } g_build;
-BOOL app_magnifies(CGPoint *finger, BOOL *reach) {
-    *finger = CGPointMake(g_build.x, g_build.y);
-    *reach = g_reach;
-    return g_build.down && !g_build.plain && !g_pinching;
-}
 static unsigned building(unsigned raw, int *x, int *y) {
     static struct { CFTimeInterval at; int x, y; } path[8];
     static int steps;
@@ -375,45 +369,128 @@ static unsigned building(unsigned raw, int *x, int *y) {
     return (raw & ~1u) | (g_build.uses || clicks ? 1 : 0);
 }
 
+// ---- a finger in the inventory ------------------------------------------------------------------------------
+// Its slots are 29 points wide, less than a fingertip. So there a finger that is down only points, and the
+// magnifier shows at what:
+//   it clicks where it leaves, also when it slid there from another slot;
+//   resting from the start is a right click: opens bags, splits stacks, puts equipment on.
+static int g_draws;                                // pictures shown so far
+void controls_drawn(void) { g_draws++; }
+static struct { BOOL inside, down, off, slid, right; CFTimeInterval since; int looks, drawn, x, y, fromX, fromY; } g_bag;
+static struct { int x, y; } g_clicks[4];           // still to come
+static int g_click_count, g_click_step;
+
+static unsigned in_bag(unsigned raw, int *x, int *y) {
+    static struct { CFTimeInterval at; int x, y; } path[8];
+    static int steps, drawn, restX, restY;
+    static BOOL rests;
+    CFTimeInterval now = CACurrentMediaTime();
+    BOOL down = raw & 1;
+    if (!g_bag.inside) {
+        memset(&g_bag, 0, sizeof g_bag);
+        g_bag.inside = YES;
+        g_bag.down = g_bag.off = down;             // already down when the bag opened: no tap
+        g_click_count = g_click_step = 0;
+        rests = NO;
+    }
+    if (down) {
+        if (!g_bag.down) {
+            g_bag.slid = g_bag.right = NO;
+            g_bag.since = now;
+            g_bag.looks = steps = 0;
+            g_bag.fromX = *x; g_bag.fromY = *y;
+        }
+        path[steps++ % 8] = (typeof(path[0])){ now, *x, *y };
+        g_bag.x = *x; g_bag.y = *y;
+        if (g_pinching) g_bag.off = YES;
+        if (hypot(*x - g_bag.fromX, *y - g_bag.fromY) > 10) g_bag.slid = YES;
+        if (!g_bag.off && !g_bag.slid && !g_bag.right && now - g_bag.since > 0.4) {
+            g_bag.right = YES;
+            g_bag.drawn = g_draws;
+            [[[UIImpactFeedbackGenerator alloc] initWithStyle:UIImpactFeedbackStyleLight] impactOccurred];
+        }
+    } else if (g_bag.down) {
+        // A finger rolls a little when it leaves: where it was just before counts.
+        for (int i = steps - 1; i >= 0 && i >= steps - 8; i--) {
+            g_bag.x = path[i % 8].x; g_bag.y = path[i % 8].y;
+            if (now - path[i % 8].at > 0.05) break;
+        }
+        if (!g_bag.off && !g_bag.right && g_click_count < 4) {
+            g_clicks[g_click_count].x = g_bag.x; g_clicks[g_click_count++].y = g_bag.y;
+            static int told;
+            if (told++ < 40) printf("[app] bag: %s at %d,%d after %.2f s\n", g_bag.slid ? "slid, lifted" : "tap", g_bag.x, g_bag.y, now - g_bag.since);
+        }
+        g_bag.off = NO;
+        restX = g_bag.x; restY = g_bag.y;
+        rests = YES;
+    }
+    g_bag.down = down;
+    raw &= ~5u;
+    // The game takes a click when it draws, and some pictures take long: so the pointer is there for one
+    // picture, then the button is down for one. The game looks for the pointer only when it moves (after a
+    // controller, or the joystick, it has put it somewhere else): so it moves by a point in between.
+    if (g_click_count) {
+        if (!g_click_step) { g_click_step = 1; drawn = g_draws; }
+        else if (g_draws != drawn) { g_click_step++; drawn = g_draws; }
+        if (g_click_step < 3) {
+            *x = g_clicks[0].x + (g_click_step == 1); *y = g_clicks[0].y;
+            return raw | (g_click_step == 2 ? 1 : 0);
+        }
+        g_click_step = 0;
+        memmove(g_clicks, g_clicks + 1, sizeof g_clicks - sizeof g_clicks[0]);
+        g_click_count--;
+    }
+    if (g_bag.right) {
+        if (down || g_draws == g_bag.drawn) { *x = g_bag.fromX; *y = g_bag.fromY; return raw | 4; }
+        g_bag.right = NO;
+    }
+    if (down) { if (++g_bag.looks == 2) ++*x; }
+    else if (rests) { *x = restX; *y = restY; }    // what was tapped stays named
+    return raw;
+}
+
+// Anywhere else a finger is the mouse's button. Also there a press lasts until a picture was drawn with it.
+static unsigned until_drawn(unsigned raw, int *x, int *y) {
+    static BOOL was;
+    static int drawn, lastX, lastY;
+    if (raw & 1) {
+        if (!was) drawn = g_draws;
+        lastX = *x; lastY = *y;
+    } else if (was && g_draws == drawn) {
+        *x = lastX; *y = lastY;
+        return raw | 1;
+    }
+    was = raw & 1;
+    return raw;
+}
+
+// FNA asks here for the mouse (pinvoke_override in main.m).
 unsigned app_mouse(int *x, int *y) {
-    static BOOL was, right;
-    static CFTimeInterval since;
-    static int fromX, fromY, clicks;
     unsigned raw = SDL_GetMouseState(x, y);
     if (raw & 1) g_landed.looks = 0;
     else if (g_landed.looks > 0) { g_landed.looks--; *x = g_landed.x; *y = g_landed.y; raw |= 1; }
     if (g_test >= 0) { *x = g_test_x; *y = g_test_y; raw = g_test; }
-    if (g_playing && g_builds && g_look.magnifier) {
-        was = raw & 1;
-        since = -1;
-        return building(raw, x, y);
+    BOOL builds = g_playing && g_builds && g_look.magnifier;
+    if (!builds) {
+        g_build.down = g_build.uses = NO;
+        g_build.click = 0;
     }
-    g_build.down = g_build.uses = NO;
-    g_build.click = 0;
-    if (!g_rest_is_right && !clicks && !right) {
-        was = NO;                                // a finger already down when the bag opens is no tap
-        if (raw & 1) { was = YES; since = -1; }
-        return raw;
+    if (g_in_bag)
+        return in_bag(raw, x, y);
+    g_bag.inside = g_bag.down = NO;
+    return until_drawn(builds ? building(raw, x, y) : raw, x, y);
+}
+
+// Whether a finger points at something now that the magnifier shows. In the inventory not for a quick tap.
+BOOL app_magnifies(CGPoint *finger, BOOL *reach) {
+    if (g_bag.down) {
+        *finger = CGPointMake(g_bag.x, g_bag.y);
+        *reach = YES;
+        return g_look.magnifier && !g_bag.off && !g_pinching && (g_bag.slid || CACurrentMediaTime() - g_bag.since > 0.15);
     }
-    BOOL down = raw & 1;
-    CFTimeInterval now = CACurrentMediaTime();
-    if (down && !was) { since = now; fromX = *x; fromY = *y; }
-    if (hypot(*x - fromX, *y - fromY) > 14 && !right)
-        since = -1;                              // slid away: neither
-    if (down && !right && since > 0 && now - since > 0.35) {
-        right = YES;
-        [[[UIImpactFeedbackGenerator alloc] initWithStyle:UIImpactFeedbackStyleLight] impactOccurred];
-    }
-    if (!down) {
-        if (was && !right && since > 0)
-            clicks = 4;                          // for this many looks at the mouse
-        right = NO;
-    }
-    was = down;
-    raw &= ~5u;
-    if (right) raw |= 4;
-    if (clicks) { clicks--; raw |= 1; }
-    return raw;
+    *finger = CGPointMake(g_build.x, g_build.y);
+    *reach = g_reach;
+    return g_build.down && !g_build.plain && !g_pinching;
 }
 
 // ---- what every control has -----------------------------------------------------------------------
@@ -961,7 +1038,7 @@ void app_frame(int playing, int flags) {
     if (playing)
         [controls setPossible:flags | (flags & 12 ? CAN_PICK : 0)];
     if (g_up_taken != ((flags & 32) != 0)) { g_up_taken = !g_up_taken; jump(); }
-    g_rest_is_right = playing == 2 && (flags & 1);
+    g_in_bag = playing == 2 && (flags & 1);
     BOOL locked = (flags & 2) != 0, manual = (flags & 4) != 0, blocks = (flags & 8) != 0;
     if (g_locked != locked || g_manual != manual || g_blocks != blocks) {
         g_locked = locked; g_manual = manual; g_blocks = blocks;
