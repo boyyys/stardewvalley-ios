@@ -283,6 +283,10 @@ that can be invisible.
   copied on the graphics chip just before it goes to the screen. A tap uses the item once, sliding only
   aims, resting goes on using it; with a tool resting after sliding does, too. The hotbar and the minimap
   get their taps as they are.
+- **Quick taps**: the game looks at the controls once per step, so in a stutter a tap could come and go unseen.
+  A press of a button now stays for three looks, and SDL's event tells of a finger that is already gone
+  (`set_button()`, `finger_lands()` in `controls.m`).
+- Kit: run 52823826202, commit e5768d7. Not tested by anyone yet: a real controller, and any of this on a real iPhone.
 - Tests: `what=controls` for all of it with a finger and a pretend controller; in the game the practice
   player checks the buttons, jumps, climbs a rope, builds and digs with the magnifier, and plays with a
   second pretend controller that is plugged in, pulled out and plugged in again.
