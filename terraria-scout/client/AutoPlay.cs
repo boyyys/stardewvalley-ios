@@ -54,10 +54,66 @@ public static class AutoPlay
                 }
         say("[play] dirt inside dirt: " + string.Join("  ", count.OrderByDescending(p => p.Value).Take(8).Select(p => $"{p.Key} x{p.Value}")));
         Framing(say, cx, cy);
+        Placing(say, cx, cy);
+        Lists(say);
         const System.Reflection.BindingFlags any = System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic;
         say("[play] settings: " + string.Join(", ", typeof(Main).GetFields(any).Where(f => f.Name.Contains("AutoReuse") || f.Name.Contains("GamepadDisable") || f.Name.Contains("ThickMouse")).Select(f => $"{f.Name}={f.GetValue(null)}")));
         say("[play] lock on: " + string.Join(", ", typeof(Terraria.GameInput.LockOnHelper).GetMembers(any).Where(m => m.MemberType != System.Reflection.MemberTypes.Method || !m.Name.StartsWith("get_")).Select(m => m.Name).Distinct()));
         say("[play] pad: " + string.Join("; ", PlayerInput.CurrentProfile.InputModes[InputMode.XBoxGamepad].KeyStatus.Where(k => k.Value.Count > 0).Select(k => k.Key + "=" + string.Join("+", k.Value))));
+    }
+
+    // Whether a block stays where it is put, in front of a wall of dirt.
+    private static void Placing(Action<string> say, int cx, int cy)
+    {
+        int x = cx + 6, y = cy - 12;
+        for (int i = x - 2; i <= x + 2; i++)
+            for (int j = y - 2; j <= y + 2; j++) { WorldGen.KillTile(i, j, noItem: true); WorldGen.KillWall(i, j); WorldGen.PlaceWall(i, j, WallID.Dirt, true); }
+        string result = "";
+        foreach (ushort type in new[] { TileID.Dirt, TileID.WoodBlock, TileID.Stone })
+        {
+            bool placed = WorldGen.PlaceTile(x, y, type, true);
+            WorldGen.SquareTileFrame(x, y);
+            Tile t = Main.tile[x, y];
+            result += $"  {TileID.Search.GetName(type)}: placed {placed}, still there {t.HasTile}, picture {t.TileFrameX},{t.TileFrameY}";
+            WorldGen.KillTile(x, y, noItem: true);
+        }
+        say("[play] in front of a dirt wall:" + result);
+    }
+
+    // Mods' lists of blocks, things and so on. A number of their own that they asked for before it existed
+    // is 0, so several zeros between other numbers mean that the list was filled in too early.
+    private static void Lists(Action<string> say)
+    {
+        const System.Reflection.BindingFlags any = System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.DeclaredOnly;
+        int looked = 0; var wrong = new List<string>();
+        foreach (Mod mod in ModLoader.Mods)
+        {
+            if (mod.Name == "ModLoader") continue;
+            Type[] types; try { types = mod.Code.GetTypes(); } catch (System.Reflection.ReflectionTypeLoadException e) { types = e.Types.Where(t => t != null).ToArray()!; }
+            foreach (Type type in types)
+            {
+                if (type.ContainsGenericParameters) continue;
+                foreach (var f in type.GetFields(any))
+                {
+                    if (f.IsLiteral || !typeof(System.Collections.IEnumerable).IsAssignableFrom(f.FieldType) || f.FieldType == typeof(string)) continue;
+                    try
+                    {
+                        long[] all = f.GetValue(null) switch
+                        {
+                            int[] v => Array.ConvertAll(v, n => (long)n), ushort[] v => Array.ConvertAll(v, n => (long)n), short[] v => Array.ConvertAll(v, n => (long)n),
+                            List<int> v => v.Select(n => (long)n).ToArray(), List<ushort> v => v.Select(n => (long)n).ToArray(), HashSet<int> v => v.Select(n => (long)n).ToArray(), HashSet<ushort> v => v.Select(n => (long)n).ToArray(),
+                            _ => Array.Empty<long>()
+                        };
+                        if (all.Length is < 3 or > 1000) continue;
+                        looked++;
+                        int zeros = all.Count(n => n == 0);
+                        if (zeros >= 2 && zeros < all.Length) wrong.Add($"{type.Name}.{f.Name} {zeros} of {all.Length}");
+                    }
+                    catch (Exception) { }
+                }
+            }
+        }
+        say($"[play] lists of the mods: {looked}, with several zeros: {wrong.Count}" + string.Concat(wrong.Take(14).Select(w => "; " + w)));
     }
 
     // The same for the most common blocks, before and after asking the game to work the picture out again.
