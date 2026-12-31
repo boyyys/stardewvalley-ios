@@ -302,6 +302,15 @@
     [self start:2 fresh:YES flags:1];
     XCTAssertTrue([[self control:@"magnifier"] waitForExistenceWithTimeout:8]);
     [self picture:@"26 magnifier in the bag"];
+    [_app terminate];
+    _more = @{ @"OUTSIDE": @"1" };                 // beside the slots, a block on the pointer
+    [self start:2 fresh:YES flags:1];
+    [[self at:CGPointMake(600, 250)] pressForDuration:1.0];
+    [self expect:@"clicks" is:1 why:@"places as long as it rests"];
+    [self expect:@"rights" is:0 why:@"throws nothing"];
+    [self expect:@"mouse" is:0 why:@"let go"];
+    [[self at:CGPointMake(600, 250)] tap];
+    [self expect:@"clicks" is:2 why:@"a tap places one"];
     _more = nil;
 }
 

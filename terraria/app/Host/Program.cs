@@ -62,6 +62,8 @@ public static class TerrariaHost
             GameActions.FingerPoints(window);
         Inset.Update(margin);
         GameActions.TellTaps();
+        if (window)
+            app_outside(GameActions.Outside() ? 1 : 0);
         if (frame % 20 == 0)
             Cleanup.Check((int)(app_memory() >> 20), app_memory_left());
         if (frame++ % 4 != 0)
@@ -127,6 +129,7 @@ public static class TerrariaHost
     private static int margin;
     [DllImport("libcoreclr")] private static extern unsafe int app_actions(float* pinch);
     [DllImport("libcoreclr")] private static extern int app_inset_lines(int height);
+    [DllImport("libcoreclr")] private static extern void app_outside(int now);
 
     /// <summary>The game picks its first interface size from the height of the display. iOS gives that
     /// in points, about 400, so the game takes it for a tiny monitor and draws the hotbar, the text and

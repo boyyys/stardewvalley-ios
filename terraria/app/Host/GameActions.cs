@@ -308,6 +308,27 @@ public static class GameActions
     private static object? mouse;
     private static int pad;
 
+    /// <summary>With the inventory open: whether the pointer is outside of it, with a tool or something to place on
+    /// it or in hand. Then a finger that rests uses that; a right click there would throw it.</summary>
+    public static bool Outside()
+    {
+        if (!BagOpen())
+            return false;
+        main ??= Assembly.GetEntryAssembly()!.GetType("Terraria.Main")!;
+        over ??= players!.FieldType.GetElementType()!.GetField("mouseInterface", any)!;
+        carried ??= main.GetField("mouseItem", any)!;
+        kind ??= carried.FieldType.GetField("type", any)!;
+        object me = Me();
+        if (On(menu!) || (bool)over.GetValue(me)!)
+            return false;
+        object item = carried.GetValue(null)!;
+        if ((int)kind.GetValue(item)! <= 0)
+            item = held!.GetValue(me)!;
+        int It(int number) => (int)numbers![number].GetValue(item)!;
+        return It(Pick) > 0 || It(Axe) > 0 || It(Hammer) > 0 || It(Block) >= 0 || It(Wall) > 0;
+    }
+    private static FieldInfo? over, carried, kind;
+
     /// <summary>For console.txt: what the first taps in the inventory were on.</summary>
     public static void TellTaps()
     {

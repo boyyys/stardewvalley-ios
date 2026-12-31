@@ -315,6 +315,25 @@ edit("src/mono/mono/mini/method-to-ir.c", [
 """),
 ])
 
+# Two more places where only the JIT starts a class: right after it has compiled any method of it, and
+# before an object of it is made. The first one brought the lines in the dirt back on the iPhone: whichever
+# of a class's methods has no precompiled code there started it, long before the mod had its blocks.
+edit("src/mono/mono/mini/mini.c", [
+    ("""	if (!mono_runtime_class_init_full (vtable, error))
+		return NULL;
+	return MINI_ADDR_TO_FTNPTR (code);
+""", """	if (!mini_class_starts_late (method->klass) && !mono_runtime_class_init_full (vtable, error))
+		return NULL;
+	return MINI_ADDR_TO_FTNPTR (code);
+"""),
+])
+edit("src/mono/mono/mini/method-to-ir.c", [
+    ("""					if (mini_field_access_needs_cctor_run (cfg, method, cmethod->klass, vtable) && !(g_slist_find (class_inits, cmethod->klass))) {
+""", """					if ((cfg->compile_aot || !mini_class_starts_late (cmethod->klass)) &&
+						mini_field_access_needs_cctor_run (cfg, method, cmethod->klass, vtable) && !(g_slist_find (class_inits, cmethod->klass))) {
+"""),
+])
+
 # Precompiled code is part of the signed app and can't be changed, so a method that has some can't
 # be hooked with the JIT either. Say so instead of crashing.
 edit("src/mono/mono/mini/interp/interp.c", [

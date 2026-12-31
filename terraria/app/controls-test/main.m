@@ -79,6 +79,7 @@ extern short app_pad_axis(void *controller, int axis);
 extern unsigned char app_pad_button(void *controller, int button);
 extern unsigned app_mouse(int *x, int *y);
 extern int app_controller(void);
+extern void app_outside(int now);
 extern void app_present(void *device, void *from, void *to, void *window);
 void FNA3D_SwapBuffers(void *device, void *from, void *to, void *window) {}
 void FNA3D_GetBackbufferSize(void *device, int *w, int *h) { *w = *h = 0; }
@@ -149,6 +150,7 @@ NSString *app_jit_why(void) { return @"StikDebug didn't start this app"; }
     if (now_ & 1 && !(mouse & 1)) { clicks++; clickX = x; clickY = y; }
     if (now_ & 4 && !(mouse & 4)) { rights++; clickX = x; clickY = y; }
     mouse = now_;
+    app_outside(NSProcessInfo.processInfo.environment[@"OUTSIDE"] != nil);
     app_frame(state, flags);
     app_present(NULL, NULL, NULL, NULL);
     NSString *script = NSProcessInfo.processInfo.environment[@"CONTROLLER"];

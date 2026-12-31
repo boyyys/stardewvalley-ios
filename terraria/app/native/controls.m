@@ -375,16 +375,21 @@ static unsigned building(unsigned raw, int *x, int *y) {
 // magnifier shows at what:
 //   it clicks where it leaves, also when it slid there from another slot;
 //   resting from the start is a right click: opens bags, splits stacks, puts equipment on.
+// Outside the slots a right click throws what the pointer holds. So there a finger that rests with a block or
+// a tool uses it for as long as it is down, as without the inventory (app_outside).
 static int g_draws;                                // pictures shown so far
 void controls_drawn(void) { g_draws++; }
-static struct { BOOL inside, down, off, slid, right; CFTimeInterval since; int looks, drawn, x, y, fromX, fromY; } g_bag;
-static struct { int x, y; } g_clicks[4];           // still to come
+static struct { BOOL inside, down, off, slid, right, uses; CFTimeInterval since; int looks, drawn, x, y, fromX, fromY; } g_bag;
+static BOOL g_outside;                             // the pointer is not on the interface, and a block or tool is in hand
+void app_outside(int now) { g_outside = now != 0; }
+static struct { BOOL world; int x, y; } g_clicks[4];   // still to come
 static int g_click_count, g_click_step;
 
 static unsigned in_bag(unsigned raw, int *x, int *y) {
     static struct { CFTimeInterval at; int x, y; } path[8];
     static int steps, drawn, restX, restY;
     static BOOL rests;
+    static CFTimeInterval pressed;
     CFTimeInterval now = CACurrentMediaTime();
     BOOL down = raw & 1;
     if (!g_bag.inside) {
@@ -396,7 +401,7 @@ static unsigned in_bag(unsigned raw, int *x, int *y) {
     }
     if (down) {
         if (!g_bag.down) {
-            g_bag.slid = g_bag.right = NO;
+            g_bag.slid = g_bag.right = g_bag.uses = NO;
             g_bag.since = now;
             g_bag.looks = steps = 0;
             g_bag.fromX = *x; g_bag.fromY = *y;
@@ -405,8 +410,10 @@ static unsigned in_bag(unsigned raw, int *x, int *y) {
         g_bag.x = *x; g_bag.y = *y;
         if (g_pinching) g_bag.off = YES;
         if (hypot(*x - g_bag.fromX, *y - g_bag.fromY) > 10) g_bag.slid = YES;
-        if (!g_gone && !g_bag.off && !g_bag.slid && !g_bag.right && now - g_bag.since > 0.4) {
-            g_bag.right = YES;
+        if (g_pinching) g_bag.uses = NO;
+        if (!g_gone && !g_bag.off && !g_bag.slid && !g_bag.right && !g_bag.uses && now - g_bag.since > (g_outside ? 0.28 : 0.4)) {
+            if (g_outside) g_bag.uses = YES;
+            else g_bag.right = YES;
             g_bag.drawn = g_draws;
             [[[UIImpactFeedbackGenerator alloc] initWithStyle:UIImpactFeedbackStyleLight] impactOccurred];
         }
@@ -416,12 +423,13 @@ static unsigned in_bag(unsigned raw, int *x, int *y) {
             g_bag.x = path[i % 8].x; g_bag.y = path[i % 8].y;
             if (now - path[i % 8].at > 0.05) break;
         }
-        if (!g_bag.off && !g_bag.right && g_click_count < 4) {
+        if (!g_bag.off && !g_bag.right && !g_bag.uses && g_click_count < 4) {
+            g_clicks[g_click_count].world = g_outside;
             g_clicks[g_click_count].x = g_bag.x; g_clicks[g_click_count++].y = g_bag.y;
             static int told;
             if (told++ < 40) printf("[app] bag: %s at %d,%d after %.2f s\n", g_bag.slid ? "slid, lifted" : "tap", g_bag.x, g_bag.y, now - g_bag.since);
         }
-        g_bag.off = NO;
+        g_bag.off = g_bag.uses = NO;
         restX = g_bag.x; restY = g_bag.y;
         rests = YES;
     }
@@ -432,7 +440,10 @@ static unsigned in_bag(unsigned raw, int *x, int *y) {
     // controller, or the joystick, it has put it somewhere else): so it moves by a point in between.
     if (g_click_count) {
         if (!g_click_step) { g_click_step = 1; drawn = g_draws; }
-        else if (g_draws != drawn) { g_click_step++; drawn = g_draws; }
+        else if (g_draws != drawn && !(g_click_step == 2 && g_clicks[0].world && now - pressed < 0.12)) {
+            if (++g_click_step == 2) pressed = now;
+            drawn = g_draws;
+        }
         if (g_click_step < 3) {
             *x = g_clicks[0].x + (g_click_step == 1); *y = g_clicks[0].y;
             return raw | (g_click_step == 2 ? 1 : 0);
@@ -445,6 +456,7 @@ static unsigned in_bag(unsigned raw, int *x, int *y) {
         if (down || g_draws == g_bag.drawn) { *x = g_bag.fromX; *y = g_bag.fromY; return raw | 4; }
         g_bag.right = NO;
     }
+    if (down && g_bag.uses) return raw | 1;
     if (down) { if (++g_bag.looks == 2) ++*x; }
     else if (rests) { *x = restX; *y = restY; }    // what was tapped stays named
     return raw;

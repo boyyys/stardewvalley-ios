@@ -1062,6 +1062,12 @@ public static class AutoPlay
         void Rest(int i, int down) { (int x, int y) = Slot(i); app_test_touch(x, y, down); }
         string Held() => Main.mouseItem.IsAir ? "nothing" : $"{Main.mouseItem.Name} ({Main.mouseItem.stack})";
         string There(int i) => p.inventory[i].IsAir ? "nothing" : $"{p.inventory[i].Name} ({p.inventory[i].stack})";
+        (int, int) World((int X, int Y) tile)
+        {
+            double k = (double)Main.instance.Window.ClientBounds.Width / Main.graphics.GraphicsDevice.PresentationParameters.BackBufferWidth;
+            var at = Microsoft.Xna.Framework.Vector2.Transform(new Microsoft.Xna.Framework.Vector2(tile.X * 16 + 8, tile.Y * 16 + 8) - Main.screenPosition, Main.GameViewMatrix.TransformationMatrix);
+            return ((int)(at.X * k), (int)(at.Y * k));
+        }
         bool Waits(bool holds) => d < 2 || Main.mouseItem.IsAir == holds && d < 20;      // a slow Mac takes seconds for a tap
         p.immune = true; p.immuneTime = 60;
         switch (bagStep)
@@ -1149,9 +1155,38 @@ public static class AutoPlay
                 Tap(25);
                 On();
                 return true;
-            case 12:
-                if (Waits(false)) return true;
-                say($"[play] bag, at the end: holds {Held()}, there {There(22)}, {There(23)}, {There(24)}, {There(25)}");
+            case 12:                                                    // outside the slots, dirt on the pointer: a tap, and a finger that rests
+                if (bagFrames < 1000 && Waits(false)) { bagFrames = 0; return true; }
+                if (bagFrames < 1000)
+                {
+                    say($"[play] bag, at the end: holds {Held()}, there {There(22)}, {There(23)}, {There(24)}, {There(25)}");
+                    bagFrames = 1001; bagSince = t;
+                    int px = (int)(p.Center.X / 16), feet = (int)((p.position.Y + p.height + 4) / 16);
+                    for (int x = px - 4; x <= px + 4; x++)
+                        for (int y = feet - 3; y <= feet; y++) if (y < feet) WorldGen.KillTile(x, y, noItem: true); else WorldGen.PlaceTile(x, y, TileID.Dirt, mute: true, forced: true);
+                    (one, two) = ((px + 2, feet - 1), (px + 3, feet - 1));
+                    Main.mouseItem.SetDefaults(ItemID.DirtBlock); Main.mouseItem.stack = 50;
+                }
+                if (t - bagSince < 1) return true;
+                { (int x, int y) = World(one); app_test_tap(x, y); }
+                On();
+                return true;
+            case 13:
+                if (d < 2 || !Main.tile[one.X, one.Y].HasTile && d < 15) return true;
+                say($"[play] bag, a tap outside it: {(Main.tile[one.X, one.Y].HasTile ? "a block" : "nothing")} there, holds {Held()}");
+                bagFrames = 0;
+                On();
+                return true;
+            case 14:
+                { (int x, int y) = World(two); app_test_touch(x, y, 1); }
+                if (d < 2 || !Main.tile[two.X, two.Y].HasTile && d < 15) return true;
+                say($"[play] bag, resting outside it: {(Main.tile[two.X, two.Y].HasTile ? "a block" : "nothing")} there, holds {Held()}, thrown {Main.item.Count(i => i.active && i.type == ItemID.DirtBlock && i.stack > 1)}");
+                { (int x, int y) = World(two); app_test_touch(x, y, 0); }
+                On();
+                return true;
+            case 15:
+                if (d < 1) return true;
+                app_test_touch(0, 0, -1);
                 Main.mouseItem.TurnToAir();
                 if (Main.playerInventory) Do(32);
                 On();
