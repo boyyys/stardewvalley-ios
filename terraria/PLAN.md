@@ -296,8 +296,19 @@ that can be invisible.
   what it was, and the margin was gone while taps were still shifted back; `Inset.Update` checks it for every
   picture. With a controller the game puts the pointer on a slot itself, that must not be shifted at all.
   console.txt tells of the first 40 taps ("[app] bag:", "[host] bag:").
+- **Outside the slots** a resting finger was a right click as well, which throws the item on the pointer. With a
+  block or a tool it now uses that for as long as it is down (`GameActions.Outside`, `app_outside`).
+- **The lines in the dirt came back** on his phone, and dirt broke as soon as it was placed (wood did not). Same
+  cause as in December's point 8: Calamity's `TileFramingSystem.PlantTypes` and `CalamityGlobalTile.GrowthTiles`
+  full of zeros. It shows with Calamity's code run by the JIT (`AB=purejit124`): Mono also starts a class right
+  after the JIT has compiled a method of it (`mini.c`), and before an object is made. Both fixed in
+  `patch_mono_terraria.py`; checked with the JIT for everything, beside precompiled code, and with Calamity not
+  precompiled. The practice player now places dirt in front of a dirt wall and looks through the mods' lists.
+  Not known: whether his app ran in JIT mode, and why there some of Calamity's code had no precompiled version.
+- Open: with `TERRARIA_AOT_MODS=/none` (Calamity only in the interpreter, which the app never does) the game ends
+  without a word while it makes a world.
 - Reading the game's code: `tModLoader.dll` from its public release with the Python packages dnfile and dncil.
-- Kit: run 52879877780, commit 83f86ea. Not tested by anyone yet: a real controller, and any of this on a real iPhone.
+- Kit: run 52887753885, commit 02de3ff. Not tested by anyone yet: a real controller, and any of this on a real iPhone.
 - Tests: `what=controls` for all of it with a finger and a pretend controller; in the game the practice
   player checks the buttons, jumps, climbs a rope, builds and digs with the magnifier, and plays with a
   second pretend controller that is plugged in, pulled out and plugged in again.
