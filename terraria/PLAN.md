@@ -286,7 +286,18 @@ that can be invisible.
 - **Quick taps**: the game looks at the controls once per step, so in a stutter a tap could come and go unseen.
   A press of a button now stays for three looks, and SDL's event tells of a finger that is already gone
   (`set_button()`, `finger_lands()` in `controls.m`).
-- Kit: run 52823826202, commit e5768d7. Not tested by anyone yet: a real controller, and any of this on a real iPhone.
+- **Taps in the inventory** went astray on the phone. After the joystick the game takes the player for one with a
+  controller: when the first tap told it otherwise, `UILinkPointNavigator.Update` put the pointer back where it was
+  before the inventory opened (`NavigatorUnCachePosition`), and the pointer is only read again when the finger
+  moves. `GameActions.FingerPoints` now makes a finger a mouse as soon as a window is open.
+  `in_bag()` in `controls.m`: the game takes clicks while it draws, so one waits for a picture; sliding aims, with
+  the magnifier next to the slots; resting is a right click.
+- **A slot and a half too far left**: the game makes its interface's matrix anew whenever its size is set, also to
+  what it was, and the margin was gone while taps were still shifted back; `Inset.Update` checks it for every
+  picture. With a controller the game puts the pointer on a slot itself, that must not be shifted at all.
+  console.txt tells of the first 40 taps ("[app] bag:", "[host] bag:").
+- Reading the game's code: `tModLoader.dll` from its public release with the Python packages dnfile and dncil.
+- Kit: run 52879877780, commit 83f86ea. Not tested by anyone yet: a real controller, and any of this on a real iPhone.
 - Tests: `what=controls` for all of it with a finger and a pretend controller; in the game the practice
   player checks the buttons, jumps, climbs a rope, builds and digs with the magnifier, and plays with a
   second pretend controller that is plugged in, pulled out and plugged in again.
