@@ -298,6 +298,7 @@ extern int SDL_PushEvent(void *event);
 enum { SDL_MOUSEBUTTONDOWN = 0x401, SDL_MOUSEBUTTONUP };
 typedef union { struct { unsigned type, time, window, which; unsigned char button, state, clicks, pad; int x, y; }; char size[128]; } MouseEvent;
 static struct { int looks, x, y; } g_landed;
+static BOOL g_gone;                                // that finger has left already: it doesn't rest there
 static int finger_lands(void *data, void *event) {
     MouseEvent *e = event;
     if (e->type == SDL_MOUSEBUTTONDOWN && e->button == 1) {
@@ -345,7 +346,7 @@ static unsigned building(unsigned raw, int *x, int *y) {
             g_build.fromX = *x; g_build.fromY = *y;
         }
         if (g_pinching) g_build.uses = NO;
-        else if (!g_build.uses && !g_build.plain && now - g_build.rest > (g_build.slid ? 0.5 : 0.28) && (g_tool || !g_build.slid)) {
+        else if (!g_gone && !g_build.uses && !g_build.plain && now - g_build.rest > (g_build.slid ? 0.5 : 0.28) && (g_tool || !g_build.slid)) {
             g_build.uses = YES;
             [[[UIImpactFeedbackGenerator alloc] initWithStyle:UIImpactFeedbackStyleLight] impactOccurred];
         }
@@ -404,7 +405,7 @@ static unsigned in_bag(unsigned raw, int *x, int *y) {
         g_bag.x = *x; g_bag.y = *y;
         if (g_pinching) g_bag.off = YES;
         if (hypot(*x - g_bag.fromX, *y - g_bag.fromY) > 10) g_bag.slid = YES;
-        if (!g_bag.off && !g_bag.slid && !g_bag.right && now - g_bag.since > 0.4) {
+        if (!g_gone && !g_bag.off && !g_bag.slid && !g_bag.right && now - g_bag.since > 0.4) {
             g_bag.right = YES;
             g_bag.drawn = g_draws;
             [[[UIImpactFeedbackGenerator alloc] initWithStyle:UIImpactFeedbackStyleLight] impactOccurred];
@@ -467,8 +468,9 @@ static unsigned until_drawn(unsigned raw, int *x, int *y) {
 // FNA asks here for the mouse (pinvoke_override in main.m).
 unsigned app_mouse(int *x, int *y) {
     unsigned raw = SDL_GetMouseState(x, y);
+    g_gone = NO;
     if (raw & 1) g_landed.looks = 0;
-    else if (g_landed.looks > 0) { g_landed.looks--; *x = g_landed.x; *y = g_landed.y; raw |= 1; }
+    else if (g_landed.looks > 0) { g_gone = YES; g_landed.looks--; *x = g_landed.x; *y = g_landed.y; raw |= 1; }
     if (g_test >= 0) { *x = g_test_x; *y = g_test_y; raw = g_test; }
     BOOL builds = g_playing && g_builds && g_look.magnifier;
     if (!builds) {

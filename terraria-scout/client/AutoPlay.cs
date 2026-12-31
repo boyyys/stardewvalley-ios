@@ -1163,7 +1163,7 @@ public static class AutoPlay
                 On();
                 return true;
             case 6:
-                Button(12, d < 0.3);                                    // down on the D-pad
+                Button(12, Main.playerInventory && Terraria.UI.Gamepad.UILinkPointNavigator.CurrentPoint < 10 && d < 5);   // down on the D-pad
                 if (d < 13) return true;
                 int point = Terraria.UI.Gamepad.UILinkPointNavigator.CurrentPoint;
                 say($"[play] controller, Y: bag open {Main.playerInventory}, down goes to place {point} and points at \"{Main.HoverItem.Name}\", there is \"{(point is >= 0 and < 50 ? p.inventory[point].Name : "")}\", pointer hidden {Hidden()}, hints hidden {Main.GamepadDisableInstructionsDisplay}");
