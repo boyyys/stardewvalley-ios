@@ -483,6 +483,7 @@ unsigned app_mouse(int *x, int *y) {
     return until_drawn(builds ? building(raw, x, y) : raw, x, y);
 }
 
+BOOL controls_point_in_bag(void) { return g_bag.down; }
 // Whether a finger points at something now that the magnifier shows. In the inventory not for a quick tap.
 BOOL app_magnifies(CGPoint *finger, BOOL *reach) {
     if (g_bag.down) {

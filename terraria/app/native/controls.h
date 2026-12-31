@@ -51,6 +51,8 @@ UIColor *rgb(unsigned c, CGFloat alpha);
 int app_controller(void);          // a real one: 1 connected, 2 in use
 NSString *controller_name(void);
 BOOL app_magnifies(CGPoint *finger, BOOL *reach);   // whether a finger builds or digs now, and where
+BOOL controls_point_in_bag(void);                    // and whether that is in the inventory
+CGFloat app_inset(void);
 void controls_drawn(void);                      // a picture went to the screen
 UIView *controls_place(void);                       // the view they are in
 

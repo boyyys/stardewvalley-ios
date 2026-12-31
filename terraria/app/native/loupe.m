@@ -72,6 +72,10 @@ static CAShapeLayer *line(CGFloat width, UIColor *colour) {
         y = MAX(r + 6, finger.y);
         x += (finger.x < all.width / 2 ? 1 : -1) * (r + ABOVE + 14);
     }
+    if (controls_point_in_bag()) {               // a place of its own, right of the slots: it must not cover others
+        CGPoint free = CGPointMake(app_inset() + 600 * all.height / 720 + 14 + r, 66 + r);
+        if (hypot(finger.x - free.x, finger.y - free.y) > r + 30) { x = free.x; y = free.y; }
+    }
     self.center = CGPointMake(MAX(r + 6, MIN(all.width - r - 6, x)), MIN(all.height - r - 6, y));
     // At the edge of the screen the plus moves out of the middle instead of showing nothing.
     CGFloat half = r / LARGER;
