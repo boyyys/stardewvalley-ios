@@ -1006,6 +1006,7 @@ public static class AutoPlay
         void Rest(int i, int down) { (int x, int y) = Slot(i); app_test_touch(x, y, down); }
         string Held() => Main.mouseItem.IsAir ? "nothing" : $"{Main.mouseItem.Name} ({Main.mouseItem.stack})";
         string There(int i) => p.inventory[i].IsAir ? "nothing" : $"{p.inventory[i].Name} ({p.inventory[i].stack})";
+        bool Waits(bool holds) => d < 2 || Main.mouseItem.IsAir == holds && d < 20;      // a slow Mac takes seconds for a tap
         p.immune = true; p.immuneTime = 60;
         switch (bagStep)
         {
@@ -1032,13 +1033,13 @@ public static class AutoPlay
                 On();
                 return true;
             case 3:
-                if (d < 3) return true;
+                if (Waits(true)) return true;
                 say($"[play] bag, the first tap, on Rope (23): holds {Held()}");
                 Tap(23);                                                // the same place: puts it back
                 On();
                 return true;
             case 4:
-                if (d < 3) return true;
+                if (Waits(false)) return true;
                 say($"[play] bag, the same place again: holds {Held()}, there {There(23)}");
                 Main.UIScale = Main.UIScale;                            // as the game's own settings do
                 On();
@@ -1049,49 +1050,51 @@ public static class AutoPlay
                 On();
                 return true;
             case 6:
-                if (d < 3) return true;
+                if (Waits(true)) return true;
                 say($"[play] bag, interface made anew, a tap on Wood (9): holds {Held()}");
                 Tap(9);
                 On();
                 return true;
             case 7:
-                if (d < 3) return true;
+                if (Waits(false)) return true;
                 Tap(49);
                 On();
                 return true;
             case 8:
-                if (d < 3) return true;
+                if (Waits(true)) return true;
                 say($"[play] bag, the last slot, Bottle (49): holds {Held()}");
                 Tap(49);
                 On();
                 return true;
             case 9:                                                     // from one slot to the next but one, and there long enough for a picture
-                if (d < 3) { bagFrames = 0; return true; }
-                Rest(bagFrames < 5 ? 22 : bagFrames < 10 ? 23 : 24, 1);
-                if (d < 17) return true;
+                if (bagFrames < 1000 && Waits(false)) { bagFrames = 0; return true; }
+                bagFrames = Math.Max(bagFrames, 1001);
+                Rest(bagFrames == 1001 ? 22 : bagFrames < 1004 ? 23 : 24, 1);
+                if (d < 34) return true;
                 say($"[play] bag, slid from Gel to Dirt Block, still down: holds {Held()}");
                 Rest(24, 0);
                 On();
                 return true;
             case 10:
                 Rest(24, 0);
-                if (d < 3) return true;
+                if (Waits(true)) return true;
                 say($"[play] bag, lifted there: holds {Held()}");
                 app_test_touch(0, 0, -1);
                 Tap(24);
                 On();
                 return true;
             case 11:
-                if (d < 3) { bagFrames = 0; return true; }
-                Rest(25, d < 4.2 || bagFrames < 12 ? 1 : 0);            // splits the stack
-                if (d < 7) return true;
+                if (bagFrames < 1000 && Waits(false)) { bagFrames = 0; return true; }
+                if (bagFrames < 1000) { bagFrames = 1001; bagSince = t; }
+                Rest(25, t - bagSince < 1.2 || bagFrames < 1006 ? 1 : 0);   // splits the stack
+                if (t - bagSince < 5) return true;
                 say($"[play] bag, rested on Sand Block (25): holds {Held()}, there {There(25)}");
                 app_test_touch(0, 0, -1);
                 Tap(25);
                 On();
                 return true;
             case 12:
-                if (d < 3) return true;
+                if (Waits(false)) return true;
                 say($"[play] bag, at the end: holds {Held()}, there {There(22)}, {There(23)}, {There(24)}, {There(25)}");
                 Main.mouseItem.TurnToAir();
                 if (Main.playerInventory) Do(32);

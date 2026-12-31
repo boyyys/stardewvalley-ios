@@ -319,8 +319,9 @@ public static class GameActions
         if (was)                                    // the last picture was drawn with it
         {
             told++;
+            Type input = main.Assembly.GetType("Terraria.GameInput.PlayerInput")!;
             string Name(string item) { object it = main!.GetField(item, any)!.GetValue(null)!; return (string)it.GetType().GetProperty("Name", any)!.GetValue(it)!; }
-            Console.WriteLine($"[host] bag: clicked at {main.GetField("mouseX", any)!.GetValue(null)},{main.GetField("mouseY", any)!.GetValue(null)}, on \"{Name("HoverItem")}\", holds \"{Name("mouseItem")}\"");
+            Console.WriteLine($"[host] bag: clicked at {input.GetField("MouseX", any)!.GetValue(null)},{input.GetField("MouseY", any)!.GetValue(null)}, on \"{Name("HoverItem")}\", holds \"{Name("mouseItem")}\"");
         }
         was = now && !before;
         before = now;
