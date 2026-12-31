@@ -62,8 +62,8 @@ static UITouch *finger;                                  // on the game itself
 static CGPoint fingerAt;
 unsigned SDL_GetMouseState(int *x, int *y) {
     NSString *fixed = NSProcessInfo.processInfo.environment[@"FINGER"];     // stays there, for a picture
-    static CFTimeInterval first; if (!first) first = CACurrentMediaTime();
-    if (fixed) { CGPoint p = CGPointFromString(fixed); *x = p.x; *y = p.y; return CACurrentMediaTime() - first > 1; }
+    static int looks;                                    // not yet when the bag opens
+    if (fixed) { CGPoint p = CGPointFromString(fixed); *x = p.x; *y = p.y; return ++looks > 40; }
     if (finger) fingerAt = [finger locationInView:nil];
     *x = fingerAt.x; *y = fingerAt.y;
     return finger != nil;
